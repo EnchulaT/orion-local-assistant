@@ -157,12 +157,19 @@ WHISPER_SERVER_STARTUP_TIMEOUT = 45.0
 # the benchmark validated (0.3) and what production was NOT using before
 # (it was running at 0.7, i.e. more randomness than what got tested). The
 # chat/summary options stay warmer for natural-sounding spoken replies.
+# num_predict: ninguna llamada tenía techo de generación. El system prompt
+# pide "respuestas cortas", pero eso es una instrucción de texto -- si el
+# modelo no la sigue (o divaga en una pregunta abierta), no había ningún
+# límite real y la latencia de esa respuesta quedaba a merced del modelo.
+# 220/260 tokens son generosos para "1-3 frases habladas" pero acotan el
+# peor caso sin recortar respuestas normales.
 OLLAMA_OPTIONS_ROUTE = {
     'keep_alive': '-1',
     'num_thread': OLLAMA_NUM_THREAD,
     'temperature': 0.3,
     'top_k': 40,
-    'top_p': 0.9
+    'top_p': 0.9,
+    'num_predict': 220
 }
 
 OLLAMA_OPTIONS_CHAT = {
@@ -170,7 +177,8 @@ OLLAMA_OPTIONS_CHAT = {
     'num_thread': OLLAMA_NUM_THREAD,
     'temperature': 0.7,
     'top_k': 40,
-    'top_p': 0.9
+    'top_p': 0.9,
+    'num_predict': 260
 }
 
 # Kept as an alias for any code path that still refers to the old name
@@ -640,7 +648,16 @@ class BotGUI:
         # LLM requests one of these, cleared on confirm/deny/timeout.
         self.pending_confirmation = None
         self.pending_confirmation_expiry = 0.0
-        self.CONFIRMATION_WINDOW_SECONDS = 15
+        # 15s no alcanzaba: con el pipeline STT actual (grabación adaptativa
+        # ~2-4s + transcripción vía whisper-server ~6s con
+        # ggml-large-v3-turbo.bin) el turno de respuesta del usuario YA
+        # consume 8-10s él solo, antes de sumar los ~7s que tarda el TTS en
+        # decir la pregunta. El timer ahora arranca DESPUÉS de terminar de
+        # hablar la pregunta (ver CONFIRM_ACTION más abajo), así que 18s da
+        # margen real. Si cambias stt_model a uno más rápido
+        # (ggml-base.bin, ya evaluado en otras sesiones) puedes bajarlo con
+        # confianza.
+        self.CONFIRMATION_WINDOW_SECONDS = 18
 
         # Whether TEXT_MODEL actually supports Ollama's native tools=
         # parameter. Starts True (optimistic); chat_and_respond flips it to
@@ -1159,6 +1176,29 @@ class BotGUI:
             self.tts_thread.start()
             
             while True:
+                # Si una ventana de confirmación acaba de cerrarse sin respuesta,
+                # límpiala AQUÍ en vez de dejarla colgada. Antes de este fix,
+                # un self.pending_confirmation vencido se quedaba activo y
+                # secuestraba en silencio el SIGUIENTE comando del usuario
+                # (sin relación alguna): chat_and_respond() veía ese
+                # pending_confirmation viejo y trataba la orden nueva como
+                # una respuesta tardía, contestando "Se venció el tiempo..."
+                # en vez de procesar lo que realmente se dijo. Esto es
+                # exactamente lo que pasó en los logs con el segundo
+                # "Suspende el computador.".
+                if (
+                    self.pending_confirmation is not None
+                    and time.time() >= self.pending_confirmation_expiry
+                ):
+                    self.pending_confirmation = None
+                    self._say(
+                        "Se venció el tiempo para confirmar, así que no hice nada.",
+                        log_as_assistant=False,
+                    )
+                    self.wait_for_tts()
+                    self.set_state(BotStates.IDLE, "Listo")
+                    continue
+
                 awaiting_confirmation = (
                     self.pending_confirmation is not None
                     and time.time() < self.pending_confirmation_expiry
@@ -1180,7 +1220,11 @@ class BotGUI:
                         self.set_state(BotStates.IDLE, "Reiniciando...")
                         continue
 
-                self.set_state(BotStates.LISTENING, "¡Te escucho!")
+                if trigger_source == "CONFIRM":
+                    remaining = max(0, int(self.pending_confirmation_expiry - time.time()))
+                    self.set_state(BotStates.LISTENING, f"¡Confirma! (~{remaining}s)")
+                else:
+                    self.set_state(BotStates.LISTENING, "¡Te escucho!")
                 
                 audio_file = None
                 if trigger_source == "PTT":
@@ -1192,7 +1236,17 @@ class BotGUI:
                     self.set_state(BotStates.IDLE, "No escuché nada.")
                     continue
                 
-                user_text = self.transcribe_audio(audio_file)
+                # En un turno de confirmación, sesga whisper hacia el
+                # vocabulario pequeño que realmente esperamos (sí/no/etc.)
+                # en vez del stt_initial_prompt genérico de config.json.
+                # Los clips de 1 palabra son el peor caso para STT (sin
+                # contexto para desambiguar) -- así fue como un "sí" claro
+                # se transcribió como "C." en pruebas reales.
+                confirm_prompt = (
+                    "sí, no, confirmo, cancela, dale, hazlo"
+                    if trigger_source == "CONFIRM" else None
+                )
+                user_text = self.transcribe_audio(audio_file, prompt_override=confirm_prompt)
                 if not user_text or self._is_junk_transcription(user_text):
                     self.set_state(BotStates.IDLE, "No entendí eso.")
                     continue
@@ -1207,6 +1261,21 @@ class BotGUI:
 
     def warm_up_logic(self):
         self.set_state(BotStates.WARMUP, "Calentando el cerebro...")
+
+        # El arranque de whisper-server (hasta WHISPER_SERVER_STARTUP_TIMEOUT,
+        # sobre todo compilando shaders Vulkan la primera vez) y el warmup de
+        # Ollama (hasta ~35s en frío, ver [TIMING] en logs reales) son dos
+        # procesos completamente independientes -- uno habla con el server de
+        # whisper.cpp, el otro con el server de Ollama. Antes se esperaban en
+        # serie (uno después del otro), pagando la SUMA de ambos peores casos
+        # (hasta ~80s) antes de que el agente pudiera escuchar. No hay ninguna
+        # dependencia entre ellos, así que whisper-server arranca en un hilo
+        # de fondo mientras el hilo principal hace la llamada de warmup a
+        # Ollama, y se hace join() antes de seguir -- la espera total pasa a
+        # ser max(a, b) en vez de a + b.
+        whisper_thread = threading.Thread(target=self._start_whisper_server, daemon=True)
+        whisper_thread.start()
+
         try:
             # ollama.generate(prompt="") solo carga los pesos en memoria --
             # con prompt vacío no hay ningún forward pass real, así que
@@ -1242,7 +1311,8 @@ class BotGUI:
                 )
         except Exception as e:
             print(f"Failed to warm up {TEXT_MODEL}: {e}", flush=True)
-        self._start_whisper_server()
+
+        whisper_thread.join()
         self.play_sound(self.get_random_sound(greeting_sounds_dir))
         print("Models loaded.", flush=True)
 
@@ -1581,7 +1651,7 @@ class BotGUI:
         self.play_sound(self.get_random_sound(ack_sounds_dir))
         return filename
 
-    def transcribe_audio(self, filename):
+    def transcribe_audio(self, filename, prompt_override=None):
         print("Transcribing...", flush=True)
         stt_model = CURRENT_CONFIG.get("stt_model", "./whisper.cpp/models/ggml-base.bin")
         stt_language = CURRENT_CONFIG.get("stt_language", "es")
@@ -1597,7 +1667,13 @@ class BotGUI:
             )
             return ""
 
-        stt_initial_prompt = CURRENT_CONFIG.get("stt_initial_prompt", "")
+        # prompt_override permite que el llamador (p. ej. un turno de
+        # confirmación sí/no) sesgue a whisper hacia un vocabulario chico
+        # esperado, en vez del stt_initial_prompt genérico de config.json.
+        stt_initial_prompt = (
+            prompt_override if prompt_override is not None
+            else CURRENT_CONFIG.get("stt_initial_prompt", "")
+        )
 
         if self.whisper_server_ready:
             transcription = self._transcribe_via_server(filename, stt_language, stt_initial_prompt)
@@ -1920,13 +1996,23 @@ class BotGUI:
                     "system_reboot": "reinicie el computador",
                     "system_suspend": "ponga el computador a dormir",
                 }.get(action_name, action_name)
-                self.pending_confirmation = action_name
-                self.pending_confirmation_expiry = time.time() + self.CONFIRMATION_WINDOW_SECONDS
                 self._say(
                     f"¿Seguro que quieres que {friendly}? Di 'sí' dentro de "
                     f"{self.CONFIRMATION_WINDOW_SECONDS} segundos para confirmar.",
                     img_path=img_path, log_as_assistant=False,
                 )
+                # CLAVE: el timer arranca SOLO cuando la pregunta ya
+                # terminó de decirse. Antes arrancaba en el instante del
+                # tool_call, mientras la pregunta todavía se estaba
+                # reproduciendo (~7s de TTS) -- así que la ventana real de
+                # respuesta del usuario ya venía recortada de entrada. Esto
+                # explica por qué un "sí" dicho casi de inmediato seguía
+                # llegando "tarde" en las pruebas.
+                self.wait_for_tts()
+                self.pending_confirmation = action_name
+                self.pending_confirmation_expiry = time.time() + self.CONFIRMATION_WINDOW_SECONDS
+                self.set_state(BotStates.IDLE, "Listo")
+                return
 
             elif tool_result and tool_result.startswith(("TIME_RESULT::", "BATTERY_RESULT::", "CALC_RESULT::")):
                 # Deterministic facts: speak the tool's own text directly,
