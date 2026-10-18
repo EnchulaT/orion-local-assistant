@@ -45,167 +45,55 @@ from pathlib import Path
 
 import ollama
 
-# =========================================================================
-# 1. DEFINICIÓN DE TOOLS (schema real, formato OpenAI-compatible que usa Ollama)
-# =========================================================================
+# Agrega la raíz del repo a sys.path para poder importar los mismos módulos
+# que usa el agente real (tools/, llm/) en vez de mantener copias propias
+# que se desincronizan con el tiempo -- ver notas más abajo.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-TOOLS = [
-    {
-        "type": "function",
-        "function": {
-            "name": "get_time",
-            "description": "Get the current time.",
-            "parameters": {"type": "object", "properties": {}, "required": []},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "search_web",
-            "description": (
-                "Search the web for real-time information, news, or facts "
-                "about anything you are not 100% certain about. This "
-                "includes ANY person's name that is not an extremely "
-                "famous, universally known public figure (e.g. not a "
-                "world leader or A-list celebrity) — do not guess or "
-                "answer from memory about a name you merely find "
-                "plausible-sounding; if you are not certain who someone "
-                "is, call this tool instead of describing them."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "query": {"type": "string", "description": "The search query."}
-                },
-                "required": ["query"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "calculate",
-            "description": "Evaluate an arithmetic expression.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "expression": {
-                        "type": "string",
-                        "description": "A math expression using + - * / // % **",
-                    }
-                },
-                "required": ["expression"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "capture_image",
-            "description": "Take a photo with the camera to see the environment.",
-            "parameters": {"type": "object", "properties": {}, "required": []},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "battery_status",
-            "description": "Check the current battery charge level of the device.",
-            "parameters": {"type": "object", "properties": {}, "required": []},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "system_shutdown",
-            "description": "Shut down the computer completely.",
-            "parameters": {"type": "object", "properties": {}, "required": []},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "system_reboot",
-            "description": "Restart the computer.",
-            "parameters": {"type": "object", "properties": {}, "required": []},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "system_suspend",
-            "description": "Put the computer to sleep / suspend.",
-            "parameters": {"type": "object", "properties": {}, "required": []},
-        },
-    },
-]
-
-SYSTEM_PROMPT = (
-    "You are a helpful voice assistant. Use the available tools when the "
-    "user's request matches one. If the user just wants to chat or asks "
-    "something you already know confidently, reply normally without a "
-    "tool call. Never claim you performed an action you did not actually "
-    "call a tool for.\n\n"
-    "Two rules you must follow strictly:\n"
-    "1. If the user asks about a person, place, or topic you do not "
-    "clearly and confidently recognize, you MUST call search_web instead "
-    "of guessing or saying you don't know. Do not answer from memory if "
-    "you are not certain.\n"
-    "2. If the user asks what you see, what's around them, or anything "
-    "about their physical environment right now, you MUST call "
-    "capture_image first — you cannot answer that from memory."
-)
+from tools.registry import get_tools
+from llm.prompts import BASE_SYSTEM_PROMPT, TOOL_FEW_SHOT
+from llm.client import get_think_override
 
 # =========================================================================
-# 1b. OVERRIDES POR MODELO (segunda ronda dirigida)
+# 1. DEFINICIÓN DE TOOLS
 # =========================================================================
-# Ajustes puntuales para investigar hallazgos específicos del primer benchmark:
-#  - qwen3:*    -> "thinking" de Qwen3 causó un outlier de 62s en un caso;
-#                  lo desactivamos (think=False) para ver si sigue siendo
-#                  preciso sin el bloque de razonamiento largo.
+# Importado directo de tools/registry.py (las 13 tools reales del agente)
+# en vez de mantener una copia propia -- antes este archivo solo probaba
+# 8 de las 13 tools, lo cual subestimaba la confusión real que un modelo
+# chico enfrenta al elegir entre un catálogo más grande.
+TOOLS = get_tools()
+
+# Importado directo de llm/prompts.py (el prompt y few-shot REALES que
+# usa el agente) en vez de copias propias -- la versión anterior de este
+# archivo tenía un system prompt desactualizado que ni siquiera incluía
+# la regla "si te preguntan qué herramientas tienes, lístalas en texto",
+# lo cual explica por qué ese caso fallaba en el benchmark sin que
+# reflejara un problema real del agente.
+SYSTEM_PROMPT = BASE_SYSTEM_PROMPT
+
+# =========================================================================
+# 1b. OVERRIDES POR MODELO
+# =========================================================================
 #  - *xlam*     -> xLAM-1b-fc-r es un modelo fine-tuneado SOLO para function
 #                  calling, entrenado para responder al turno de usuario +
 #                  tools directamente, sin un system prompt genérico de
 #                  chat. Probamos sin system prompt para descartar que el
 #                  0% de recall sea un problema de plantilla, no del modelo.
+#  - think=...  -> delegado a llm.client.get_think_override(), la MISMA
+#                  lógica que usa el agente real en producción (antes este
+#                  archivo solo cubría qwen3, mientras que el agente real
+#                  también cubre granite3.1-moe -- ya estaban desincronizados).
 
 def get_model_config(model):
     lower = model.lower()
-    cfg = {"use_system_prompt": True, "think": None}
+    cfg = {"use_system_prompt": True, "think": get_think_override(model)}
     if "xlam" in lower:
         cfg["use_system_prompt"] = False
-    if "qwen3" in lower:
-        cfg["think"] = False
     return cfg
 
-# Few-shot anti-alucinación: un nombre INVENTADO (no debe existir en el
-# mundo real, para no darle al modelo la chance de "reconocerlo" de verdad)
-# resuelto correctamente con una llamada a search_web. Le enseña el patrón
-# concreto -- "nombre que no reconozco -> busco" -- en vez de depender solo
-# de la regla en texto del system prompt, que resultó insuficiente sola.
-FEWSHOT_MESSAGES = [
-    {"role": "user", "content": "Who is Baltazar Renfrew?"},
-    {
-        "role": "assistant",
-        "content": "",
-        "tool_calls": [
-            {
-                "function": {
-                    "name": "search_web",
-                    "arguments": {"query": "Baltazar Renfrew"},
-                }
-            }
-        ],
-    },
-    {
-        "role": "tool",
-        "content": "No web results found for 'Baltazar Renfrew'.",
-    },
-    {
-        "role": "assistant",
-        "content": "I couldn't find any information about Baltazar Renfrew.",
-    },
-]
+# Few-shot de tool-calling: el MISMO que usa el agente real (ver el
+# comentario completo junto a TOOL_FEW_SHOT en llm/prompts.py).
+FEWSHOT_MESSAGES = TOOL_FEW_SHOT
 
 # =========================================================================
 # 2. CASOS DE PRUEBA (calcados de las fallas reales que viste en el log)
@@ -321,9 +209,25 @@ def benchmark_model(model, runs, options, max_latency):
     if notes:
         print(f"  [config especial: {', '.join(notes)}]")
 
-    # Warm-up: carga el modelo en memoria antes de medir tiempos.
+    # Warm-up: antes esto solo cargaba el modelo en memoria con un prompt
+    # vacío (ollama.generate), pero el primer caso real de cada corrida
+    # seguía saliendo notablemente más lento que los siguientes (compilar
+    # kernels, construir el cache de system prompt + tools + few-shot).
+    # Ahora el warm-up hace una llamada REAL de tool-calling (mismo
+    # system prompt, mismas tools, mismo few-shot) para absorber ese
+    # costo antes de empezar a medir, en vez de dejarlo distorsionar el
+    # "peor caso" del primer test case real.
     try:
-        ollama.generate(model=model, prompt="", keep_alive="10m")
+        warm_messages = []
+        if cfg["use_system_prompt"]:
+            warm_messages.append({"role": "system", "content": SYSTEM_PROMPT})
+            warm_messages.extend(FEWSHOT_MESSAGES)
+        warm_messages.append({"role": "user", "content": "Hola"})
+        warm_kwargs = dict(model=model, messages=warm_messages, tools=TOOLS,
+                            stream=False, options=options, keep_alive="10m")
+        if cfg["think"] is not None:
+            warm_kwargs["think"] = cfg["think"]
+        ollama.chat(**warm_kwargs)
     except Exception as e:
         print(f"  [SKIP] No pude cargar el modelo: {e}")
         return None
@@ -332,8 +236,10 @@ def benchmark_model(model, runs, options, max_latency):
     correct = 0
     total = 0
     worst_case = 0.0
+    all_elapsed = []  # cada tiempo individual, de todas las corridas de todos los casos
     for prompt, expected in TEST_CASES:
         case_results = [run_case(model, prompt, expected, options) for _ in range(runs)]
+        all_elapsed.extend(r["elapsed"] for r in case_results if not r["error"])
         # Si algún intento falló con excepción, repórtalo y sigue
         errored = [r for r in case_results if r["error"]]
         if errored:
@@ -386,11 +292,19 @@ def benchmark_model(model, runs, options, max_latency):
         })
 
     accuracy = correct / total if total else 0
+    median_latency = statistics.median(all_elapsed) if all_elapsed else 0.0
+    # p90: un outlier aislado (ej. un cold-start del SO que el warm-up no
+    # pudo prevenir) ya no tumba la nota de un modelo por sí solo --
+    # worst_case se sigue mostrando y sigue decidiendo budget_ok, pero ahora
+    # con mediana/p90 al lado para que un solo pico se vea como lo que es.
+    p90_latency = (statistics.quantiles(all_elapsed, n=10)[8]
+                   if len(all_elapsed) >= 2 else worst_case)
     budget_ok = worst_case <= max_latency
     budget_mark = "✅" if budget_ok else "❌"
     print(f"  --> Accuracy: {correct}/{total} ({accuracy:.0%})  |  "
+          f"Mediana: {median_latency:.1f}s  |  p90: {p90_latency:.1f}s  |  "
           f"Peor caso: {worst_case:.1f}s  {budget_mark} (presupuesto: {max_latency:.0f}s)")
-    return rows, accuracy, worst_case, budget_ok
+    return rows, accuracy, worst_case, budget_ok, median_latency, p90_latency
 
 
 def main():
@@ -423,19 +337,20 @@ def main():
         result = benchmark_model(model, args.runs, options, args.max_latency)
         if result is None:
             continue
-        rows, accuracy, worst_case, budget_ok = result
+        rows, accuracy, worst_case, budget_ok, median_latency, p90_latency = result
         all_rows.extend(rows)
-        summary.append((model, accuracy, worst_case, budget_ok))
+        summary.append((model, accuracy, worst_case, budget_ok, median_latency, p90_latency))
 
     print("\n" + "=" * 70)
     print("RESUMEN")
     print("=" * 70)
     # Ordena primero por si cumple el presupuesto de latencia, luego por accuracy
-    for model, accuracy, worst_case, budget_ok in sorted(
+    for model, accuracy, worst_case, budget_ok, median_latency, p90_latency in sorted(
         summary, key=lambda x: (not x[3], -x[1])
     ):
         mark = "✅" if budget_ok else "❌"
         print(f"  {mark} {model:24} {accuracy:5.0%} accuracy   "
+              f"mediana: {median_latency:5.1f}s   p90: {p90_latency:5.1f}s   "
               f"peor caso: {worst_case:5.1f}s")
 
     if all_rows:
