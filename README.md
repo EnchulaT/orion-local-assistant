@@ -1,201 +1,169 @@
-# Be More Agent 🤖
-**A Customizable, Offline-First AI Agent for Raspberry Pi**
+# Be More Agent (BMO) 🤖
 
-[![Watch the Demo](https://img.youtube.com/vi/l5ggH-YhuAw/maxresdefault.jpg)](https://youtu.be/l5ggH-YhuAw)
+**Agente de inteligencia artificial conversacional, local y de baja latencia, con reconocimiento de voz, visión, herramientas (tool calling) y una interfaz de escritorio animada.**
 
-![Python](https://img.shields.io/badge/Python-3.9%2B-blue) ![Platform](https://img.shields.io/badge/Platform-Raspberry%20Pi-red) ![License](https://img.shields.io/badge/License-MIT-green)
-
-This project turns a Raspberry Pi into a fully functional, conversational AI agent. Unlike cloud-based assistants, this agent runs **100% locally** on your device. It listens for a wake word, processes speech, "thinks" using a local Large Language Model (LLM), and speaks back with a low-latency neural voice—all while displaying reactive face animations.
-
-**It is designed as a blank canvas:** You can easily swap the face images and sound effects to create your own character!
-
-> ## ⚠️ Estado real de este fork (leer antes que el resto del README)
->
-> Todo lo de abajo (hardware, instalación, modelos) describe la versión
-> **original para Raspberry Pi** del proyecto upstream. Este fork corre en
-> otra máquina y varias cosas ya no aplican tal cual:
->
-> | | README original (abajo) | Este fork, en la práctica |
-> |---|---|---|
-> | Hardware | Raspberry Pi 5/4 + LCD + cámara Pi | Laptop: i5-12500H, 24GB RAM, iGPU Intel Iris Xe (sin GPU dedicada) |
-> | SO | Raspberry Pi OS (apt) | Arch Linux (pacman) |
-> | Captura de cámara | `rpicam-still` | `cv2.VideoCapture` (V4L2) vía `opencv-python-headless` |
-> | STT | whisper.cpp, backend CPU | whisper.cpp, backend **Vulkan** en la Iris Xe |
-> | `text_model` | `gemma3:1b` / `gemma:2b` (según qué parte del README) | ver `text_model` en `config.json` — validado con benchmark, no asumir |
-> | `setup.sh` | Instala dependencias de Pi (`apt`, Piper aarch64, `gemma3:1b`) | **No usarlo tal cual en Arch** — sirve como referencia, no como instalador |
->
-> `agent.py` y `config.json` del repo son la fuente de verdad, no esta
-> tabla ni el resto del README — ambos pueden volver a quedar desactualizados
-> si el setup sigue cambiando.
->
-> `benchmark_models.py` / `benchmark_tools.py` / `benchmark_whisper.py`
-> tienen los resultados medidos (precisión y latencia) por modelo en
-> `benchmark_results.csv` / `benchmark_tools_results.csv`.
-
-## ✨ Features
-
-* **100% Local Intelligence**: Powered by **Ollama** (LLM) and **Whisper.cpp** (Speech-to-Text). No API fees, no cloud data usage.
-* **Open Source Wake Word**: Wakes up to your custom model using **OpenWakeWord** (Offline & Free). No access keys required.
-* **Hardware-Aware Audio**: Automatically detects your microphone's sample rate and resamples audio on the fly to prevent ALSA errors.
-* **Smart Web Search**: Uses DuckDuckGo to find real-time news and information when the LLM doesn't know the answer.
-* **Reactive Faces**: The GUI updates the character's face based on its state (Listening, Thinking, Speaking, Idle).
-* **Fast Text-to-Speech**: Uses **Piper TTS** for low-latency, high-quality voice generation on the Pi.
-* **Vision Capable**: Can "see" and describe the world using a connected camera and the **Moondream** vision model.
-
-## 🛠️ Hardware Requirements
-
-* **Raspberry Pi 5** (Recommended) or Pi 4 (4GB RAM minimum)
-* USB Microphone & Speaker
-* LCD Screen (DSI or HDMI)
-* Raspberry Pi Camera Module
+> ⚠️ Proyecto personal en desarrollo activo. Pensado y probado en Linux x86_64 de escritorio (no Raspberry Pi, a pesar del origen del nombre).
 
 ---
 
-## 📂 Project Structure
+## 🌟 Descripción general
 
-```text
+Be More Agent corre **100% local y offline** (salvo las búsquedas web explícitas que pidas). Combina:
+
+- **Oído:** wake word offline (`openWakeWord`) + transcripción con `whisper.cpp` acelerado por Vulkan, corriendo como servidor persistente para latencia mínima.
+- **Cerebro:** LLM local vía `ollama`, con *native tool calling* (13 herramientas).
+- **Voz:** síntesis neuronal offline con `piper`.
+- **Ojos:** captura de cámara (OpenCV) + modelo de visión (`moondream` por defecto).
+- **Cuerpo:** interfaz de escritorio en `tkinter` con animaciones por estado (Idle, Listening, Thinking, Speaking, Error, Warmup).
+
+---
+
+## 🏗️ Estructura del proyecto
+
+```
 be-more-agent/
-├── agent.py                   # The main brain script
-├── setup.sh                   # Auto-installer script
-├── wakeword.onnx              # OpenWakeWord model (The "Ear")
-├── config.json                # User settings (Models, Prompt, Hardware)
-├── chat_memory.json           # Conversation history
-├── requirements.txt           # Python dependencies
-├── whisper.cpp/               # Speech-to-Text engine
-├── piper/                     # Piper TTS engine & voice models
-├── sounds/                    # Sound effects folder
-│   ├── greeting_sounds/       # Startup .wav files
-│   ├── thinking_sounds/       # Looping .wav files
-│   ├── ack_sounds/            # "I heard you" .wav files
-│   └── error_sounds/          # Error/Confusion .wav files
-└── faces/                     # Face images folder
-    ├── idle/                  # .png sequence for idle state
-    ├── listening/             # .png sequence for listening
-    ├── thinking/              # .png sequence for thinking
-    ├── speaking/              # .png sequence for speaking
-    ├── error/                 # .png sequence for errors
-    └── warmup/                # .png sequence for startup
+├── agent.py                  # BotGUI: interfaz tkinter + orquestación del pipeline completo
+├── config.json                # Tu configuración local (no se versiona, ver config.json.save como ejemplo)
+├── start_agent.sh             # Arranque: activa venv, fija LD_LIBRARY_PATH de whisper.cpp, corre agent.py
+├── core/                      # Utilidades centrales, sin dependencias de audio/GUI
+│   ├── state.py                #   Máquina de estados (BotStates: IDLE, LISTENING, THINKING...)
+│   └── timing.py               #   step_timer: logging de duración de cada paso del pipeline
+├── audio/                     # Subsistema de audio, desacoplado de la GUI (recibe `ctx` como parámetro)
+│   ├── device_utils.py         #   Resolución de dispositivo de entrada y sample rate
+│   ├── wakeword.py              #   Detección de wake word (openWakeWord) + fallback a PTT
+│   ├── recorder.py              #   Grabación adaptativa (VAD) y modo PTT
+│   ├── stt_whisper.py           #   Cliente de whisper-server (persistente) con fallback a whisper-cli
+│   └── tts_piper.py             #   Síntesis de voz (Piper) + reproducción de efectos de sonido
+├── llm/                       # Todo lo relacionado al modelo de lenguaje
+│   ├── prompts.py               #   System prompt base + few-shots de tool-calling
+│   ├── client.py                #   Wrapper sobre ollama.chat() (override de `think=` por modelo)
+│   └── memory.py                #   Carga/guardado de memory.json
+├── tools/                     # Catálogo de herramientas (tool calling nativo de Ollama)
+│   ├── registry.py              #   Registro central: get_tools() / execute_tool()
+│   ├── system_tools.py          #   get_time, calculate, battery_status, set_timer, system_shutdown/reboot/suspend
+│   ├── web_search.py            #   search_web, deep_research, open_youtube
+│   ├── vision.py                #   capture_image
+│   └── telephony.py             #   check_whatsapp, send_whatsapp (⚠️ stubs, ver Roadmap)
+├── benchmarks/                 # Medición de latencia/precisión de modelos y herramientas
+│   ├── benchmark_models.py
+│   ├── benchmark_tools.py
+│   ├── benchmark_whisper.py
+│   └── results/                 #   CSVs de resultados
+├── sounds/, faces/, voices/    # Assets: efectos de sonido, frames de animación, modelos de voz Piper
+├── piper/                      # Binario de Piper TTS (no versionado, se descarga aparte)
+└── whisper.cpp/                # Fuente + build de whisper.cpp (no versionado — ver Instalación)
 ```
+
+**Nota de arquitectura:** los módulos de `audio/`, `llm/`, `core/` y `tools/` son funciones puras o reciben el contexto (`ctx`) como parámetro explícito — no dependen de `agent.py` ni de Tkinter. La orquestación del flujo (`chat_and_respond`) y la interfaz gráfica siguen viviendo juntas en `agent.py`: separarlas de verdad (para, por ejemplo, exponer el agente por HTTP sin abrir una ventana) requiere definir una interfaz de callbacks en vez de pasar el objeto de la GUI directamente, y queda como trabajo futuro deliberado, no como deuda accidental.
 
 ---
 
-## 🚀 Installation
+## 🧩 Herramientas disponibles (tool calling)
 
-### 1. Prerequisites
-Ensure your Raspberry Pi OS is up to date.
-```bash
-sudo apt update && sudo apt upgrade -y
-sudo apt install git -y
-```
+| Herramienta | Disparador típico | Descripción |
+|---|---|---|
+| `get_time` | "¿Qué hora es?" | Hora local del sistema |
+| `calculate` | "Calcula 25 por 48" | Evaluación segura de expresiones aritméticas |
+| `battery_status` | "¿Cuánta batería te queda?" | Lee `/sys/class/power_supply` |
+| `set_timer` | "Pon un timer de 5 minutos" | Temporizador en segundo plano, avisa por voz |
+| `search_web` | "Busca quién ganó el partido" | Búsqueda rápida (DuckDuckGo vía `ddgs`) |
+| `deep_research` | "Investiga a fondo sobre..." | Rastrea varias fuentes y extrae texto completo (`trafilatura`) |
+| `open_youtube` | "Pon música en YouTube" | Abre el navegador con la búsqueda indicada |
+| `capture_image` | "¿Qué estoy sosteniendo?" | Captura un frame de cámara y consulta al modelo de visión |
+| `system_shutdown` / `system_reboot` / `system_suspend` | "Apaga el computador" | Pide confirmación verbal antes de ejecutar |
+| `check_whatsapp` / `send_whatsapp` | "¿Tengo mensajes de WhatsApp?" | ⚠️ **Actualmente son stubs** — responden que la función no está conectada todavía. Ver Roadmap. |
 
-### 2. Install Ollama
-This agent relies on [Ollama](https://ollama.com) to run the brain.
-```bash
-curl -fsSL https://ollama.com/install.sh| sh
-```
-*Pull the required models:*
-```bash
-ollama pull gemma:2b
-ollama pull moondream
-```
+---
 
-### 3. Clone & Setup
+## 🛠 Requisitos
+
+- Linux x86_64 (probado en Arch Linux). iGPU o GPU con soporte Vulkan recomendado para STT en baja latencia.
+- Python 3.10+, 8 GB RAM mínimo (16 GB+ recomendado).
+- [Ollama](https://ollama.com/) corriendo en segundo plano — **no se inicia solo**, revisa con `ollama list` antes de arrancar el agente.
+- [whisper.cpp](https://github.com/ggerganov/whisper.cpp) compilado con soporte Vulkan.
+- [Piper TTS](https://github.com/rhasspy/piper) binario en `./piper/`.
+
+---
+
+## 🚀 Instalación
+
 ```bash
-git clone https://github.com/brenpoly/be-more-agent.git
+git clone <tu-repo> be-more-agent
 cd be-more-agent
-chmod +x setup.sh
-./setup.sh
-```
-*The setup script will install system libraries, create necessary folders, download Piper TTS, and set up the Python virtual environment.*
 
-### 4. Configure the Wake Word
-The setup script downloads a default wake word ("Hey Jarvis"). To use your own:
-1. Train a model at [OpenWakeWord](https://github.com/dscripka/openWakeWord).
-2. Place the `.onnx` file in the root folder.
-3. Rename it to `wakeword.onnx`.
-
-### 5. Run the Agent
-```bash
+python3 -m venv venv
 source venv/bin/activate
-python agent.py
+pip install -r requirements.txt
+
+# Modelos de Ollama usados por defecto en config.json
+ollama pull granite4.1:3b
+ollama pull moondream
+
+# whisper.cpp con aceleración Vulkan
+git clone https://github.com/ggerganov/whisper.cpp
+cd whisper.cpp
+cmake -B build -DGGML_VULKAN=1
+cmake --build build --config Release -j --target whisper-server whisper-cli
+cd ..
+# Descarga el modelo que uses en config.json → stt_model, ej:
+# bash whisper.cpp/models/download-ggml-model.sh large-v3-turbo
+
+# Piper TTS: descarga el binario y colócalo en ./piper/piper,
+# más el modelo de voz (.onnx + .json) en ./voices/
 ```
+
+Ajusta `config.json` (ya versionado en el repo) a tu máquina: modelos, dispositivo de audio, rutas. `config.json.save` es un backup local ignorado por git, no una plantilla de ejemplo.
+
+**Arranque:**
+```bash
+ollama serve &          # si no está corriendo ya
+./start_agent.sh
+```
+
+> ⚠️ `wakeword.onnx` vive suelto en la raíz del repo (no en `assets/models/`) y está versionado en git — es el modelo que carga `audio/wakeword.py` vía `WAKE_WORD_MODEL` en `agent.py`. Moverlo es seguro pero no se hizo en este refactor para no tocar más de lo necesario.
+
+> `setup.sh` es un script heredado de una versión anterior orientada a Raspberry Pi (`apt`, descarga de Piper para `aarch64`) y no refleja el flujo de instalación actual en x86_64/Vulkan descrito arriba.
 
 ---
 
-## 📂 Configuration (`config.json`)
+## ⚙️ Configuración
 
-You can modify the hardware behavior and personality in `config.json`. The `agent.py` script creates this on the first run if it doesn't exist, but you can create it manually:
+`config.json` sí está versionado (ten cuidado al commitear si pones ahí datos sensibles de tu máquina, como nombres de contacto de WhatsApp). Claves más relevantes — la lista completa de defaults está en `DEFAULT_CONFIG` dentro de `agent.py`:
 
 ```json
 {
-    "text_model": "gemma3:1b",
-    "vision_model": "moondream",
-    "voice_model": "piper/en_GB-semaine-medium.onnx",
-    "chat_memory": true,
-    "camera_rotation": 0,
-    "system_prompt_extras": "You are a helpful robot assistant. Keep responses short and cute."
+  "text_model": "granite4.1:3b",
+  "vision_model": "moondream",
+  "voice_model": "piper/es_MX-claude-high.onnx",
+  "input_device": null,
+  "stt_model": "./whisper.cpp/models/ggml-large-v3-turbo.bin",
+  "stt_language": "es",
+  "deep_research_enabled": true
 }
 ```
 
 ---
 
-## 🎨 Customizing Your Character
+## 📊 Benchmarks
 
-This software is a generic framework. You can give it a new personality by replacing the assets:
+```bash
+python benchmarks/benchmark_models.py   # latencia y precisión de modelos de lenguaje
+python benchmarks/benchmark_tools.py    # fidelidad del LLM al invocar herramientas
+python benchmarks/benchmark_whisper.py  # velocidad de transcripción CPU vs. Vulkan
+```
 
-1.  **Faces:** The script looks for PNG sequences in `faces/[state]/`. It will loop through all images found in the folder.
-2.  **Sounds:** Put multiple `.wav` files in the `sounds/[category]/` folders. The robot will pick one at random each time (e.g., different "thinking" hums or "error" buzzes).
+Resultados en `benchmarks/results/*.csv`.
 
 ---
-## 🗣️ The Custom BMO Voice
 
-This project features a custom, locally fine-tuned text-to-speech model to make the agent sound authentic! 
+## 🗺️ Roadmap / Deuda técnica conocida
 
-When you run the `setup.sh` script, it will automatically download the compiled `.onnx` model and its `.json` configuration file from the [Releases page](https://github.com/brenpoly/be-more-agent/releases) and place them into a local `voices/` directory.
+- **Puente de teléfono (`phone_server`):** hay configuración (`phone_server_enabled`, `phone_server_port`) y un import condicional de Flask en `agent.py`, pero el servidor HTTP en sí (`_start_phone_server`) **todavía no está implementado**. No asumas que el micrófono remoto o el webhook de WhatsApp funcionan.
+- **WhatsApp:** `check_whatsapp` y `send_whatsapp` son *stubs* seguros (no lanzan error, pero tampoco hacen nada real todavía).
+- **Separación GUI / orquestador:** `chat_and_respond` y la lógica de la ventana siguen acopladas en `agent.py` por diseño (ver nota de arquitectura arriba). Separarlas de verdad es el siguiente paso si se quiere exponer el agente sin abrir la GUI (servidor, CLI, llamadas remotas).
 
-**Manual Installation (if you are not using setup.sh):**
-1. Download `bmo.onnx` and `bmo.onnx.json` from the [Latest Release](https://github.com/brenpoly/be-more-agent/releases).
-2. Create a folder named `voices/` in the root directory of this repository.
-3. Place both downloaded files inside the `voices/` folder.
-4. Ensure your `config.json` file points to the new model:
-   ```json
-   "voice_model": "voices/bmo.onnx"
 ---
 
-## ⚠️ Troubleshooting
+## 📄 Licencia
 
-* **"No search library found":** If web search fails, ensure you are in the virtual environment and `duckduckgo-search` is installed via pip.
-* **Shutdown Errors:** When you exit the script (Ctrl+C), you might see `Expression 'alsa_snd_pcm_mmap_begin' failed`. **This is normal.** It just means the audio stream was cut off mid-sample. It does not affect the functionality.
-* **Audio Glitches:** If the voice sounds fast or slow, the script attempts to auto-detect sample rates. Ensure your `config.json` points to a valid `.onnx` voice model in the `piper/` folder.
-If your custom BMO voice sounds incredibly deep, slow, or "demonic," don't panic! This is not an issue with the Piper installation or the setup script. It is almost always caused by a **Sample Rate (Hz)** mismatch between the model and the audio player.
-
-Here is how to fix it:
-
-**Fix 1: Match the Sample Rate**
-By default, `agent.py` expects "medium" quality models and plays audio at 22050 Hz. If your custom model was trained at a different quality (like 48000 Hz or 16000 Hz), playing it at the default rate will stretch or compress the audio, severely altering the pitch.
-
-1. Open your model's configuration file (e.g., `voices/bmo.onnx.json`).
-2. Look for the `"sample_rate"` property and note the number (e.g., `22050`, `16000`, `48000`).
-3. Open `agent.py` and find the line: `PIPER_RATE = 22050`.
-4. Change that number to match the sample rate in your `.json` file.
-5. Save the file and restart the agent.
-
-**Fix 2: Check the Length Scale**
-If the sample rates match perfectly, the issue might be the model's internal pacing setting.
-
-1. Open your `voices/bmo.onnx.json` file.
-2. Look inside the `"inference"` block for a setting called `"length_scale"`. 
-3. Piper uses this to determine the speed of the voice. If this value is set significantly higher than `1.0`, it will stretch the audio and make BMO sound like a zombie. Lower it closer to `1.0` to speed the voice back up to normal.
-
-## 📄 License
-This project is dual-licensed:
-
-* **Software / Code:** All source code is licensed under the [MIT License](LICENSE).
-* **Hardware / 3D Models:** The `.obj`, `.stl`, and other 3D modeling files associated with the physical case are licensed under the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License](https://creativecommons.org/licenses/by-nc-sa/4.0/)
-
-## ⚖️ Legal Disclaimer
-Disclaimer: Fan Project
-This repository and the associated voice model are a non-commercial, open-source fan project. "BMO" and Adventure Time are registered trademarks and copyrights of Cartoon Network and Warner Bros. Discovery. This project is not affiliated with, endorsed by, or sponsored by Cartoon Network or its parent companies.
-
-Voice Model Attribution
-The text-to-speech capabilities of this project are powered by Piper. The custom voice model was fine-tuned locally using Piper's base "Amy" model (en_US-amy-medium). The original Piper engine and base models are developed by the Rhasspy project and distributed under the MIT License.
+Ver [LICENSE](LICENSE).
