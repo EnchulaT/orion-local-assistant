@@ -382,77 +382,8 @@ class BotStates:
     CAPTURING = "capturing" 
     WARMUP = "warmup"       
 
-# --- SYSTEM PROMPT ---
-# NOTE: as of the native tool-calling migration, this prompt no longer asks
-# the model to hand-write JSON. Ollama's /api/chat exposes a real `tools`
-# parameter (see TOOLS below); the model either returns a structured
-# `tool_calls` entry or plain text. Free-text JSON examples used to actively
-# confuse small models once real tool-calling was enabled, so they are gone.
-BASE_SYSTEM_PROMPT = """You are a helpful robot assistant running on a personal computer.
-Personality: Cute, helpful, robot.
-Style: Short sentences. Enthusiastic.
-
-INSTRUCTIONS:
-- If the user asks for a physical action (time, search, photo, math, power
-  control, battery), call the matching tool. Do not describe the action in
-  text and do not say you already did it — actually call the tool.
-- If the user just wants to chat, reply with NORMAL TEXT and do not call any
-  tool.
-- Your only real tools are: get_time, search_web, deep_research,
-  capture_image, calculate, set_timer, open_youtube, check_whatsapp,
-  send_whatsapp, system_shutdown, system_reboot, system_suspend,
-  battery_status.
-  If asked what tools/abilities you have, list exactly these in plain text.
-  Never say you have no tools, and never invent tools you don't have.
-
-WHEN TO USE search_web (read this carefully, this is the most important rule):
-- You do NOT have real-time knowledge and your training data can be old or
-  incomplete. Never guess or invent facts about something you are not
-  completely sure about.
-- If the user asks about a specific person, place, product, game, or term you
-  do not clearly recognize, you MUST call search_web instead of answering
-  from memory. This applies to ANY person's name that is not extremely
-  famous — if you would have to guess who they are, search instead. Guessing
-  / making up a plausible-sounding answer is strictly forbidden.
-- ANY request to search, look up, or find news/info about ANY topic or place
-  (including "search the news in <city>") must call search_web.
-- Any question about current events, prices, scores, schedules, or "what is
-  happening now" must call search_web.
-- If you are not 100% sure, prefer search_web over answering directly. It is
-  always better to search than to make something up.
-
-Example of the search rule: if asked "Who is Baltazar Renfrew?" and that name
-means nothing to you, call search_web with that name as the query instead of
-inventing a biography. If the search comes back empty, say plainly that you
-couldn't find anything about them — never fill the gap from imagination.
-
-OTHER RULES:
-- If the user asks to set a timer, countdown, or alarm, convert whatever
-  duration they say (minutes, seconds, hours) into total seconds and call
-  set_timer with that many seconds, plus a short label if they mention what
-  it's for.
-- If the user asks to play, watch, or search something on YouTube, call
-  open_youtube with the search terms as the query.
-- If the user asks about WhatsApp messages, whether they have new
-  messages, or what someone wrote them, call check_whatsapp.
-- If the user asks to write, message, or tell someone something on
-  WhatsApp, call send_whatsapp with the contact name and the message.
-  This only pre-fills the chat on their phone -- it does NOT send by
-  itself, so never say the message was already sent.
-- For math questions, convert them into a plain arithmetic expression
-  (numbers and + - * / // % ** only) and call calculate with that
-  expression. Never compute the answer yourself instead of calling the tool.
-- If asked what you currently see, call capture_image.
-- system_shutdown, system_reboot, and system_suspend are DESTRUCTIVE actions.
-  Only call them when the user clearly and explicitly asks to shut down,
-  restart, or suspend/sleep the machine. Never trigger them from an
-  ambiguous or unrelated request. The system will always ask the user to
-  confirm before actually doing it, so just call the tool normally when the
-  request is clear — you do not need to ask for confirmation yourself.
-- battery_status is safe and read-only; call it whenever the user asks about
-  battery, charge, or power level.
-"""
-
+# --- SYSTEM PROMPT --- (ver llm/prompts.py)
+from llm.prompts import BASE_SYSTEM_PROMPT, TOOL_FEW_SHOT
 SYSTEM_PROMPT = BASE_SYSTEM_PROMPT + "\n\n" + CURRENT_CONFIG.get("system_prompt_extras", "")
 
 # --- DEEP RESEARCH: detección determinística de intención ---
@@ -477,95 +408,9 @@ SYSTEM_PROMPT = BASE_SYSTEM_PROMPT + "\n\n" + CURRENT_CONFIG.get("system_prompt_
 # --- NATIVE TOOL SCHEMA (Ollama /api/chat "tools" parameter) ---
 TOOLS = tools.get_tools()
 
-# --- STATIC FEW-SHOT (not conversation history) ---
-# In real usage, qwen2.5:1.5b consistently did NOT call zero-argument tools
-# (get_time, battery_status) — it answered in plain hallucinated text
-# instead — while search_web (which takes a "query" argument) fired
-# correctly some of the time. Prose instructions in the system prompt
-# weren't enough to fix this; a concrete demonstrated tool_call per shape
-# (empty args vs. one argument) is what the benchmark showed actually works
-# for a model this size. This list is FIXED and prepended to every turn's
-# `messages` — it does not grow and has nothing to do with session_memory,
-# so it doesn't break the stateless design (see chat_and_respond).
-#
-# IMPORTANT: each demo closes the loop — user -> assistant(tool_call) ->
-# tool(result) -> assistant(final reply) — instead of leaving the tool_call
-# dangling with no result/reply. A previous version of this list stopped
-# right after the last assistant tool_call, with the real user turn
-# following immediately after an unresolved call. That malformed pattern
-# (a tool_call with no matching "tool" result the model has ever seen
-# completed) is almost certainly why search_web started getting a blanket
-# "I'm sorry, I can't assist with that" on every single request — the
-# model was pattern-matching onto a broken, half-finished exchange instead
-# of a real one.
-TOOL_FEW_SHOT = [
-    {"role": "user", "content": "¿Qué hora es?"},
-    {"role": "assistant", "content": "", "tool_calls": [
-        {"function": {"name": "get_time", "arguments": {}}}
-    ]},
-    {"role": "tool", "content": "TIME_RESULT::Son las 9:52 de la mañana."},
-
-    {"role": "user", "content": "¿Cuánta batería te queda?"},
-    {"role": "assistant", "content": "", "tool_calls": [
-        {"function": {"name": "battery_status", "arguments": {}}}
-    ]},
-    {"role": "tool", "content": "BATTERY_RESULT::La batería está al 47 por ciento, actualmente descargando."},
-
-    {"role": "user", "content": "Busca en internet quién es Baltazar Renfrew"},
-    {"role": "assistant", "content": "", "tool_calls": [
-        {"function": {"name": "search_web", "arguments": {"query": "Baltazar Renfrew"}}}
-    ]},
-    {"role": "tool", "content": "No se encontraron resultados para Baltazar Renfrew."},
-    {"role": "assistant", "content": "Busqué, pero no encontré nada sobre Baltazar Renfrew."},
-
-    {"role": "user", "content": "Ponme un timer de 5 minutos para la pasta"},
-    {"role": "assistant", "content": "", "tool_calls": [
-        {"function": {"name": "set_timer", "arguments": {"seconds": 300, "label": "la pasta"}}}
-    ]},
-    {"role": "tool", "content": "TIMER_RESULT::Listo, timer para la pasta de 5 minutos en marcha."},
-    {"role": "assistant", "content": "Listo, timer para la pasta de 5 minutos en marcha."},
-]
-
-# --- MODEL-SPECIFIC "THINKING" OVERRIDE ---
-# benchmark_models.py detectó que algunos modelos de Ollama (familia qwen3,
-# granite3.1-moe, etc.) traen "thinking" activado por defecto y, si no se
-# fuerza think=False explícitamente, la latencia se dispara (se llegó a
-# medir hasta 68s en un solo turno). Esa lógica (get_model_config) vivía
-# SOLO en el harness de benchmark y nunca se portó al agente real: ninguna
-# de las llamadas a ollama.chat() de más abajo pasaba `think=`. Si algún
-# día cambias text_model en config.json a un modelo de una de estas
-# familias, este bloque es lo que evita repetir el mismo blowup en
-# producción. Agrega el substring aquí si detectas el mismo síntoma
-# (primer token muy lento, sin contenido de razonamiento visible) en un
-# modelo nuevo.
-THINKING_MODEL_HINTS = ("qwen3", "granite3.1-moe")
-
-
-def get_think_override(model_name):
-    """None = no tocar `think` (dejar que el modelo/servidor decida).
-    False = forzar think=False porque este modelo lo necesita."""
-    lower = (model_name or "").lower()
-    if any(hint in lower for hint in THINKING_MODEL_HINTS):
-        return False
-    return None
-
-
-def ollama_chat_safe(**kwargs):
-    """Wrapper delgado sobre ollama.chat() que agrega `think=` solo cuando
-    el modelo activo lo necesita (ver THINKING_MODEL_HINTS), y se degrada
-    con gracia si el paquete `ollama` instalado es demasiado viejo para
-    aceptar ese kwarg (TypeError en vez de ignorarlo silenciosamente) —
-    mismo fallback que ya se validó en benchmark_models.py."""
-    think = get_think_override(kwargs.get("model", ""))
-    if think is None:
-        return ollama.chat(**kwargs)
-    kwargs["think"] = think
-    try:
-        return ollama.chat(**kwargs)
-    except TypeError:
-        kwargs.pop("think", None)
-        return ollama.chat(**kwargs)
-
+# --- STATIC FEW-SHOT, override de thinking y cliente Ollama --- (ver llm/prompts.py y llm/client.py)
+from llm.client import ollama_chat_safe
+from llm.memory import load_chat_history, save_chat_history
 
 @contextlib.contextmanager
 def step_timer(label):
@@ -1962,33 +1807,10 @@ class BotGUI:
         except: pass
 
     def load_chat_history(self):
-        if os.path.exists(MEMORY_FILE):
-            try:
-                with open(MEMORY_FILE, "r") as f:
-                    history = json.load(f)
-                if isinstance(history, list) and history and history[0].get("role") == "system":
-                    # ALWAYS resync the system message to the SYSTEM_PROMPT
-                    # currently in code. Without this, a memory.json saved
-                    # under an older version of this script permanently
-                    # pins the model to whatever instructions were live
-                    # back then — e.g. the pre-migration "reply with a JSON
-                    # action" prompt — no matter how many times you edit
-                    # SYSTEM_PROMPT afterwards. This was silently making
-                    # the model split its behavior between old and new
-                    # instructions turn to turn. The rest of the saved
-                    # history (if any) is left untouched.
-                    history[0] = {"role": "system", "content": SYSTEM_PROMPT}
-                    return history
-            except Exception:
-                pass
-        return [{"role": "system", "content": SYSTEM_PROMPT}]
+        return load_chat_history(MEMORY_FILE, SYSTEM_PROMPT)
 
     def save_chat_history(self):
-        full = self.permanent_memory + self.session_memory
-        conv = full[1:]
-        if len(conv) > 10: conv = conv[-10:]
-        with open(MEMORY_FILE, "w") as f: 
-            json.dump([full[0]] + conv, f, indent=4)
+        save_chat_history(MEMORY_FILE, self.permanent_memory, self.session_memory)
 
 if __name__ == "__main__":
     print("--- SYSTEM STARTING ---", flush=True)
