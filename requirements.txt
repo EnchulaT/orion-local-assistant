@@ -8,3 +8,5 @@ ddgs
 Pillow
 opencv-python-headless
 requests
+trafilatura
+flask

@@ -31,6 +31,9 @@ import datetime
 import warnings
 import wave
 import struct 
+import webbrowser
+import urllib.parse
+import io
 
 # Suppress harmless library warnings
 warnings.filterwarnings("ignore", category=RuntimeWarning, module="ddgs")
@@ -47,8 +50,25 @@ try:
     import requests
 except ImportError:
     requests = None
+try:
+    # Extracción de texto limpio de páginas completas para deep_research
+    # (ver _run_deep_research más abajo). Si no está instalado, deep_research
+    # sigue funcionando pero solo con snippets cortos de DDG, igual que
+    # search_web -- no es dependencia dura.
+    import trafilatura
+except ImportError:
+    trafilatura = None
 import cv2  # Captura de cámara genérica (V4L2) — reemplaza rpicam-still,
             # que es exclusivo de Raspberry Pi OS / libcamera.
+
+try:
+    # Puente HTTP para hablarle a BMO desde el celular y para el webhook
+    # de WhatsApp (ver _start_phone_server más abajo). Si no está
+    # instalado, el agente arranca igual -- el puente simplemente no se
+    # levanta, no es dependencia dura del resto del pipeline.
+    from flask import Flask, request, jsonify, Response
+except ImportError:
+    Flask = None
 
 # --- AI ENGINES ---
 import openwakeword
@@ -108,7 +128,46 @@ DEFAULT_CONFIG = {
     # all the way to max_record_time, which is the most likely reason BMO
     # feels like it waits too long after you stop talking. 0.25s matches
     # the old fixed warmup, just used on purpose now instead of discarded.
-    "noise_calibration_seconds": 0.25
+    "noise_calibration_seconds": 0.25,
+    # --- DEEP RESEARCH ---
+    # Interruptor maestro: ponlo en false para volver EXACTAMENTE al
+    # comportamiento anterior (solo search_web, 3 fuentes cortas, sin
+    # detección de "investiga.../opiniones sobre..."). No hace falta tocar
+    # código ni reinstalar nada para revertir.
+    "deep_research_enabled": True,
+    # Cuántos resultados pedir a DDG (search_web pide 3 fijos).
+    "deep_research_search_results": 8,
+    # De esos resultados, a cuántos les baja la página completa (vía
+    # trafilatura) en vez de quedarse con el snippet corto de DDG. Más alto
+    # = mejor cobertura pero más lento (cada fetch es una request HTTP real).
+    "deep_research_max_sources": 4,
+    # Timeout por página individual. Si una tarda más que esto se descarta
+    # (se usa su snippet corto como respaldo) en vez de colgar el turno.
+    "deep_research_fetch_timeout": 5,
+    # --- PHONE BRIDGE ---
+    # Servidor HTTP para (a) hablarle a BMO desde el celular y (b) el
+    # puente de WhatsApp (webhook de notificaciones + tool send_whatsapp).
+    # Requiere Flask (pip install flask --break-system-packages). Para
+    # hablar desde el celular ADEMÁS hace falta HTTPS real -- los
+    # navegadores bloquean el micrófono fuera de HTTPS/localhost -- vía
+    # `tailscale cert <tu-hostname>.<tailnet>.ts.net`; sin eso el webhook
+    # de WhatsApp funciona igual, pero el mic remoto no.
+    "phone_server_enabled": True,
+    "phone_server_port": 8420,
+    "phone_tls_cert": "",
+    "phone_tls_key": "",
+    # Puerto donde escucha el bridge de Termux EN EL CELULAR (ver
+    # phone/termux_bridge.py) -- lo usa send_whatsapp para pedirle al
+    # teléfono que abra un chat con el mensaje precargado.
+    "phone_bridge_port": 8421,
+    # IP de Tailscale de TU celular (correr `tailscale status` en la
+    # laptop y buscar el nombre del teléfono). Vacío = send_whatsapp
+    # devuelve un error explicando qué falta en vez de fallar oscuro.
+    "phone_tailscale_ip": "",
+    # Nombre en minúscula -> número con código de país sin '+' ni espacios
+    # (ej. "573001234567"). Permite decir "mandale a mama" en vez de
+    # dictar el número completo cada vez.
+    "whatsapp_contacts": {}
 }
 
 # --- HARDWARE-ADAPTIVE THREAD COUNTS ---
@@ -185,6 +244,19 @@ OLLAMA_OPTIONS_CHAT = {
 # (e.g. vision calls, which don't use tools and aren't part of the
 # tool-decision benchmark).
 OLLAMA_OPTIONS = OLLAMA_OPTIONS_CHAT
+
+# Pase de síntesis de deep_research: mismo TEXT_MODEL que todo lo demás
+# (ver decisión de no cargar un segundo modelo -- RAM compartida en la
+# iGPU), pero con más tokens de salida porque se espera contrastar varias
+# fuentes en vez de una respuesta de 1-3 frases como search_web normal.
+OLLAMA_OPTIONS_DEEP_RESEARCH = {
+    'keep_alive': '-1',
+    'num_thread': OLLAMA_NUM_THREAD,
+    'temperature': 0.5,
+    'top_k': 40,
+    'top_p': 0.9,
+    'num_predict': 500
+}
 
 def load_config():
     config = DEFAULT_CONFIG.copy()
@@ -323,8 +395,10 @@ INSTRUCTIONS:
   text and do not say you already did it — actually call the tool.
 - If the user just wants to chat, reply with NORMAL TEXT and do not call any
   tool.
-- Your only real tools are: get_time, search_web, capture_image, calculate,
-  system_shutdown, system_reboot, system_suspend, battery_status.
+- Your only real tools are: get_time, search_web, deep_research,
+  capture_image, calculate, set_timer, open_youtube, check_whatsapp,
+  send_whatsapp, system_shutdown, system_reboot, system_suspend,
+  battery_status.
   If asked what tools/abilities you have, list exactly these in plain text.
   Never say you have no tools, and never invent tools you don't have.
 
@@ -350,6 +424,18 @@ inventing a biography. If the search comes back empty, say plainly that you
 couldn't find anything about them — never fill the gap from imagination.
 
 OTHER RULES:
+- If the user asks to set a timer, countdown, or alarm, convert whatever
+  duration they say (minutes, seconds, hours) into total seconds and call
+  set_timer with that many seconds, plus a short label if they mention what
+  it's for.
+- If the user asks to play, watch, or search something on YouTube, call
+  open_youtube with the search terms as the query.
+- If the user asks about WhatsApp messages, whether they have new
+  messages, or what someone wrote them, call check_whatsapp.
+- If the user asks to write, message, or tell someone something on
+  WhatsApp, call send_whatsapp with the contact name and the message.
+  This only pre-fills the chat on their phone -- it does NOT send by
+  itself, so never say the message was already sent.
 - For math questions, convert them into a plain arithmetic expression
   (numbers and + - * / // % ** only) and call calculate with that
   expression. Never compute the answer yourself instead of calling the tool.
@@ -365,6 +451,85 @@ OTHER RULES:
 """
 
 SYSTEM_PROMPT = BASE_SYSTEM_PROMPT + "\n\n" + CURRENT_CONFIG.get("system_prompt_extras", "")
+
+# --- DEEP RESEARCH: detección determinística de intención ---
+# Los modelos 1-2B que corren como TEXT_MODEL ya demostraron (ver el
+# comentario de TOOL_FEW_SHOT más abajo) que no son fiables eligiendo QUÉ
+# tool llamar basándose solo en la descripción del schema -- así que en
+# vez de dejar que el LLM decida entre search_web y deep_research por su
+# cuenta, la intención se detecta por regex ANTES de llamar al LLM de
+# routing y, si matchea, se ejecuta deep_research directo (ver el uso de
+# extract_deep_research_query en chat_and_respond). El schema de
+# deep_research en TOOLS de todos modos se deja registrado como fallback
+# nativo: si el usuario pide algo en modo profundo con una frase que este
+# regex no cubre, el LLM todavía puede elegirla por su cuenta (menos
+# fiable, pero mejor que nada).
+#
+# PARA REVERTIR sin tocar código: "deep_research_enabled": false en
+# config.json apaga este atajo por completo -- el pipeline vuelve a ser
+# exactamente el de antes (routing normal, solo search_web como tool de
+# búsqueda). El schema de deep_research queda registrado mientras el flag
+# esté en false, pero TOOL_FEW_SHOT no tiene ningún ejemplo de él, así que
+# en la práctica un modelo de este tamaño casi nunca la elegirá por su
+# cuenta -- el efecto es indistinguible de no haber hecho este cambio.
+DEEP_RESEARCH_TRIGGER_PATTERNS = [
+    r"busca(?:r)?\s+en\s+profundidad",
+    r"investiga(?:r|me)?\b",
+    r"profundiza(?:r)?\b",
+    r"opinion(?:es)?\s+sobre",
+    r"qu[eé]\s+se\s+dice\s+de",
+    r"qu[eé]\s+opinan?\s+(?:de|sobre)",
+    r"an[aá]lisis\s+(?:detallado\s+|profundo\s+)?(?:de|sobre)",
+    r"deep\s+research",
+    r"investigate\b",
+    r"research\s+(?:in\s+depth|deeply)",
+]
+_DEEP_RESEARCH_RE = re.compile("|".join(DEEP_RESEARCH_TRIGGER_PATTERNS), re.IGNORECASE)
+
+
+def extract_deep_research_query(text):
+    """Si `text` contiene una frase disparadora de deep research, devuelve
+    la query a buscar (el texto completo del usuario -- recortar solo la
+    frase disparadora es frágil, ej. "qué opinan los expertos sobre la
+    nueva ley" pierde sentido si se corta mal). Devuelve None si no
+    matchea nada, para que el llamador siga el camino normal."""
+    if not text or not _DEEP_RESEARCH_RE.search(text):
+        return None
+    return text.strip()
+
+
+# --- YOUTUBE: detección determinística, mismo motivo que deep_research
+# (ver comentario arriba) -- pero acá SÍ hace falta extraer un argumento
+# (la query), no solo decidir sí/no, así que en vez de un solo regex
+# combinado se usa una lista de patrones que capturan la query en el
+# grupo 1 y se prueban en orden. "abre youtube" sin nada más matchea el
+# regex de "solo abrir" y devuelve query=None (home de YouTube).
+YOUTUBE_QUERY_PATTERNS = [
+    r"(?:pon|ponme|reproduce|reproduceme|toca|tocame)\s+(.+?)\s+en\s+youtube\b",
+    r"busca(?:r|me)?\s+(.+?)\s+en\s+youtube\b",
+    r"busca(?:r|me)?\s+en\s+youtube\s+(.+)",
+    r"play\s+(.+?)\s+on\s+youtube\b",
+]
+_YOUTUBE_QUERY_RE = [re.compile(p, re.IGNORECASE) for p in YOUTUBE_QUERY_PATTERNS]
+_YOUTUBE_OPEN_ONLY_RE = re.compile(r"\b(?:abre|abrir|open)\s+youtube\b", re.IGNORECASE)
+
+
+def extract_youtube_query(text):
+    """Devuelve (query, matched). matched=True + query=None significa
+    'abre youtube' sin búsqueda específica; matched=False significa que no
+    hubo ninguna intención de youtube en el texto (el llamador sigue el
+    camino normal del LLM). Igual que deep_research, este atajo es
+    independiente de "deep_research_enabled" -- siempre está activo."""
+    if not text:
+        return None, False
+    for rx in _YOUTUBE_QUERY_RE:
+        m = rx.search(text)
+        if m:
+            return m.group(1).strip(" .!?¿"), True
+    if _YOUTUBE_OPEN_ONLY_RE.search(text):
+        return None, True
+    return None, False
+
 
 # --- NATIVE TOOL SCHEMA (Ollama /api/chat "tools" parameter) ---
 # Passed directly to ollama.chat(tools=TOOLS). The model returns a structured
@@ -405,9 +570,58 @@ TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "deep_research",
+            "description": (
+                "Perform a DEEPER, multi-source investigation instead of a "
+                "quick lookup -- more sources, full page content when "
+                "possible, and a longer synthesized answer. Use this "
+                "instead of search_web when the user asks for opinions "
+                "about someone/something, a detailed analysis, or "
+                "explicitly asks to research/investigate a topic in depth "
+                "(e.g. 'investiga...', 'busca en profundidad...', "
+                "'opiniones sobre...', 'qué se dice de...'). For a quick "
+                "fact or a simple question, use search_web instead."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "The topic or question to research in depth.",
+                    }
+                },
+                "required": ["query"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "capture_image",
             "description": "Take a photo with the camera to see what is currently in front of you.",
             "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "open_youtube",
+            "description": (
+                "Open YouTube in the browser, optionally with a search "
+                "already typed in (e.g. to play a song or video the user "
+                "asked for). Use this when the user asks to play, watch, "
+                "or search something on YouTube."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "What to search for on YouTube. Omit to just open the YouTube homepage.",
+                    }
+                },
+                "required": [],
+            },
         },
     },
     {
@@ -428,6 +642,77 @@ TOOLS = [
                     }
                 },
                 "required": ["expression"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "set_timer",
+            "description": (
+                "Set a countdown timer that will speak an alert when it "
+                "finishes. Convert whatever duration the user says "
+                "(minutes, seconds, hours) into total seconds."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "seconds": {
+                        "type": "integer",
+                        "description": "Total duration in seconds, e.g. 600 for 10 minutes.",
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "Short description of what the timer is for, e.g. 'pasta'. Optional.",
+                    },
+                },
+                "required": ["seconds"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "check_whatsapp",
+            "description": (
+                "Check recent WhatsApp messages forwarded from the phone. "
+                "Use when the user asks if they have new messages, or what "
+                "someone wrote them on WhatsApp."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "sender": {
+                        "type": "string",
+                        "description": "Optional: filter to messages from this person only.",
+                    }
+                },
+                "required": [],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "send_whatsapp",
+            "description": (
+                "Open a WhatsApp chat on the user's phone with a message "
+                "pre-typed, ready to send. The user still has to tap send "
+                "on their phone -- this does NOT send automatically."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "contact": {
+                        "type": "string",
+                        "description": "Contact name (must be configured in whatsapp_contacts) or a raw phone number with country code.",
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "The message text to pre-fill.",
+                    },
+                },
+                "required": ["contact", "message"],
             },
         },
     },
@@ -520,6 +805,13 @@ TOOL_FEW_SHOT = [
     ]},
     {"role": "tool", "content": "No se encontraron resultados para Baltazar Renfrew."},
     {"role": "assistant", "content": "Busqué, pero no encontré nada sobre Baltazar Renfrew."},
+
+    {"role": "user", "content": "Ponme un timer de 5 minutos para la pasta"},
+    {"role": "assistant", "content": "", "tool_calls": [
+        {"function": {"name": "set_timer", "arguments": {"seconds": 300, "label": "la pasta"}}}
+    ]},
+    {"role": "tool", "content": "TIMER_RESULT::Listo, timer para la pasta de 5 minutos en marcha."},
+    {"role": "assistant", "content": "Listo, timer para la pasta de 5 minutos en marcha."},
 ]
 
 # --- MODEL-SPECIFIC "THINKING" OVERRIDE ---
@@ -915,7 +1207,8 @@ class BotGUI:
         )
 
         VALID_TOOLS = {
-            "get_time", "search_web", "capture_image", "calculate",
+            "get_time", "search_web", "deep_research", "capture_image", "calculate",
+            "set_timer", "open_youtube", "check_whatsapp", "send_whatsapp",
             "system_shutdown", "system_reboot", "system_suspend", "battery_status"
         }
         
@@ -924,16 +1217,28 @@ class BotGUI:
             "google": "search_web", "browser": "search_web", "news": "search_web",
             "search_news": "search_web", "lookup": "search_web", "look_up": "search_web",
             "find": "search_web", "find_info": "search_web", "internet": "search_web",
-            "web_search": "search_web", "search": "search_web", "research": "search_web",
+            "web_search": "search_web", "search": "search_web",
             "check_news": "search_web", "whats_new": "search_web", "browse": "search_web",
             "search_online": "search_web", "search_the_web": "search_web",
             "duckduckgo": "search_web", "ddg": "search_web",
+
+            # --- deep_research --- ("research" vivía en search_web antes de
+            # este cambio; se movió aquí porque describe mejor la intención)
+            "research": "deep_research", "investigate": "deep_research",
+            "investigar": "deep_research", "profundizar": "deep_research",
+            "deep_search": "deep_research", "in_depth_search": "deep_research",
+            "opinions": "deep_research", "opiniones": "deep_research",
 
             # --- capture_image ---
             "look": "capture_image", "see": "capture_image", "photo": "capture_image",
             "picture": "capture_image", "camera": "capture_image", "watch": "capture_image",
             "take_photo": "capture_image", "snap": "capture_image", "look_around": "capture_image",
             "vision": "capture_image", "check_camera": "capture_image",
+
+            # --- open_youtube ---
+            "youtube": "open_youtube", "play_youtube": "open_youtube",
+            "watch_youtube": "open_youtube", "youtube_search": "open_youtube",
+            "abrir_youtube": "open_youtube",
 
             # --- get_time ---
             "check_time": "get_time", "time": "get_time", "clock": "get_time",
@@ -942,6 +1247,20 @@ class BotGUI:
             # --- calculate ---
             "math": "calculate", "compute": "calculate", "calc": "calculate",
             "solve": "calculate", "arithmetic": "calculate", "do_math": "calculate",
+
+            # --- set_timer ---
+            "timer": "set_timer", "countdown": "set_timer", "alarm": "set_timer",
+            "temporizador": "set_timer", "cronometro": "set_timer", "alarma": "set_timer",
+            "avisame": "set_timer",
+
+            # --- check_whatsapp ---
+            "whatsapp": "check_whatsapp", "check_messages": "check_whatsapp",
+            "read_whatsapp": "check_whatsapp", "mensajes": "check_whatsapp",
+            "nuevos_mensajes": "check_whatsapp",
+
+            # --- send_whatsapp ---
+            "send_message": "send_whatsapp", "write_whatsapp": "send_whatsapp",
+            "mandar_mensaje": "send_whatsapp", "escribir_whatsapp": "send_whatsapp",
 
             # --- system_shutdown ---
             "shutdown": "system_shutdown", "power_off": "system_shutdown",
@@ -1036,9 +1355,16 @@ class BotGUI:
             except Exception as e:
                 print(f"[DEBUG] Connection/Library Error: {e}", flush=True)
                 return "SEARCH_ERROR"
-        
+
+        elif action == "deep_research":
+            print(f"Deep researching: {value}...", flush=True)
+            return self._run_deep_research(value)
+
         elif action == "capture_image":
              return "IMAGE_CAPTURE_TRIGGERED"
+
+        elif action == "open_youtube":
+            return self._open_youtube(value)
 
         elif action == "calculate":
             try:
@@ -1052,6 +1378,15 @@ class BotGUI:
             except Exception as e:
                 return f"CALC_ERROR::{e}"
 
+        elif action == "set_timer":
+            return self._start_timer(args.get("seconds"), args.get("label"))
+
+        elif action == "check_whatsapp":
+            return self._check_whatsapp_inbox(args.get("sender"))
+
+        elif action == "send_whatsapp":
+            return self._send_whatsapp(args.get("contact"), args.get("message"))
+
         elif action == "battery_status":
             return self._get_battery_status()
 
@@ -1063,6 +1398,78 @@ class BotGUI:
         return None
 
     # --- SYSTEM TOOLS HELPERS ---
+
+    def _run_deep_research(self, query):
+        """Búsqueda profunda multi-fuente: más resultados que search_web y,
+        cuando es posible, el TEXTO COMPLETO de cada página (vía
+        trafilatura) en vez de solo el snippet de ~400 caracteres de DDG.
+        Cada fuente se procesa en su propio try/except -- que una página
+        falle o tarde no debe tumbar las demás ni el turno completo."""
+        if not query:
+            return "SEARCH_EMPTY"
+
+        max_results = CURRENT_CONFIG.get("deep_research_search_results", 8)
+        max_sources = CURRENT_CONFIG.get("deep_research_max_sources", 4)
+        fetch_timeout = CURRENT_CONFIG.get("deep_research_fetch_timeout", 5)
+
+        try:
+            with DDGS() as ddgs:
+                results = list(ddgs.text(query, region='us-en', max_results=max_results))
+        except Exception as e:
+            print(f"[DEBUG] Deep Research Search Error: {e}", flush=True)
+            return "SEARCH_ERROR"
+
+        if not results:
+            print("[DEBUG] Deep research search returned 0 results.", flush=True)
+            return "SEARCH_EMPTY"
+
+        # Deduplicar por dominio para no gastar las fuentes completas
+        # (max_sources) repitiendo el mismo sitio con distintas URLs.
+        seen_domains = set()
+        deduped = []
+        for r in results:
+            url = r.get("href") or r.get("url") or ""
+            domain = re.sub(r"^https?://(www\.)?", "", url).split("/")[0]
+            if domain and domain in seen_domains:
+                continue
+            seen_domains.add(domain)
+            deduped.append(r)
+
+        blocks = []
+        fetched_count = 0
+        for i, r in enumerate(deduped, start=1):
+            title = r.get('title', 'Sin título')
+            url = r.get('href') or r.get('url') or ""
+            snippet = r.get('body', r.get('snippet', ''))
+            full_text = None
+
+            can_fetch = (
+                fetched_count < max_sources and url
+                and requests is not None and trafilatura is not None
+            )
+            if can_fetch:
+                try:
+                    with step_timer(f"Deep research fetch [{i}] {url[:60]}"):
+                        resp = requests.get(
+                            url, timeout=fetch_timeout,
+                            headers={"User-Agent": "Mozilla/5.0 (compatible; be-more-agent/1.0)"},
+                        )
+                        resp.raise_for_status()
+                        extracted = trafilatura.extract(resp.text)
+                    if extracted:
+                        full_text = extracted[:1500]
+                        fetched_count += 1
+                except Exception as e:
+                    print(f"[DEBUG] Deep research fetch failed for {url}: {e}", flush=True)
+
+            body = full_text if full_text else snippet[:400]
+            source_kind = "texto completo" if full_text else "resumen"
+            blocks.append(f"[Fuente {i} - {source_kind}] {title} ({url}): {body}")
+
+        if not blocks:
+            return "SEARCH_EMPTY"
+
+        return f"DEEP RESEARCH RESULTS for '{query}':\n" + "\n\n".join(blocks)
 
     def _get_battery_status(self):
         base = "/sys/class/power_supply"
@@ -1092,6 +1499,82 @@ class BotGUI:
             return f"BATTERY_RESULT::La batería está al {capacity} por ciento, actualmente {status_es}."
         except Exception as e:
             return f"BATTERY_RESULT::No pude leer el estado de la batería: {e}"
+
+    @staticmethod
+    def _format_duration(seconds):
+        """Convierte segundos a una frase corta en español para la
+        confirmación hablada ('5 minutos', '1 hora y 30 minutos') en vez
+        de leer el número crudo de segundos."""
+        seconds = int(seconds)
+        hours, remainder = divmod(seconds, 3600)
+        minutes, secs = divmod(remainder, 60)
+        parts = []
+        if hours:
+            parts.append(f"{hours} hora" + ("s" if hours != 1 else ""))
+        if minutes:
+            parts.append(f"{minutes} minuto" + ("s" if minutes != 1 else ""))
+        if secs and not hours:
+            parts.append(f"{secs} segundo" + ("s" if secs != 1 else ""))
+        if not parts:
+            parts.append(f"{seconds} segundos")
+        if len(parts) == 1:
+            return parts[0]
+        return " y ".join([", ".join(parts[:-1]), parts[-1]])
+
+    def _start_timer(self, seconds, label=None):
+        """Arranca un temporizador en background con threading.Timer --
+        no bloquea el turno actual ni ningún otro hilo del agente. Al
+        expirar, el aviso se encola en tts_queue exactamente igual que
+        cualquier otra respuesta hablada (mismo lock, mismo worker), así
+        que funciona sin importar en qué estado esté BMO cuando el timer
+        termine (escuchando, pensando, hablando, o idle)."""
+        try:
+            seconds = int(seconds)
+        except (TypeError, ValueError):
+            return "TIMER_ERROR::No entendí cuánto tiempo poner."
+        if seconds <= 0:
+            return "TIMER_ERROR::La duración debe ser mayor a cero."
+        # Techo generoso pero real -- evita que un typo del LLM (p. ej.
+        # confundir horas con segundos) deje un timer corriendo días.
+        if seconds > 6 * 3600:
+            return "TIMER_ERROR::Ese timer es demasiado largo (máximo 6 horas)."
+
+        label = (label or "").strip() or None
+
+        def _fire():
+            msg = f"¡Se acabó el timer{f' de {label}' if label else ''}!"
+            with self.tts_queue_lock:
+                self.tts_queue.append(msg)
+            self.play_sound(self.get_random_sound(ack_sounds_dir))
+
+        timer = threading.Timer(seconds, _fire)
+        timer.daemon = True
+        timer.start()
+
+        human = self._format_duration(seconds)
+        label_txt = f" para {label}" if label else ""
+        return f"TIMER_RESULT::Listo, timer{label_txt} de {human} en marcha."
+
+    def _open_youtube(self, query=None):
+        """Abre YouTube en el navegador predeterminado del sistema --
+        búsqueda directa si hay query, homepage si no. webbrowser.open()
+        delega a xdg-open en Linux, que respeta el navegador que ya tengas
+        configurado como predeterminado en vez de asumir uno."""
+        query = (query or "").strip() or None
+        if query:
+            url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote(query)
+        else:
+            url = "https://www.youtube.com"
+        try:
+            opened = webbrowser.open(url)
+        except Exception as e:
+            print(f"[YOUTUBE] Error abriendo navegador: {e}", flush=True)
+            return "YOUTUBE_ERROR::No pude abrir el navegador."
+        if not opened:
+            return "YOUTUBE_ERROR::No pude abrir el navegador."
+        if query:
+            return f"YOUTUBE_RESULT::Listo, busqué {query} en YouTube."
+        return "YOUTUBE_RESULT::Listo, abrí YouTube."
 
     def _execute_system_action(self, action_name):
         """Runs a previously-confirmed destructive system action."""
@@ -1812,6 +2295,120 @@ class BotGUI:
         if log_as_assistant:
             self.session_memory.append({"role": "assistant", "content": text})
 
+    def _run_tool_and_respond(self, tool_name, args, text, img_path=None):
+        """Ejecuta un tool call (nativo del LLM, o disparado directo por el
+        atajo determinístico de deep_research en chat_and_respond) y
+        produce la respuesta hablada correspondiente. Extraído para que
+        ambos caminos compartan exactamente la misma lógica de manejo de
+        resultados -- ver el comentario junto a DEEP_RESEARCH_TRIGGER_PATTERNS."""
+        self.session_memory.append({"role": "user", "content": text})
+        with step_timer(f"Tool call ({tool_name})"):
+            tool_result = self.execute_action_and_get_result(tool_name, args)
+
+        if tool_result == "IMAGE_CAPTURE_TRIGGERED":
+            new_img_path = self.capture_image()
+            if new_img_path:
+                self.chat_and_respond(text, img_path=new_img_path)
+                return
+            self._say("No pude tomar la foto.", img_path=img_path, log_as_assistant=False)
+
+        elif tool_result == "INVALID_ACTION":
+            self._say("No estoy seguro de cómo hacer eso.", img_path=img_path, log_as_assistant=False)
+
+        elif tool_result == "SEARCH_EMPTY":
+            self._say("Busqué, pero no encontré nada sobre eso.", img_path=img_path, log_as_assistant=False)
+
+        elif tool_result == "SEARCH_ERROR":
+            self._say("No puedo conectarme a internet en este momento.", img_path=img_path, log_as_assistant=False)
+
+        elif tool_result and tool_result.startswith("CONFIRM_ACTION::"):
+            action_name = tool_result.split("::", 1)[1]
+            friendly = {
+                "system_shutdown": "apague el computador",
+                "system_reboot": "reinicie el computador",
+                "system_suspend": "ponga el computador a dormir",
+            }.get(action_name, action_name)
+            self._say(
+                f"¿Seguro que quieres que {friendly}? Di 'sí' dentro de "
+                f"{self.CONFIRMATION_WINDOW_SECONDS} segundos para confirmar.",
+                img_path=img_path, log_as_assistant=False,
+            )
+            # CLAVE: el timer arranca SOLO cuando la pregunta ya
+            # terminó de decirse. Ver comentario original de esta lógica en
+            # el histórico del archivo -- se mantiene igual tras el refactor.
+            self.wait_for_tts()
+            self.pending_confirmation = action_name
+            self.pending_confirmation_expiry = time.time() + self.CONFIRMATION_WINDOW_SECONDS
+            self.set_state(BotStates.IDLE, "Listo")
+            return
+
+        elif tool_result and tool_result.startswith(
+            ("TIME_RESULT::", "BATTERY_RESULT::", "CALC_RESULT::", "TIMER_RESULT::", "YOUTUBE_RESULT::")
+        ):
+            # Deterministic facts: speak the tool's own text directly,
+            # no LLM round trip and no chance to embellish/hallucinate.
+            self._say(tool_result.split("::", 1)[1], img_path=img_path, log_as_assistant=False)
+
+        elif tool_result and tool_result.startswith("CALC_ERROR::"):
+            self._say("No pude calcular eso, perdón.", img_path=img_path, log_as_assistant=False)
+
+        elif tool_result and tool_result.startswith("TIMER_ERROR::"):
+            self._say(tool_result.split("::", 1)[1], img_path=img_path, log_as_assistant=False)
+
+        elif tool_result and tool_result.startswith("YOUTUBE_ERROR::"):
+            self._say("No pude abrir YouTube.", img_path=img_path, log_as_assistant=False)
+
+        elif tool_result:
+            # search_web y deep_research llegan aquí -- se distinguen por
+            # el prefijo del bloque para usar un prompt de síntesis y un
+            # presupuesto de tokens distinto (deep_research espera
+            # contrastar varias fuentes, no una respuesta de 1-3 frases).
+            is_deep = tool_result.startswith("DEEP RESEARCH RESULTS")
+            if is_deep:
+                summary_prompt = [
+                    {"role": "system", "content": (
+                        "You are synthesizing a deep, multi-source research result "
+                        "for a spoken assistant. Use ONLY the facts present in "
+                        "RESULT below -- never invent a name, date, or claim not "
+                        "explicitly there. If sources disagree or offer different "
+                        "opinions, say so explicitly (e.g. 'unas fuentes dicen X, "
+                        "otras dicen Y'). If RESULT lacks enough information, say "
+                        "so plainly instead of guessing. Answer in 3-6 short, "
+                        "spoken-friendly sentences, in the same language as the "
+                        "user's question."
+                    )},
+                    {"role": "user", "content": f"RESULT:\n{tool_result}\n\nUser Question: {text}"}
+                ]
+                options = OLLAMA_OPTIONS_DEEP_RESEARCH
+                thinking_msg = "Investigando a fondo..."
+            else:
+                # e.g. search_web's raw SEARCH RESULTS block — needs a
+                # natural-language pass, strictly grounded in what was
+                # actually found (see the anchoring system prompt below).
+                summary_prompt = [
+                    {"role": "system", "content": (
+                        "Answer the user's question using ONLY the facts contained in "
+                        "RESULT below. Do not add any name, date, number, or claim that "
+                        "is not explicitly present in RESULT. If RESULT does not contain "
+                        "enough information to answer, say so plainly instead of "
+                        "guessing. Keep it to 1-3 short, spoken-friendly sentences."
+                    )},
+                    {"role": "user", "content": f"RESULT:\n{tool_result}\n\nUser Question: {text}"}
+                ]
+                options = OLLAMA_OPTIONS_CHAT
+                thinking_msg = "Leyendo..."
+
+            self.set_state(BotStates.THINKING, thinking_msg)
+            self.thinking_sound_active.set()
+
+            with step_timer(f"LLM resumen de resultados ({TEXT_MODEL})"):
+                final_resp = ollama_chat_safe(model=TEXT_MODEL, messages=summary_prompt, stream=False, options=options)
+            final_text = final_resp['message']['content']
+            self._say(final_text, img_path=img_path)
+
+        self.wait_for_tts()
+        self.set_state(BotStates.IDLE, "Listo")
+
     def chat_and_respond(self, text, img_path=None):
         # Handle a pending yes/no confirmation for a destructive system
         # action before doing anything else (including waking the LLM).
@@ -1842,6 +2439,25 @@ class BotGUI:
                 self.tts_queue.append("Listo, borré la memoria.")
             self.set_state(BotStates.IDLE, "Memoria borrada")
             return
+
+        # --- DEEP RESEARCH: atajo determinístico, antes de tocar el LLM ---
+        # Ver el comentario junto a DEEP_RESEARCH_TRIGGER_PATTERNS. Solo
+        # aplica al camino de texto (img_path is None); el flujo de visión
+        # no usa tool-calling. "deep_research_enabled": false en config.json
+        # desactiva esto por completo (revierte al comportamiento anterior).
+        if img_path is None and CURRENT_CONFIG.get("deep_research_enabled", True):
+            deep_query = extract_deep_research_query(text)
+            if deep_query:
+                self._run_tool_and_respond("deep_research", {"query": deep_query}, text, img_path=None)
+                return
+
+        # --- YOUTUBE: mismo atajo determinístico que deep_research, pero
+        # además necesita EXTRAER la consulta (ver extract_youtube_query).
+        if img_path is None:
+            yt_query, yt_matched = extract_youtube_query(text)
+            if yt_matched:
+                self._run_tool_and_respond("open_youtube", {"query": yt_query}, text, img_path=None)
+                return
 
         model_to_use = VISION_MODEL if img_path else TEXT_MODEL
         self.set_state(BotStates.THINKING, "Pensando...", cam_path=img_path)
@@ -2014,13 +2630,21 @@ class BotGUI:
                 self.set_state(BotStates.IDLE, "Listo")
                 return
 
-            elif tool_result and tool_result.startswith(("TIME_RESULT::", "BATTERY_RESULT::", "CALC_RESULT::")):
+            elif tool_result and tool_result.startswith(
+                ("TIME_RESULT::", "BATTERY_RESULT::", "CALC_RESULT::", "TIMER_RESULT::", "YOUTUBE_RESULT::")
+            ):
                 # Deterministic facts: speak the tool's own text directly,
                 # no LLM round trip and no chance to embellish/hallucinate.
                 self._say(tool_result.split("::", 1)[1], img_path=img_path, log_as_assistant=False)
 
             elif tool_result and tool_result.startswith("CALC_ERROR::"):
                 self._say("No pude calcular eso, perdón.", img_path=img_path, log_as_assistant=False)
+
+            elif tool_result and tool_result.startswith("TIMER_ERROR::"):
+                self._say(tool_result.split("::", 1)[1], img_path=img_path, log_as_assistant=False)
+
+            elif tool_result and tool_result.startswith("YOUTUBE_ERROR::"):
+                self._say("No pude abrir YouTube.", img_path=img_path, log_as_assistant=False)
 
             elif tool_result:
                 # e.g. search_web's raw SEARCH RESULTS block — needs a
