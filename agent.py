@@ -79,6 +79,7 @@ import ollama
 from ddgs import DDGS 
 import tools
 from tools.web_search import extract_deep_research_query, extract_youtube_query
+from audio.stt_whisper import WhisperSTT
 
 # =========================================================================
 # 1. CONFIGURATION & CONSTANTS
@@ -636,9 +637,10 @@ class BotGUI:
         self.current_audio_process = None 
         self.exiting = False
 
-        # whisper-server persistente (ver WHISPER_SERVER_BIN). None/False
+        # whisper-server persistente (ver audio.stt_whisper). None/False
         # hasta que warm_up_logic() lo levante con éxito; transcribe_audio()
         # cae a whisper-cli por turno mientras tanto.
+        self.stt = WhisperSTT(CURRENT_CONFIG)
         self.whisper_server_proc = None
         self.whisper_server_ready = False
 
@@ -1108,95 +1110,17 @@ class BotGUI:
         print("Models loaded.", flush=True)
 
     def _start_whisper_server(self):
-        """Levanta whisper-server una sola vez (ver comentario junto a
-        WHISPER_SERVER_BIN). Cualquier fallo aquí deja whisper_server_ready
-        en False y transcribe_audio() sigue funcionando con whisper-cli por
-        turno -- este método nunca debe poder tumbar el arranque del agente."""
-        if requests is None:
-            print(
-                "[STT] Paquete 'requests' no instalado -- whisper-server "
-                "desactivado, usando whisper-cli por turno. "
-                "Instálalo con: pip install requests --break-system-packages",
-                flush=True,
-            )
-            return
-
-        if not os.path.exists(WHISPER_SERVER_BIN):
-            print(
-                f"[STT] whisper-server no encontrado en '{WHISPER_SERVER_BIN}' -- "
-                f"usando whisper-cli por turno (recarga el modelo cada vez; "
-                f"notorio con modelos grandes como large-v3-turbo). Para "
-                f"activarlo, compila el target que falta: "
-                f"cmake --build whisper.cpp/build --config Release -j --target whisper-server",
-                flush=True,
-            )
-            return
-
-        stt_model = CURRENT_CONFIG.get("stt_model", "./whisper.cpp/models/ggml-base.bin")
-        if not os.path.exists(stt_model):
-            return  # transcribe_audio ya reporta este error con detalle
-
-        stt_language = CURRENT_CONFIG.get("stt_language", "es")
-        stt_initial_prompt = CURRENT_CONFIG.get("stt_initial_prompt", "")
-
-        cmd = [
-            WHISPER_SERVER_BIN,
-            "-m", stt_model,
-            "-t", str(WHISPER_NUM_THREAD),
-            "-sns",  # suprime tokens no-verbales, igual que whisper-cli antes
-            "--host", WHISPER_SERVER_HOST,
-            "--port", str(WHISPER_SERVER_PORT),
-            "--public", WHISPER_SERVER_PUBLIC_DIR,
-        ]
-        if stt_language and stt_language.lower() != "auto":
-            cmd.extend(["-l", stt_language])
-        if stt_initial_prompt:
-            cmd.extend(["--prompt", stt_initial_prompt])
-
-        try:
-            with step_timer(f"Arranque whisper-server ({os.path.basename(stt_model)})"):
-                self.whisper_server_proc = subprocess.Popen(
-                    cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                )
-                health_url = f"http://{WHISPER_SERVER_HOST}:{WHISPER_SERVER_PORT}/health"
-                deadline = time.time() + WHISPER_SERVER_STARTUP_TIMEOUT
-                while time.time() < deadline:
-                    if self.whisper_server_proc.poll() is not None:
-                        break  # el proceso murió al iniciar (puerto ocupado, modelo inválido...)
-                    try:
-                        if requests.get(health_url, timeout=0.5).ok:
-                            self.whisper_server_ready = True
-                            break
-                    except requests.exceptions.RequestException:
-                        pass
-                    time.sleep(0.3)
-        except Exception as e:
-            print(f"[STT] No se pudo iniciar whisper-server: {e}", flush=True)
-            self.whisper_server_proc = None
-
-        if self.whisper_server_ready:
-            print(
-                f"[STT] whisper-server listo en {WHISPER_SERVER_HOST}:"
-                f"{WHISPER_SERVER_PORT} -- modelo cargado una sola vez para "
-                f"toda la sesión.",
-                flush=True,
-            )
-        else:
-            print("[STT] whisper-server no respondió a tiempo -- usando whisper-cli por turno.", flush=True)
-            self._stop_whisper_server()
+        """Levanta whisper-server a través del módulo WhisperSTT."""
+        self.stt.start_server()
+        self.whisper_server_proc = self.stt.server_proc
+        self.whisper_server_ready = self.stt.server_ready
 
     def _stop_whisper_server(self):
-        if self.whisper_server_proc:
-            try:
-                self.whisper_server_proc.terminate()
-                self.whisper_server_proc.wait(timeout=2)
-            except Exception:
-                try:
-                    self.whisper_server_proc.kill()
-                except Exception:
-                    pass
+        """Detiene whisper-server a través del módulo WhisperSTT."""
+        self.stt.stop_server()
         self.whisper_server_proc = None
         self.whisper_server_ready = False
+
 
     def detect_wake_word_or_ptt(self):
         self.set_state(BotStates.IDLE, "Esperando...")
@@ -1443,92 +1367,9 @@ class BotGUI:
         return filename
 
     def transcribe_audio(self, filename, prompt_override=None):
-        print("Transcribing...", flush=True)
-        stt_model = CURRENT_CONFIG.get("stt_model", "./whisper.cpp/models/ggml-base.bin")
-        stt_language = CURRENT_CONFIG.get("stt_language", "es")
+        """Transcribe un archivo de audio a través de WhisperSTT."""
+        return self.stt.transcribe(filename, prompt_override=prompt_override)
 
-        if not os.path.exists(stt_model):
-            print(
-                f"[STT ERROR] Model not found at '{stt_model}'. Download a "
-                f"MULTILINGUAL ggml model (filename must NOT end in '.en.bin') "
-                f"with, e.g.:\n"
-                f"    bash ./whisper.cpp/models/download-ggml-model.sh base\n"
-                f"then point \"stt_model\" in config.json at the resulting file.",
-                flush=True,
-            )
-            return ""
-
-        # prompt_override permite que el llamador (p. ej. un turno de
-        # confirmación sí/no) sesgue a whisper hacia un vocabulario chico
-        # esperado, en vez del stt_initial_prompt genérico de config.json.
-        stt_initial_prompt = (
-            prompt_override if prompt_override is not None
-            else CURRENT_CONFIG.get("stt_initial_prompt", "")
-        )
-
-        if self.whisper_server_ready:
-            transcription = self._transcribe_via_server(filename, stt_language, stt_initial_prompt)
-            if transcription is not None:
-                print(f"Heard: '{transcription}'", flush=True)
-                return transcription.strip()
-            # El server estaba arriba pero falló a media sesión (se cayó,
-            # timeout, etc.) -- cae a whisper-cli para este turno en vez de
-            # dejar al usuario sin respuesta. Se desactiva para el resto de
-            # la sesión: si murió una vez, insistir por turno solo agrega
-            # timeouts de 0.5s a cada intento.
-            print("[STT] whisper-server no respondió, usando whisper-cli para el resto de la sesión.", flush=True)
-            self.whisper_server_ready = False
-
-        try:
-            cmd = [
-                "./whisper.cpp/build/bin/whisper-cli", "-m", stt_model, "-t", str(WHISPER_NUM_THREAD), "-f", filename,
-                # Suppress non-speech tokens (e.g. the "[Música]"/
-                # "[BLANK_AUDIO]" tags whisper emits on silence or noise) at
-                # the source, instead of only catching them afterwards in
-                # _is_junk_transcription.
-                "-sns",
-            ]
-            # "auto" lets whisper detect the language per-utterance instead
-            # of forcing one; costs a little extra latency but useful if
-            # you regularly switch between Spanish and English.
-            if stt_language and stt_language.lower() != "auto":
-                cmd.extend(["-l", stt_language])
-            # Biases decoding toward your own names/vocabulary (see
-            # DEFAULT_CONFIG's comment) — free accuracy, no extra LLM call.
-            if stt_initial_prompt:
-                cmd.extend(["--prompt", stt_initial_prompt])
-            with step_timer(f"Transcripción, whisper-cli ({os.path.basename(stt_model)})"):
-                result = subprocess.run(cmd, capture_output=True, text=True)
-            transcription_lines = result.stdout.strip().split('\n')
-            if transcription_lines and transcription_lines[-1].strip():
-                last_line = transcription_lines[-1].strip()
-                if ']' in last_line: transcription = last_line.split("]")[1].strip()
-                else: transcription = last_line
-            else: transcription = ""
-            print(f"Heard: '{transcription}'", flush=True)
-            return transcription.strip()
-        except Exception as e:
-            print(f"Transcription Error: {e}")
-            return ""
-
-    def _transcribe_via_server(self, filename, stt_language, stt_initial_prompt):
-        """POST a whisper-server /inference. Devuelve el texto, o None si el
-        server no respondió (transcribe_audio decide el fallback)."""
-        url = f"http://{WHISPER_SERVER_HOST}:{WHISPER_SERVER_PORT}/inference"
-        data = {"response_format": "json"}
-        if stt_language and stt_language.lower() != "auto":
-            data["language"] = stt_language
-        if stt_initial_prompt:
-            data["prompt"] = stt_initial_prompt
-        try:
-            with step_timer("Transcripción, whisper-server (modelo ya cargado)"):
-                with open(filename, "rb") as f:
-                    resp = requests.post(url, files={"file": f}, data=data, timeout=30)
-                resp.raise_for_status()
-                return resp.json().get("text", "")
-        except Exception as e:
-            print(f"[STT] Error consultando whisper-server: {e}", flush=True)
-            return None
 
     def _grab_camera_frame(self):
         """Generic V4L2 capture (replaces rpicam-still, which only exists on
