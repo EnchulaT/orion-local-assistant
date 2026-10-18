@@ -8,12 +8,10 @@ env/
 venv/
 .env
 
-# --- Binarios específicos de arquitectura (se compilan/descargan por máquina) ---
-whisper.cpp/build/
+# --- Submódulos / Repositorios externos grandes ---
+whisper.cpp/
 piper/
 
-# --- Pesos del modelo STT (466MB+, supera el límite de 100MB de GitHub) ---
-whisper.cpp/models/*.bin
 
 # --- Config/memoria privada o específica de esta máquina ---
 memory.json
