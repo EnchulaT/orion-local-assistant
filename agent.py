@@ -81,6 +81,7 @@ import tools
 from tools.web_search import extract_deep_research_query, extract_youtube_query
 from audio.stt_whisper import WhisperSTT
 import audio.wakeword as wakeword
+import audio.recorder as recorder
 
 # =========================================================================
 # 1. CONFIGURATION & CONSTANTS
@@ -357,19 +358,7 @@ TOOLS = tools.get_tools()
 from llm.client import ollama_chat_safe
 from llm.memory import load_chat_history, save_chat_history
 
-@contextlib.contextmanager
-def step_timer(label):
-    """Imprime la hora exacta de inicio y, al salir, cuánto tardó ese paso
-    del pipeline (grabación, transcripción, LLM, tool call, TTS...). Un solo
-    helper reusado en todos los pasos para que el formato sea consistente y
-    fácil de grep-ear en los logs (`grep '\\[TIMING\\]'`)."""
-    start = time.time()
-    print(f"[TIMING] {label}: inicio {datetime.datetime.now().strftime('%H:%M:%S.%f')[:-3]}", flush=True)
-    try:
-        yield
-    finally:
-        print(f"[TIMING] {label}: {time.time() - start:.2f}s", flush=True)
-
+from core.timing import step_timer
 
 # Sound Directories
 greeting_sounds_dir = "sounds/greeting_sounds"
@@ -917,116 +906,10 @@ class BotGUI:
 
 
     def record_voice_adaptive(self, filename="input.wav"):
-        print("Recording (Adaptive)...", flush=True)
-        # 0.5s heredado de la era Raspberry Pi ("hardware contention causes
-        # freezes" en los comentarios originales de sd.stop() más abajo).
-        # Bajado a 0.15s para esta laptop (sin esa contención conocida) --
-        # si notas cortes o congelamientos de audio al empezar a grabar,
-        # esto es lo primero que hay que subir de vuelta.
-        time.sleep(0.15)
-        samplerate = choose_input_samplerate(INPUT_DEVICE_NAME, CURRENT_CONFIG.get("input_sample_rate"))
-
-        configured_threshold = CURRENT_CONFIG.get("silence_threshold", 0.006)
-        silence_duration = CURRENT_CONFIG.get("silence_duration", 0.9)
-        max_record_time = CURRENT_CONFIG.get("max_record_time", 30.0)
-        calibration_seconds = CURRENT_CONFIG.get("noise_calibration_seconds", 0.25)
-        buffer = []
-        silent_chunks = 0
-        chunk_duration = 0.05 
-        chunk_size = int(samplerate * chunk_duration)
-        
-        num_silent_chunks = max(1, int(silence_duration / chunk_duration))
-        max_chunks = int(max_record_time / chunk_duration)
-        num_calibration_chunks = max(1, int(calibration_seconds / chunk_duration))
-        recorded_chunks = 0
-        silence_started = False
-        calibration_levels = []
-        # Starts at the configured value; refined once the calibration
-        # window (below) closes. Used as a fallback if calibration ever
-        # comes back empty.
-        effective_threshold = configured_threshold
-
-        def callback(indata, frames, time_info, status):
-            nonlocal silent_chunks, recorded_chunks, silence_started, effective_threshold
-            volume_norm = np.linalg.norm(indata) / np.sqrt(len(indata))
-            buffer.append(indata.copy())
-            recorded_chunks += 1
-
-            # First ~0.25s: measure the room's ambient noise instead of
-            # assuming a fixed magic number. This replaces the old blind
-            # "skip the first 5 chunks" warmup with the same warmup time,
-            # now used on purpose.
-            if recorded_chunks <= num_calibration_chunks:
-                calibration_levels.append(volume_norm)
-                return
-            if recorded_chunks == num_calibration_chunks + 1:
-                noise_floor = float(np.mean(calibration_levels)) if calibration_levels else 0.0
-                # Whichever is higher: your configured floor, or ~2x the
-                # measured ambient noise. A noisy room raises the bar for
-                # "silence" so it doesn't take max_record_time to trigger;
-                # a quiet room keeps the sensitive configured default.
-                effective_threshold = max(configured_threshold, noise_floor * 2.0)
-
-            if volume_norm < effective_threshold:
-                silent_chunks += 1
-                if silent_chunks >= num_silent_chunks: silence_started = True
-            else: silent_chunks = 0
-
-        try:
-            with step_timer("Grabación (adaptativa)"):
-                # Explicitly close stream if it exists to free hardware
-                sd.stop()
-                time.sleep(0.05)  # bajado de 0.2s, mismo motivo que arriba
-
-                with sd.InputStream(samplerate=samplerate, channels=1, callback=callback,
-                                    device=INPUT_DEVICE_NAME, blocksize=chunk_size):
-                    while not silence_started and recorded_chunks < max_chunks:
-                        if self.exiting:
-                            break
-                        sd.sleep(int(chunk_duration * 1000))
-        except Exception as e: 
-            print(f"[AUDIO ERROR] Adaptive Recording Failed: {e}", flush=True)
-            return None 
-        
-        return self.save_audio_buffer(buffer, filename, samplerate)
+        return recorder.record_voice_adaptive(self, INPUT_DEVICE_NAME, CURRENT_CONFIG, filename)
 
     def record_voice_ptt(self, filename="input.wav"):
-        print("Recording (PTT)...", flush=True)
-        time.sleep(0.15)  # ver comentario en record_voice_adaptive
-        samplerate = choose_input_samplerate(INPUT_DEVICE_NAME, CURRENT_CONFIG.get("input_sample_rate"))
-
-        buffer = []
-        def callback(indata, frames, time_info, status): buffer.append(indata.copy())
-        
-        try:
-            # Explicitly close stream if it exists to free hardware
-            # This is critical on Pi 5 where hardware contention causes freezes
-            sd.stop() 
-            time.sleep(0.05)  # bajado de 0.2s -- ver comentario en record_voice_adaptive
-            
-            with sd.InputStream(samplerate=samplerate, channels=1, callback=callback, device=INPUT_DEVICE_NAME):
-                while self.recording_active.is_set(): 
-                    if self.exiting:
-                        break
-                    sd.sleep(50)
-        except Exception as e: 
-            print(f"[AUDIO ERROR] PTT Recording Failed: {e}", flush=True)
-            return None
-            
-        return self.save_audio_buffer(buffer, filename, samplerate)
-
-    def save_audio_buffer(self, buffer, filename, samplerate=16000):
-        if not buffer: return None
-        audio_data = np.concatenate(buffer, axis=0).flatten()
-        audio_data = np.nan_to_num(audio_data, nan=0.0, posinf=0.0, neginf=0.0)
-        audio_data = (audio_data * 32767).astype(np.int16)
-        with wave.open(filename, "wb") as wf:
-            wf.setnchannels(1)
-            wf.setsampwidth(2)
-            wf.setframerate(samplerate)
-            wf.writeframes(audio_data.tobytes())
-        self.play_sound(self.get_random_sound(ack_sounds_dir))
-        return filename
+        return recorder.record_voice_ptt(self, INPUT_DEVICE_NAME, CURRENT_CONFIG, filename)
 
     def transcribe_audio(self, filename, prompt_override=None):
         """Transcribe un archivo de audio a través de WhisperSTT."""
