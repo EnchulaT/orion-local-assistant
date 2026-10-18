@@ -46,8 +46,9 @@ import unicodedata
 from pathlib import Path
 
 DEFAULT_MODELS = ["tiny", "base", "small"]
-WHISPER_BIN = "./whisper.cpp/build/bin/whisper-cli"
-MODELS_DIR = "./whisper.cpp/models"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+WHISPER_BIN = str(REPO_ROOT / "whisper.cpp/build/bin/whisper-cli")
+MODELS_DIR = str(REPO_ROOT / "whisper.cpp/models")
 
 
 def normalize(text):
@@ -122,7 +123,7 @@ def main():
     parser.add_argument("--language", default="es")
     parser.add_argument("--prompt", default="BMO, Cali, Valle del Cauca, Universidad del Valle, Raspberry Pi, iPod, WhatsApp.",
                          help="stt_initial_prompt, igual al de tu config.json")
-    parser.add_argument("--out", default="benchmark_whisper_results.csv")
+    parser.add_argument("--out", default=str(Path(__file__).resolve().parent / "results" / "benchmark_whisper_results.csv"))
     args = parser.parse_args()
 
     audio_dir = Path(args.audio_dir)

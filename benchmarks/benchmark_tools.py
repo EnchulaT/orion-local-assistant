@@ -31,10 +31,9 @@ from pathlib import Path
 
 # --- Importar agent.py como módulo sin correr su GUI -----------------------
 # agent.py solo lanza tkinter bajo `if __name__ == "__main__"`, así que
-# importarlo ejecuta la carga de config/prompt/tools pero no abre ventana.
-AGENT_PATH = Path(__file__).parent / "agent.py"
+AGENT_PATH = Path(__file__).resolve().parent.parent / "agent.py"
 if not AGENT_PATH.exists():
-    print(f"[ERROR] No encontré agent.py junto a este script ({AGENT_PATH}).")
+    print(f"[ERROR] No encontré agent.py en el repo ({AGENT_PATH}).")
     sys.exit(1)
 
 spec = importlib.util.spec_from_file_location("agent", AGENT_PATH)
@@ -169,7 +168,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("models", nargs="*", help="Modelos a probar (si se omite, usa la lista MODELS del script)")
     parser.add_argument("--repeats", type=int, default=3, help="Repeticiones por caso (default 3, para ver variación con temperature>0)")
-    parser.add_argument("--out", default="benchmark_tools_results.csv", help="Archivo CSV de salida")
+    parser.add_argument("--out", default=str(Path(__file__).resolve().parent / "results" / "benchmark_tools_results.csv"), help="Archivo CSV de salida")
     args = parser.parse_args()
 
     models = args.models if args.models else MODELS

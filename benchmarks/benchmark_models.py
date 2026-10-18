@@ -41,6 +41,7 @@ import csv
 import statistics
 import sys
 import time
+from pathlib import Path
 
 import ollama
 
@@ -404,7 +405,7 @@ def main():
     parser.add_argument("--runs", type=int, default=3,
                          help="Veces que se repite cada caso (para detectar 'flakiness'). "
                               "Default 3 en esta ronda para confirmar que las mejoras son estables.")
-    parser.add_argument("--out", default="benchmark_results.csv",
+    parser.add_argument("--out", default=str(Path(__file__).resolve().parent / "results" / "benchmark_results.csv"),
                          help="Archivo CSV de salida")
     parser.add_argument("--max-latency", type=float, default=20.0,
                          help="Presupuesto máximo de latencia en segundos para el PEOR caso individual (default: 20s)")
