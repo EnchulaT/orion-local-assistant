@@ -82,6 +82,7 @@ from tools.web_search import extract_deep_research_query, extract_youtube_query
 from audio.stt_whisper import WhisperSTT
 import audio.wakeword as wakeword
 import audio.recorder as recorder
+import audio.tts_piper as tts_piper
 
 # =========================================================================
 # 1. CONFIGURATION & CONSTANTS
@@ -1371,140 +1372,22 @@ class BotGUI:
             self.set_state(BotStates.ERROR, "¡Se colgó el cerebro!")
 
     def wait_for_tts(self):
-        while self.tts_queue or self.tts_active.is_set():
-            if self.interrupted.is_set(): break
-            time.sleep(0.1)
+        return tts_piper.wait_for_tts(self)
 
     def _tts_worker(self):
-        while True:
-            text = None
-            with self.tts_queue_lock:
-                if self.tts_queue: 
-                    text = self.tts_queue.pop(0)
-                    self.tts_active.set() 
-            if text: 
-                self.speak(text)
-                self.tts_active.clear() 
-            else: time.sleep(0.05)
+        return tts_piper._tts_worker(self, CURRENT_CONFIG)
 
     def speak(self, text):
-        clean = re.sub(r"[^\w\s,.!?:-]", "", text)
-        if not clean.strip(): return
-        
-        print(f"[PIPER SPEAKING] '{clean}'", flush=True)
-        voice_model = CURRENT_CONFIG.get("voice_model", "piper/en_GB-semaine-medium.onnx")
-        
-        try:
-            with step_timer("TTS (Piper, síntesis + reproducción)"):
-                self.current_audio_process = subprocess.Popen(
-                    ["./piper/piper", "--model", voice_model, "--output-raw"], 
-                    stdin=subprocess.PIPE, 
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.DEVNULL
-                )
-            
-                self.current_audio_process.stdin.write(clean.encode() + b'\n')
-                self.current_audio_process.stdin.close() 
-
-                try:
-                    device_info = sd.query_devices(kind='output')
-                    native_rate = int(device_info['default_samplerate'])
-                except:
-                    native_rate = 48000 
-
-                PIPER_RATE = 22050
-                use_native_rate = False
-            
-                try:
-                    sd.check_output_settings(device=None, samplerate=PIPER_RATE)
-                except:
-                    use_native_rate = True
-
-                with sd.RawOutputStream(samplerate=native_rate if use_native_rate else PIPER_RATE, 
-                                        channels=1, dtype='int16', 
-                                        device=None, latency='low', blocksize=2048) as stream:
-                    was_interrupted = False
-                    while True:
-                        if self.interrupted.is_set():
-                            was_interrupted = True
-                            break
-                        data = self.current_audio_process.stdout.read(4096)
-                        if not data: break 
-                    
-                        audio_chunk = np.frombuffer(data, dtype=np.int16)
-                        if len(audio_chunk) > 0:
-                            self.current_volume = np.max(np.abs(audio_chunk))
-                            if use_native_rate:
-                                num_samples = int(len(audio_chunk) * (native_rate / PIPER_RATE))
-                                audio_chunk = scipy.signal.resample(audio_chunk, num_samples).astype(np.int16)
-                            stream.write(audio_chunk.tobytes())
-                        else:
-                            self.current_volume = 0
-                    if not was_interrupted:
-                        # stream.write() puede devolver el control antes de
-                        # que el último bloque termine de sonar en el
-                        # hardware. Salir del `with` ahora llamaría a
-                        # close(), que -- si el stream sigue "activo" --
-                        # descarta ese resto como abort(), cortando la
-                        # última sílaba. stream.stop() bloquea solo lo que
-                        # falta (normalmente unas decenas de ms con
-                        # blocksize=2048), en vez del sleep(0.5) fijo que
-                        # había antes -- que sumaba hasta medio segundo
-                        # MUERTO por cada frase (varias por respuesta larga)
-                        # para cubrir ese mismo margen a ciegas. Si te
-                        # interrumpieron a media frase no queremos esperar
-                        # nada: por eso el `if not was_interrupted`.
-                        stream.stop()
-                    
-        except Exception as e:
-            print(f"Audio Error: {e}")
-        finally:
-            self.current_volume = 0 
-            if self.current_audio_process:
-                if self.current_audio_process.stdout: self.current_audio_process.stdout.close()
-                if self.current_audio_process.poll() is None: self.current_audio_process.terminate()
-                self.current_audio_process = None
+        return tts_piper.speak(self, CURRENT_CONFIG, text)
 
     def _run_thinking_sound_loop(self):
-        time.sleep(0.5)
-        while self.thinking_sound_active.is_set():
-            sound = self.get_random_sound(thinking_sounds_dir)
-            if sound: self.play_sound(sound)
-            for _ in range(50):
-                if not self.thinking_sound_active.is_set(): return
-                time.sleep(0.1)
+        return tts_piper._run_thinking_sound_loop(self)
 
     def get_random_sound(self, directory):
-        if os.path.exists(directory):
-            files = [f for f in os.listdir(directory) if f.endswith(".wav")]
-            return os.path.join(directory, random.choice(files)) if files else None
-        return None
+        return tts_piper.get_random_sound(self, directory)
 
     def play_sound(self, file_path):
-        if not file_path or not os.path.exists(file_path): return
-        try:
-            with wave.open(file_path, 'rb') as wf:
-                file_sr = wf.getframerate()
-                data = wf.readframes(wf.getnframes())
-                audio = np.frombuffer(data, dtype=np.int16)
-
-            try:
-                device_info = sd.query_devices(kind='output')
-                native_rate = int(device_info['default_samplerate'])
-            except:
-                native_rate = 48000 
-
-            playback_rate = file_sr
-            try:
-                sd.check_output_settings(device=None, samplerate=file_sr)
-            except:
-                playback_rate = native_rate
-                num_samples = int(len(audio) * (native_rate / file_sr))
-                audio = scipy.signal.resample(audio, num_samples).astype(np.int16)
-
-            sd.play(audio, playback_rate)
-            sd.wait() 
-        except: pass
+        return tts_piper.play_sound(self, file_path)
 
     def load_chat_history(self):
         return load_chat_history(MEMORY_FILE, SYSTEM_PROMPT)
