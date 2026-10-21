@@ -164,6 +164,14 @@ Resultados en `benchmarks/results/*.csv`.
 
 ---
 
+## 🙏 Créditos
+
+Este proyecto es un fork personal de [**be-more-agent**](https://github.com/brenpoly/be-more-agent), creado por [**brenpoly**](https://github.com/brenpoly). La idea original, el pipeline base (wake word → STT → LLM → TTS), las animaciones de caras, los efectos de sonido y el concepto de agente local inspirado en BMO son obra suya. Esta versión reorganiza el código en módulos y lo adapta a Linux x86_64 con Vulkan.
+
+*Fan project sin fines comerciales:* "BMO" y Adventure Time son marcas y derechos de Cartoon Network y Warner Bros. Discovery. Este proyecto no está afiliado, respaldado ni patrocinado por ellos.
+
+---
+
 ## 📄 Licencia
 
-Ver [LICENSE](LICENSE).
+Código bajo licencia MIT, copyright © 2026 brenpoly. Ver [LICENSE](LICENSE).
