@@ -6,6 +6,7 @@ import numpy as np
 import sounddevice as sd
 
 from audio.fast_recorder import choose_input_samplerate_cached
+from audio.wakeword_head import guardar_activacion
 from core.state import BotStates
 
 
@@ -35,9 +36,11 @@ def detect_wake_word_or_ptt(ctx, input_device_name, config, wake_threshold):
         "blocksize": input_chunk_size,
         "device": input_device_name,
     }
+    carpeta_activaciones = config.get("wake_word_save_activations") or ""
 
     try:
-        _listen_loop(ctx, stream_args, input_chunk_size, CHUNK_SIZE, use_resampling, wake_threshold)
+        _listen_loop(ctx, stream_args, input_chunk_size, CHUNK_SIZE, use_resampling, wake_threshold,
+                     carpeta_activaciones)
     except StopIteration as si:
         return str(si)
     except Exception as e:
@@ -45,7 +48,7 @@ def detect_wake_word_or_ptt(ctx, input_device_name, config, wake_threshold):
         try:
             stream_args["latency"] = "high"
             stream_args["blocksize"] = 1024
-            _listen_loop(ctx, stream_args, 1024, CHUNK_SIZE, True, wake_threshold)
+            _listen_loop(ctx, stream_args, 1024, CHUNK_SIZE, True, wake_threshold, carpeta_activaciones)
         except StopIteration as si:
             return str(si)
         except Exception as e2:
@@ -56,7 +59,8 @@ def detect_wake_word_or_ptt(ctx, input_device_name, config, wake_threshold):
     return "WAKE"
 
 
-def _listen_loop(ctx, stream_args, input_chunk_size, target_chunk_size, use_resampling, wake_threshold):
+def _listen_loop(ctx, stream_args, input_chunk_size, target_chunk_size, use_resampling, wake_threshold,
+                 carpeta_activaciones=""):
     stdin_is_tty = False
     try:
         stdin_is_tty = bool(sys.stdin and sys.stdin.isatty())
@@ -106,7 +110,9 @@ def _listen_loop(ctx, stream_args, input_chunk_size, target_chunk_size, use_resa
                 audio_data = audio_data[indices]
 
             current_max = np.max(np.abs(audio_data))
-            if current_max > 200:
+            # La cabeza personal necesita TODOS los fragmentos (extractor de streaming);
+            # el modelo original solo se consulta si hay algo de volumen.
+            if current_max > 200 or getattr(ctx.oww_model, "sin_compuerta", False):
                 ctx.oww_model.predict(audio_data)
                 for mdl in ctx.oww_model.prediction_buffer.keys():
                     score = list(ctx.oww_model.prediction_buffer[mdl])[-1]
@@ -114,5 +120,12 @@ def _listen_loop(ctx, stream_args, input_chunk_size, target_chunk_size, use_resa
                         print(f"\r[Oww] Score: {score:.3f} | Vol: {current_max}   ", end="", flush=True)
                     if score > wake_threshold:
                         print(f"\n[WAKE] Triggered on '{mdl}' with score: {score:.2f}", flush=True)
+                        if carpeta_activaciones:
+                            try:
+                                ruta = guardar_activacion(ctx.oww_model, carpeta_activaciones, score)
+                                if ruta:
+                                    print(f"[WAKE] Activación guardada en {ruta}", flush=True)
+                            except Exception as e:
+                                print(f"[WAKE] No se pudo guardar la activación: {e}", flush=True)
                         ctx.oww_model.reset()
                         return

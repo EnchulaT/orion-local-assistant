@@ -1,0 +1,284 @@
+"""Entrena la cabeza personal del wake word con TUS grabaciones y la evalúa.
+
+Pasos (receta de benchmarks/results/wakeword_cabeza_personal.md):
+  1. Etiqueta qué clips positivos traen de verdad la frase: los transcribe con Whisper (se
+     guarda en benchmarks/wakeword/etiquetas.json para no repetirlo) y filtra con REGEX_BMO.
+  2. Calcula los embeddings de openWakeWord por fragmento de 80 ms (mismo código que el agente,
+     audio/wakeword_head.vectores_por_fragmento), tras calentar el extractor con 2 s de ruido real.
+  3. Positivos: fragmentos que terminan en [fin_de_voz − 0,15 s, fin_de_voz + 0,30 s]. Negativos:
+     corpus de frases (sin «bmo»), palabras parecidas, ruido ambiente y activaciones falsas minadas
+     (benchmarks/wakeword/falsas/).
+  4. Validación cruzada por clip (ningún clip se evalúa con un modelo que lo vio) y, al final,
+     entrena con todo y guarda models/wakeword_cabeza.npz.
+
+    ./venv/bin/python benchmarks/entrenar_wakeword.py                 # evalúa y guarda
+    ./venv/bin/python benchmarks/entrenar_wakeword.py --solo-evaluar
+    ./venv/bin/python benchmarks/entrenar_wakeword.py --umbral 0.9 --frames 3
+    ./venv/bin/python benchmarks/entrenar_wakeword.py --revisar       # escuchar clips dudosos (tu terminal)
+
+Requiere scikit-learn (solo para entrenar; el agente no lo necesita) y whisper.cpp compilado
+(para el paso 1, con LD_LIBRARY_PATH como en start_agent.sh; este script lo ajusta solo).
+"""
+import argparse
+import datetime
+import json
+import os
+import re
+import sys
+import warnings
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+if str(RAIZ) not in sys.path:
+    sys.path.insert(0, str(RAIZ))
+
+import numpy as np  # noqa: E402
+
+from audio.wakeword_head import (  # noqa: E402
+    crear_features, guardar_cabeza, puntaje_persistente, vectores_por_fragmento,
+)
+from benchmarks.evaluar_wakeword import DIR_WAKE, clips, eventos, leer_wav, negativos_del_corpus  # noqa: E402
+
+# El usuario pronuncia «bmo» como «bimo/vimo»; Whisper lo transcribe así.
+REGEX_BMO = re.compile(
+    r"\b(?:vimos?|bimos?|bimmo|bimbo|bimu|bim|dimo|dimu|mimo|pimo|pima|bmo|b\.? ?mo|be ?mo(?:ved|re)?|bemo|vemo"
+    r"|v-?more|monk)\b", re.I)
+ETIQUETAS = DIR_WAKE / "etiquetas.json"
+MANUAL = DIR_WAKE / "etiquetas_manual.json"   # {clave: true/false}, de --revisar; manda sobre Whisper
+SALIDA = RAIZ / "models" / "wakeword_cabeza.npz"
+SR = 16000
+UMBRALES = (0.5, 0.7, 0.8, 0.9, 0.95)
+TRAMO_AMBIENTE_S = 30
+PLIEGUES = 5
+
+
+# ---------- 1. etiquetado ----------
+def etiquetar(positivos):
+    """{clave: transcripción} de cada clip positivo; transcribe solo los que falten."""
+    etiquetas = json.loads(ETIQUETAS.read_text(encoding="utf-8")) if ETIQUETAS.exists() else {}
+    faltan = [(k, c) for k, c in positivos if k not in etiquetas]
+    if faltan:
+        print(f"Transcribiendo {len(faltan)} clips con Whisper...", flush=True)
+        bin_dir = str(RAIZ / "whisper.cpp" / "build" / "bin")
+        os.environ["LD_LIBRARY_PATH"] = bin_dir + ":" + os.environ.get("LD_LIBRARY_PATH", "")
+        os.chdir(RAIZ)
+        from audio.fast_stt import FastWhisperSTT
+        cfg = json.loads((RAIZ / "config.json").read_text(encoding="utf-8"))
+        stt = FastWhisperSTT(cfg)
+        stt.start_server()
+        try:
+            for k, c in faltan:
+                etiquetas[k] = stt.transcribe(str(c), prompt_override="") or ""
+        finally:
+            stt.stop_server()
+        ETIQUETAS.write_text(json.dumps(etiquetas, ensure_ascii=False, indent=1), encoding="utf-8")
+    return etiquetas
+
+
+# ---------- 2-3. features y etiquetas por fragmento ----------
+def relleno_de_ambiente(amb):
+    """2 s del tramo de ruido de volumen mediano, para calentar el extractor."""
+    rms = sorted((float(np.sqrt(np.mean(amb[i:i + SR].astype(np.float32) ** 2))), i)
+                 for i in range(0, len(amb) - SR, SR))
+    ini = rms[len(rms) // 2][1]
+    return amb[ini:ini + 2 * SR]
+
+
+def tramo_de_voz(audio):
+    """(inicio, fin) en segundos de la voz, por energía en ventanas de 50 ms con umbral relativo
+    (los clips grabados lejos o bajito no llegan a un umbral fijo)."""
+    x = audio.astype(np.float32) / 32768
+    r = np.array([np.sqrt(np.mean(x[k:k + 800] ** 2)) for k in range(0, len(x) - 800, 800)])
+    if not len(r):
+        return 0.0, len(x) / SR
+    v = np.flatnonzero(r > max(0.01, 0.25 * r.max()))
+    return v[0] * 0.05, (v[-1] + 1) * 0.05
+
+
+def calcular(features, relleno, audio, tramo=None):
+    """X (n, 1536), t (fin de cada fragmento, s), y (0/1) y máscara de fragmentos a ignorar."""
+    vectores_por_fragmento(features, relleno)
+    X = vectores_por_fragmento(features, audio)
+    t = (np.arange(len(X)) + 1) * 1280 / SR
+    y = np.zeros(len(X), int)
+    ignorar = np.zeros(len(X), bool)
+    if tramo:
+        ini, fin = tramo
+        y[(t >= fin - 0.15) & (t <= fin + 0.30)] = 1
+        # ni positivo ni negativo: la frase a medias y la cola justo después
+        ignorar = ((t > ini + 0.2) & (t < fin - 0.15)) | ((t > fin + 0.30) & (t <= fin + 0.8))
+    return X, t, y, ignorar
+
+
+def es_valido(clave, etiquetas, manual):
+    if clave in manual:
+        return bool(manual[clave])
+    return bool(REGEX_BMO.search(etiquetas.get(clave, "")))
+
+
+def leer_manual():
+    return json.loads(MANUAL.read_text(encoding="utf-8")) if MANUAL.exists() else {}
+
+
+def revisar():
+    """Reproduce los clips positivos que Whisper no reconoce (y aún no revisados) y guarda tu veredicto."""
+    import sounddevice as sd
+    etiquetas, manual = json.loads(ETIQUETAS.read_text(encoding="utf-8")), leer_manual()
+    pendientes = [k for k, t in sorted(etiquetas.items()) if k not in manual and not REGEX_BMO.search(t)]
+    print(f"{len(pendientes)} clips por revisar. s = sí dije la frase, n = no / no se entiende, "
+          "Enter = repetir, q = salir.")
+    for k in pendientes:
+        audio = leer_wav(DIR_WAKE / "positivos" / k)
+        while True:
+            print(f"\n{k}  (Whisper oyó: «{etiquetas[k]}»)")
+            sd.play(audio, SR, blocking=True)
+            r = input("   ¿Se oye la frase? [s/n/Enter/q]: ").strip().lower()
+            if r in ("s", "n", "q"):
+                break
+        if r == "q":
+            break
+        manual[k] = r == "s"
+        MANUAL.write_text(json.dumps(manual, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"Guardado en {MANUAL}.")
+
+
+def reunir_datos(features):
+    variantes = sorted(d.name for d in (DIR_WAKE / "positivos").glob("*") if d.is_dir())
+    positivos = [(f"{v}/{c.name}", c) for v in variantes for c in clips(DIR_WAKE / "positivos" / v)]
+    etiquetas = etiquetar(positivos)
+
+    ambientes = clips(DIR_WAKE / "ambiente")
+    if not ambientes:
+        sys.exit("Falta ruido ambiente: graba con grabar_wakeword.py ambiente --segundos 600")
+    audios_amb = [leer_wav(c) for c in ambientes]
+    relleno = relleno_de_ambiente(audios_amb[0])
+
+    manual = leer_manual()
+    datos, descartados = [], []
+
+    def agregar(nombre, tipo, variante, audio, tramo=None):
+        X, t, y, ign = calcular(features, relleno, audio, tramo)
+        datos.append(dict(nombre=nombre, tipo=tipo, variante=variante,
+                          X=X[~ign], y=y[~ign], X_all=X, t_all=t))
+
+    for k, c in positivos:
+        if es_valido(k, etiquetas, manual):
+            a = leer_wav(c)
+            agregar(k, "pos", k.split("/")[0], a, tramo_de_voz(a))
+        else:
+            descartados.append((k, etiquetas.get(k, "")))
+    for c in clips(DIR_WAKE / "parecidas"):
+        agregar(f"parecidas/{c.name}", "neg", "parecida", leer_wav(c))
+    for c in negativos_del_corpus():
+        agregar(f"corpus/{c.name}", "neg", "corpus", leer_wav(c))
+    for c in clips(DIR_WAKE / "falsas"):
+        agregar(f"falsas/{c.name}", "neg", "falsa", leer_wav(c))
+    paso = TRAMO_AMBIENTE_S * SR
+    for c, a in zip(ambientes, audios_amb):
+        for k in range(0, len(a) - SR, paso):
+            agregar(f"ambiente/{c.stem}_{k // paso:02d}", "amb", "ambiente", a[k:k + paso])
+    return datos, descartados, variantes
+
+
+# ---------- 4. entrenamiento y evaluación ----------
+def entrenar(datos, C):
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    return make_pipeline(StandardScaler(), LogisticRegression(C=C, class_weight="balanced", max_iter=3000)).fit(
+        np.vstack([d["X"] for d in datos]), np.concatenate([d["y"] for d in datos]))
+
+
+def validacion_cruzada(datos, C):
+    """{nombre: (dato, probabilidades por fragmento)} con modelos que no vieron ese clip."""
+    for tipo in ("pos", "neg", "amb"):
+        for j, d in enumerate(d for d in datos if d["tipo"] == tipo):
+            d["pliegue"] = j % PLIEGUES
+    out = {}
+    for f in range(PLIEGUES):
+        clf = entrenar([d for d in datos if d["pliegue"] != f], C)
+        for d in datos:
+            if d["pliegue"] == f:
+                out[d["nombre"]] = (d, clf.predict_proba(d["X_all"])[:, 1])
+    return out
+
+
+def serie_persistente(p, n):
+    return [puntaje_persistente(p[max(0, i - n + 1):i + 1], n) for i in range(len(p))]
+
+
+def informe(puntos, variantes, descartados, frames_lista, C):
+    lineas = [f"# Cabeza personal del wake word: validación cruzada ({PLIEGUES} pliegues, C={C})",
+              "", f"Fecha: {datetime.date.today().isoformat()}", ""]
+    n_var = {v: sum(1 for d, _ in puntos.values() if d["variante"] == v) for v in variantes}
+    lineas.append("Clips positivos válidos: " + ", ".join(f"«{v.replace('_', ' ')}» {n}" for v, n in n_var.items())
+                  + f". Descartados (Whisper no oyó la frase y no se marcaron a mano): {len(descartados)}.")
+    minutos = sum(d["t_all"][-1] for d, _ in puntos.values() if d["tipo"] == "amb") / 60
+    for n in frames_lista:
+        lineas += ["", f"## Exigiendo {n} fragmento(s) de 80 ms seguidos sobre el umbral", "",
+                   "| | " + " | ".join(f"≥{u}" for u in UMBRALES) + " |", "|---|" + "---|" * len(UMBRALES)]
+        for v in variantes:
+            s = np.array([puntaje_persistente(p, n) for d, p in puntos.values() if d["variante"] == v])
+            if len(s):
+                lineas.append(f"| acierto «{v.replace('_', ' ')}» | "
+                              + " | ".join(f"{100 * np.mean(s >= u):.0f} %" for u in UMBRALES) + " |")
+        for var, etiqueta in (("corpus", "falsas: tus frases normales"), ("parecida", "falsas: palabras parecidas"),
+                              ("falsa", "falsas: activaciones minadas")):
+            s = [puntaje_persistente(p, n) for d, p in puntos.values() if d["variante"] == var]
+            if s:
+                lineas.append(f"| {etiqueta} ({len(s)} clips) | "
+                              + " | ".join(str(sum(x >= u for x in s)) for u in UMBRALES) + " |")
+        ev = {u: 0 for u in UMBRALES}
+        for d, p in puntos.values():
+            if d["tipo"] == "amb":
+                serie = list(zip(d["t_all"], serie_persistente(p, n)))
+                for u in UMBRALES:
+                    ev[u] += eventos(serie, u)
+        lineas.append(f"| falsas en ambiente ({minutos:.1f} min), total | "
+                      + " | ".join(str(ev[u]) for u in UMBRALES) + " |")
+    if descartados:
+        lineas += ["", "## Clips descartados", ""] + [f"- `{k}`: «{t}»" for k, t in descartados]
+    return "\n".join(lineas)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Entrena la cabeza personal del wake word.")
+    ap.add_argument("--C", type=float, default=0.01, help="regularización (menor = más simple)")
+    ap.add_argument("--umbral", type=float, default=0.9, help="umbral que se guarda en el modelo")
+    ap.add_argument("--frames", type=int, default=3, help="fragmentos seguidos exigidos")
+    ap.add_argument("--solo-evaluar", action="store_true", help="no guarda el modelo")
+    ap.add_argument("--informe", help="además escribe el informe en este archivo .md")
+    ap.add_argument("--salida", default=str(SALIDA))
+    ap.add_argument("--revisar", action="store_true",
+                    help="escucha los clips que Whisper no reconoce y marca a mano si traen la frase")
+    args = ap.parse_args()
+    if args.revisar:
+        return revisar() or 0
+    warnings.filterwarnings("ignore")
+
+    features = crear_features()
+    datos, descartados, variantes = reunir_datos(features)
+    print(f"Clips: {sum(d['tipo'] == 'pos' for d in datos)} positivos, {sum(d['tipo'] == 'neg' for d in datos)} "
+          f"negativos, {sum(d['tipo'] == 'amb' for d in datos)} tramos de ambiente.", flush=True)
+
+    texto = informe(validacion_cruzada(datos, args.C), variantes, descartados,
+                    sorted({2, 3, 4, args.frames}), args.C)
+    print("\n" + texto)
+    if args.informe:
+        Path(args.informe).write_text(texto + "\n", encoding="utf-8")
+
+    if not args.solo_evaluar:
+        clf = entrenar(datos, args.C)
+        escalador, logreg = clf.steps[0][1], clf.steps[1][1]
+        Path(args.salida).parent.mkdir(parents=True, exist_ok=True)
+        guardar_cabeza(args.salida, escalador.mean_, escalador.scale_, logreg.coef_[0], logreg.intercept_[0],
+                       umbral=args.umbral, frames=args.frames, C=args.C,
+                       frases=[v.replace("_", " ") for v in variantes],
+                       positivos=sum(d["tipo"] == "pos" for d in datos),
+                       fecha=datetime.date.today().isoformat())
+        print(f"\nModelo guardado en {args.salida} (umbral {args.umbral}, {args.frames} fragmentos).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -81,6 +81,7 @@ import tools
 from tools.web_search import extract_deep_research_query, extract_youtube_query
 from audio.fast_stt import FastWhisperSTT
 import audio.fast_wakeword as wakeword
+from audio.wakeword_head import DetectorCabeza
 import audio.fast_recorder as recorder
 import audio.fast_tts as fast_tts
 import audio.tts_piper as tts_piper
@@ -92,7 +93,7 @@ import audio.tts_piper as tts_piper
 CONFIG_FILE = "config.json"
 MEMORY_FILE = "memory.json"
 BMO_IMAGE_FILE = "current_image.jpg"
-WAKE_WORD_MODEL = "./wakeword.onnx"
+WAKE_WORD_MODEL = "./wakeword.onnx"     # modelo original (inglés, «hey bmo»): respaldo
 WAKE_WORD_THRESHOLD = 0.5
 
 # HARDWARE SETTINGS
@@ -160,6 +161,18 @@ DEFAULT_CONFIG = {
     # al comportamiento anterior (atajos fijos de deep_research/open_youtube,
     # sin cargar tools de usuario). No hace falta tocar codigo para revertir.
     "generic_tools_enabled": True,
+    # --- WAKE WORD PERSONAL ---
+    # Cabeza entrenada con tu voz (benchmarks/entrenar_wakeword.py) sobre los
+    # embeddings de openWakeWord: acepta «bmo», «hey bmo» y «oye bmo». Si el
+    # archivo no existe (o "") se usa el wakeword.onnx original con umbral 0.5.
+    "wake_word_head": "./models/wakeword_cabeza.npz",
+    # null = los que se guardaron al entrenar (umbral 0.9, 3 fragmentos de 80 ms).
+    "wake_word_threshold": None,
+    "wake_word_frames": None,
+    # Guarda los ~2 s de audio de cada activación en esta carpeta (ignorada
+    # por git). Las falsas se mueven a benchmarks/wakeword/falsas/ y se
+    # reentrena: así aprende de sus errores. "" = no guardar.
+    "wake_word_save_activations": "./benchmarks/wakeword/activaciones",
     # --- PHONE BRIDGE ---
     # Servidor HTTP para (a) hablarle a BMO desde el celular y (b) el
     # puente de WhatsApp (webhook de notificaciones + tool send_whatsapp).
@@ -509,7 +522,23 @@ class BotGUI:
         # --- WAKE WORD INITIALIZATION ---
         print("[INIT] Loading Wake Word...", flush=True)
         self.oww_model = None
-        if os.path.exists(WAKE_WORD_MODEL):
+        self.wake_threshold = WAKE_WORD_THRESHOLD
+        cabeza = CURRENT_CONFIG.get("wake_word_head") or ""
+        if cabeza and os.path.exists(cabeza):
+            try:
+                self.oww_model = DetectorCabeza.cargar(cabeza, frames=CURRENT_CONFIG.get("wake_word_frames"))
+                meta = self.oww_model.cabeza.meta
+                umbral = CURRENT_CONFIG.get("wake_word_threshold")
+                self.wake_threshold = float(umbral if umbral is not None else meta.get("umbral", 0.9))
+                print(f"[INIT] Wake word personal cargado ({cabeza}, umbral {self.wake_threshold}, "
+                      f"{self.oww_model.confirmador.n} fragmentos, frases: {meta.get('frases')}).", flush=True)
+            except Exception as e:
+                print(f"[WAKE] No se pudo cargar la cabeza personal ({e}); uso el modelo original.", flush=True)
+                self.oww_model = None
+        elif cabeza:
+            print(f"[WAKE] No existe {cabeza}; uso el modelo original (entrénalo con "
+                  "benchmarks/entrenar_wakeword.py).", flush=True)
+        if self.oww_model is None and os.path.exists(WAKE_WORD_MODEL):
             try:
                 self.oww_model = Model(wakeword_model_paths=[WAKE_WORD_MODEL])
                 print("[INIT] Wake Word Loaded.", flush=True)
@@ -521,7 +550,7 @@ class BotGUI:
                     print(f"[CRITICAL] Failed to load model: {e}")
             except Exception as e:
                 print(f"[CRITICAL] Failed to load model: {e}")
-        else:
+        elif self.oww_model is None:
             print(f"[CRITICAL] Model not found: {WAKE_WORD_MODEL}")
 
         # GUI Setup
@@ -949,7 +978,7 @@ class BotGUI:
 
 
     def detect_wake_word_or_ptt(self):
-        return wakeword.detect_wake_word_or_ptt(self, INPUT_DEVICE_NAME, CURRENT_CONFIG, WAKE_WORD_THRESHOLD)
+        return wakeword.detect_wake_word_or_ptt(self, INPUT_DEVICE_NAME, CURRENT_CONFIG, self.wake_threshold)
 
 
     def record_voice_adaptive(self, filename="input.wav", no_speech_timeout=None):

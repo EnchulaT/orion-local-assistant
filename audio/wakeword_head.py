@@ -1,0 +1,163 @@
+"""Wake word personal: cabeza (regresión logística) sobre los embeddings de openWakeWord.
+
+El modelo original (`wakeword.onnx`) solo reconoce «hey bmo» en inglés y mal con tu voz. Aquí se
+reutiliza el extractor de openWakeWord (melspectrograma + speech_embedding, 16 vectores de 96 por
+ventana de 1,28 s) y se pone encima una regresión logística entrenada con tus grabaciones
+(`benchmarks/entrenar_wakeword.py`). Para evitar falsas activaciones se exige que `frames`
+fragmentos de 80 ms seguidos superen el umbral (`ConfirmadorPersistente`).
+
+`DetectorCabeza` imita la interfaz que usa `audio/fast_wakeword.py` del `Model` de openWakeWord
+(`predict`, `prediction_buffer`, `reset`), así que encaja sin cambiar el bucle de escucha. El
+puntaje que publica ya es el persistente (mínimo de los últimos `frames`).
+
+En producción solo hace falta numpy + el extractor de openWakeWord (no scikit-learn).
+"""
+from collections import deque
+
+import numpy as np
+
+CHUNK = 1280                 # 80 ms a 16 kHz
+FRAMES_CONTEXTO = 16         # vectores de embedding por ventana (1,28 s)
+DIM_ENTRADA = FRAMES_CONTEXTO * 96
+NOMBRE = "bmo_personal"
+
+
+def guardar_cabeza(ruta, media, escala, coef, intercepto, **meta):
+    """Guarda la cabeza en un .npz autocontenido (sin pickle). `meta`: umbral, frames, frases..."""
+    np.savez(
+        ruta,
+        media=np.asarray(media, np.float64),
+        escala=np.asarray(escala, np.float64),
+        coef=np.asarray(coef, np.float64).reshape(-1),
+        intercepto=np.float64(intercepto),
+        meta=np.array(repr(meta)),
+    )
+
+
+class CabezaWakeWord:
+    def __init__(self, media, escala, coef, intercepto, meta=None):
+        self.media, self.escala = media, escala
+        self.coef, self.intercepto = coef, float(intercepto)
+        self.meta = meta or {}
+
+    @classmethod
+    def cargar(cls, ruta):
+        import ast
+        d = np.load(ruta, allow_pickle=False)
+        return cls(d["media"], d["escala"], d["coef"], d["intercepto"], ast.literal_eval(str(d["meta"])))
+
+    def probabilidad(self, x):
+        """x: (1536,) o (n, 1536). Devuelve un array de probabilidades (n,)."""
+        x = np.atleast_2d(np.asarray(x, np.float64))
+        z = ((x - self.media) / self.escala) @ self.coef + self.intercepto
+        return 1.0 / (1.0 + np.exp(-z))
+
+
+class ConfirmadorPersistente:
+    """Puntaje = mínimo de las últimas `n` probabilidades (0 mientras no haya `n`)."""
+
+    def __init__(self, n=3):
+        self.n = max(1, int(n))
+        self.ultimas = deque(maxlen=self.n)
+
+    def actualizar(self, p):
+        self.ultimas.append(float(p))
+        return min(self.ultimas) if len(self.ultimas) == self.n else 0.0
+
+    def reset(self):
+        self.ultimas.clear()
+
+
+def puntaje_persistente(probs, n):
+    """Versión por lotes de ConfirmadorPersistente: máximo, sobre el clip, de los mínimos móviles."""
+    p = np.asarray(probs, np.float64)
+    if len(p) < n:
+        return 0.0
+    if n <= 1:
+        return float(p.max())
+    return float(np.max(np.min(np.stack([p[i:len(p) - n + 1 + i] for i in range(n)]), axis=0)))
+
+
+def crear_features():
+    from openwakeword.utils import AudioFeatures
+    return AudioFeatures()
+
+
+def vectores_por_fragmento(features, audio_int16):
+    """Pasa el audio en fragmentos de 1280 y devuelve (n, 1536): un vector por fragmento.
+    Mismo cálculo que hace DetectorCabeza en vivo."""
+    out = []
+    for i in range(0, len(audio_int16) - CHUNK + 1, CHUNK):
+        features(audio_int16[i:i + CHUNK])
+        out.append(features.get_features(FRAMES_CONTEXTO)[0].reshape(-1).copy())
+    return np.stack(out) if out else np.zeros((0, DIM_ENTRADA), np.float32)
+
+
+class DetectorCabeza:
+    """Sustituto del `Model` de openWakeWord para `audio/fast_wakeword.py`.
+
+    - Debe recibir TODOS los fragmentos (`sin_compuerta = True`): el extractor es de streaming y
+      saltarse fragmentos silenciosos lo desincroniza respecto al entrenamiento.
+    - Tras `reset()` ignora `calentamiento` fragmentos (por defecto los 16 de la ventana) para que
+      el «bmo» que acaba de disparar, aún en el búfer de features, no vuelva a disparar.
+    """
+
+    sin_compuerta = True
+
+    def __init__(self, cabeza, frames=3, features=None, calentamiento=FRAMES_CONTEXTO, nombre=NOMBRE):
+        self.cabeza = cabeza
+        self.features = features if features is not None else crear_features()
+        self.confirmador = ConfirmadorPersistente(frames)
+        self.calentamiento = calentamiento
+        self.nombre = nombre
+        self.audio = deque(maxlen=16000 * 4)
+        self.reset()
+
+    @classmethod
+    def cargar(cls, ruta, frames=None):
+        cabeza = CabezaWakeWord.cargar(ruta)
+        return cls(cabeza, frames=frames or cabeza.meta.get("frames", 3))
+
+    def predict(self, chunk_int16):
+        chunk = np.asarray(chunk_int16, np.int16).reshape(-1)
+        self.audio.extend(chunk.tolist())
+        self.features(chunk)
+        if self._por_calentar > 0:
+            self._por_calentar -= 1
+            puntaje = 0.0
+        else:
+            x = self.features.get_features(FRAMES_CONTEXTO)[0].reshape(-1)
+            puntaje = self.confirmador.actualizar(self.cabeza.probabilidad(x)[0])
+        self.prediction_buffer[self.nombre].append(float(puntaje))
+        return {self.nombre: float(puntaje)}
+
+    def reset(self):
+        self.confirmador.reset()
+        self._por_calentar = self.calentamiento
+        self.prediction_buffer = {self.nombre: deque([0.0], maxlen=30)}
+
+    def audio_reciente(self, segundos=2.0):
+        """Últimos `segundos` de audio recibido (int16), para guardar activaciones."""
+        n = int(segundos * 16000)
+        datos = list(self.audio)[-n:]
+        return np.array(datos, np.int16)
+
+
+def guardar_activacion(detector, directorio, puntaje, segundos=2.0):
+    """Guarda el audio que disparó el wake word (16 kHz mono int16) y devuelve la ruta.
+    Devuelve None si el detector no guarda audio (modelo original de openWakeWord)."""
+    import time
+    import wave
+    from pathlib import Path
+    if not hasattr(detector, "audio_reciente"):
+        return None
+    audio = detector.audio_reciente(segundos)
+    destino = Path(directorio)
+    destino.mkdir(parents=True, exist_ok=True)
+    ruta = destino / f"{time.strftime('%Y%m%d-%H%M%S')}_{puntaje:.2f}.wav"
+    with wave.open(str(ruta), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(audio.tobytes())
+    return ruta
