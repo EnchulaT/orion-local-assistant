@@ -1,0 +1,52 @@
+# Corpus de voz para BMO. Formato: tipo|texto
+# Tipos: comando, pregunta, pausa (haz ~1 s de pausa donde está "…"), tv (grábalas con la TV encendida)
+comando|abre spotify
+comando|abre whatsapp
+comando|abre roblox
+comando|pon bad bunny en youtube
+comando|reproduce salsa clásica en youtube
+comando|busca tutoriales de guitarra en youtube
+comando|abre youtube
+comando|qué hora es
+comando|dime la hora
+comando|cuánta batería queda
+comando|prende la tele
+comando|apaga la tele
+comando|sube el volumen de la tele
+comando|baja el volumen de la tele
+comando|pon el volumen de la tele en veinte
+comando|abre netflix en la tele
+comando|abre univalle
+comando|investiga a fondo sobre la energía solar
+comando|qué opinan de las bicicletas eléctricas
+comando|reproduce música en spotify
+pregunta|¿qué me recomiendas cocinar hoy con arroz y huevo?
+pregunta|¿cuál es la capital de Australia y por qué no es Sídney?
+pregunta|cuéntame un chiste corto sobre robots
+pregunta|¿cómo puedo concentrarme mejor cuando estudio por la noche?
+pregunta|explícame qué es un agujero negro como si tuviera diez años
+pregunta|¿qué diferencia hay entre un virus y una bacteria?
+pregunta|¿me das tres ideas para el cumpleaños de mi mamá?
+pregunta|¿por qué el cielo es azul?
+pregunta|dame un consejo para dormir mejor
+pregunta|¿cómo se dice buenas noches en inglés y en francés?
+pregunta|¿cuántos días tiene un año bisiesto y por qué existe?
+pregunta|¿qué puedo hacer un domingo lluvioso en casa?
+pregunta|¿puedes recomendarme una película de ciencia ficción?
+pregunta|¿cómo funciona un motor eléctrico?
+pregunta|¿qué significa la palabra resiliencia?
+pausa|pon… bad bunny en youtube
+pausa|abre… spotify
+pausa|oye bmo… dime la hora
+pausa|prende… la tele de la sala
+pausa|reproduce… música en spotify
+pausa|sube… el volumen de la tele
+pausa|cuéntame… un chiste de científicos
+pausa|¿cuál es… la capital de Canadá?
+pausa|busca… tutoriales de cocina en youtube
+pausa|quiero saber… cómo preparar un buen café
+tv|qué hora es
+tv|abre spotify
+tv|¿cuál es la capital de Francia?
+tv|baja el volumen de la tele
+tv|cuéntame un chiste corto
