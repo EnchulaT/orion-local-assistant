@@ -182,6 +182,47 @@ def match_shortcut(text, config=None):
     return (best[1], best[2]) if best else None
 
 
+# Palabras que NO prueban la intención de una herramienta concreta: artículos,
+# preposiciones, muletillas y los verbos genéricos que comparten casi todas.
+_PALABRAS_NEUTRAS = frozenset({
+    "el", "la", "los", "las", "un", "una", "de", "del", "en", "a", "al", "por", "favor",
+    "porfavor", "y", "o", "con", "para", "que", "me", "te", "se", "lo", "mi", "tu", "es",
+    "on", "the", "and", "to",
+    "pon", "ponme", "abre", "abrir", "open", "play", "reproduce", "reproduceme", "toca",
+    "tocame", "busca", "buscar", "buscame", "prende", "enciende", "apaga", "sube", "baja",
+    "pagina",
+})
+_PALABRA_RE = re.compile(r"[a-z0-9]+")
+
+
+def _palabras(texto):
+    return set(_PALABRA_RE.findall(_fold(texto or "")))
+
+
+def vocabulario_de(tool_name):
+    """Palabras propias de una herramienta, sacadas de sus frases-atajo amigables
+    (sin {huecos}, sin verbos genéricos). Vacío si no tiene frases propias."""
+    canonical = _ALIASES.get((tool_name or "").lower().strip(), (tool_name or "").lower().strip())
+    vocab = set()
+    for sc in _SHORTCUTS:
+        if sc["tool"] == canonical and sc["folded"]:
+            vocab |= _palabras(_PLACEHOLDER_RE.sub(" ", sc["source"]))
+    return vocab - _PALABRAS_NEUTRAS
+
+
+def tiene_evidencia(tool_name, texto):
+    """¿Lo que dijo el usuario menciona algo propio de esta herramienta?
+
+    Sirve para no ejecutar acciones con efectos (abrir apps, TV...) cuando el LLM
+    las elige a partir de una transcripción sin relación (modelos de 1-3B eligen un
+    tool aunque no venga al caso). Las herramientas sin frases propias (búsqueda web,
+    calculadora...) no se restringen: no hay vocabulario con el cual comparar."""
+    vocab = vocabulario_de(tool_name)
+    if not vocab:
+        return True
+    return bool(vocab & _palabras(texto))
+
+
 def execute_tool(tool_name, args=None, context=None):
     """Despacha una llamada a herramienta por nombre o alias.
     

@@ -349,7 +349,7 @@ TOOLS = tools.get_tools()
 # --- SYSTEM PROMPT --- (ver llm/prompts.py)
 from llm.prompts import BASE_SYSTEM_PROMPT, TOOL_FEW_SHOT
 from llm.client import ollama_chat_safe
-from llm.memory import load_chat_history, save_chat_history
+from llm.memory import load_chat_history, save_chat_history, contexto_reciente
 
 
 def build_system_prompt(tools_list, extras=""):
@@ -1284,11 +1284,7 @@ class BotGUI:
         max_turns = max(0, int(CURRENT_CONFIG.get("chat_memory_turns", 2)))
         if max_turns == 0:
             return []
-        valid = [
-            m for m in self.session_memory
-            if m.get("role") in ("user", "assistant") and m.get("content")
-        ]
-        return valid[-(max_turns * 2):]
+        return contexto_reciente(self.session_memory, max_turns)
 
     def chat_and_respond(self, text, img_path=None):
         # Handle a pending yes/no confirmation for a destructive system
@@ -1394,6 +1390,21 @@ class BotGUI:
                         OLLAMA_OPTIONS_CHAT,
                         img_path=img_path,
                     )
+
+            # Guarda de certeza: un modelo de 3B elige un tool aunque la frase no tenga nada
+            # que ver (con texto mal transcrito, o incluso con una pregunta normal). Si lo que
+            # dijiste no menciona nada propio de ese tool, no se ejecuta: se responde como
+            # conversación normal. Los atajos por frase no pasan por aquí.
+            if tool_calls:
+                nombre_llm = ((tool_calls[0].get("function") or {}).get("name") or "")
+                if not tools.tiene_evidencia(nombre_llm, text):
+                    print(f"[GUARDA] El LLM eligió '{nombre_llm}' pero '{text}' no menciona nada "
+                          f"relacionado; no se ejecuta, se responde como conversación.", flush=True)
+                    with step_timer(f"LLM chat plano tras guarda ({model_to_use})"):
+                        _, final_text = self._stream_llm_to_tts(
+                            model_to_use, messages, OLLAMA_OPTIONS_CHAT, img_path=img_path,
+                        )
+                    tool_calls = None
 
             self.thinking_sound_active.clear()
 

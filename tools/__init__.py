@@ -7,6 +7,7 @@ Ver README ("Cómo añadir un tool").
 """
 from tools.registry import (
     register_tool, get_tools, get_aliases, get_shortcuts, match_shortcut, execute_tool,
+    tiene_evidencia,
 )
 from tools.decorator import tool
 from tools.loader import load_user_tools
@@ -27,4 +28,5 @@ __all__ = [
     "get_shortcuts",
     "match_shortcut",
     "execute_tool",
+    "tiene_evidencia",
 ]

@@ -27,3 +27,24 @@ def save_chat_history(memory_file, permanent_memory, session_memory):
         conv = conv[-10:]
     with open(memory_file, "w") as f:
         json.dump([full[0]] + conv, f, indent=4)
+
+
+def contexto_reciente(session_memory, max_turns):
+    """Últimos `max_turns` turnos COMPLETOS (usuario + respuesta del asistente).
+
+    Los turnos que ejecutan una herramienta guardan solo el mensaje del usuario
+    (la respuesta se dice con SAY:: y no se registra). Si esos mensajes huérfanos
+    entraran al contexto, un modelo de 3B los tomaría como ejemplos y copiaría sus
+    argumentos (caso real: una pregunta de cocina terminó en `open_youtube` con
+    "Bad Bunny", copiado de un comando de 4 turnos atrás)."""
+    if max_turns <= 0:
+        return []
+    validos = [
+        m for m in session_memory
+        if m.get("role") in ("user", "assistant") and m.get("content")
+    ]
+    pares = []
+    for actual, siguiente in zip(validos, validos[1:]):
+        if actual["role"] == "user" and siguiente["role"] == "assistant":
+            pares.append((actual, siguiente))
+    return [m for par in pares[-max_turns:] for m in par]
