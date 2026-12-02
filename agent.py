@@ -361,7 +361,7 @@ TOOLS = tools.get_tools()
 
 # --- SYSTEM PROMPT --- (ver llm/prompts.py)
 from llm.prompts import BASE_SYSTEM_PROMPT, TOOL_FEW_SHOT
-from llm.client import ollama_chat_safe
+from llm.client import ollama_chat_safe, preparar_kwargs
 from llm.memory import load_chat_history, save_chat_history, contexto_reciente
 
 
@@ -407,6 +407,7 @@ _NO_THINK_MODELS = set()
 
 def ollama_chat_smart(**kwargs):
     """Llama a ollama.chat() apagando 'think' en modelos razonadores con fallback seguro."""
+    kwargs = preparar_kwargs(kwargs)
     model = kwargs.get("model", "")
     lower = (model or "").lower()
     if model not in _NO_THINK_MODELS and any(h in lower for h in _EXTENDED_THINKING_HINTS):

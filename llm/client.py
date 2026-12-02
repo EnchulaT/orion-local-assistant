@@ -25,12 +25,36 @@ def get_think_override(model_name):
     return None
 
 
+def preparar_kwargs(kwargs):
+    """Saca `keep_alive` de `options` y lo pasa como argumento de ollama.chat().
+
+    Ollama solo respeta keep_alive como parámetro de la petición; dentro de options
+    se ignora, así que el modelo se descargaba a los 5 min (por defecto) y el turno
+    siguiente recargaba y re-procesaba el system prompt entero (~3300 tokens: medidos
+    88 s en CPU en frío). Un keep_alive explícito en kwargs manda sobre el de options.
+    No muta el dict de opciones (es compartido entre llamadas en agent.py)."""
+    opciones = kwargs.get("options")
+    if not isinstance(opciones, dict) or "keep_alive" not in opciones:
+        return kwargs
+    kwargs = dict(kwargs)
+    opciones = dict(opciones)
+    valor = opciones.pop("keep_alive")
+    kwargs["options"] = opciones
+    if "keep_alive" not in kwargs:
+        try:
+            kwargs["keep_alive"] = int(valor)       # "-1" -> -1 (para siempre)
+        except (TypeError, ValueError):
+            kwargs["keep_alive"] = valor            # "10m", "1h"...
+    return kwargs
+
+
 def ollama_chat_safe(**kwargs):
     """Wrapper delgado sobre ollama.chat() que agrega `think=` solo cuando
     el modelo activo lo necesita (ver THINKING_MODEL_HINTS), y se degrada
     con gracia si el paquete `ollama` instalado es demasiado viejo para
     aceptar ese kwarg (TypeError en vez de ignorarlo silenciosamente) —
     mismo fallback que ya se validó en benchmark_models.py."""
+    kwargs = preparar_kwargs(kwargs)
     think = get_think_override(kwargs.get("model", ""))
     if think is None:
         return ollama.chat(**kwargs)
@@ -40,3 +64,4 @@ def ollama_chat_safe(**kwargs):
     except TypeError:
         kwargs.pop("think", None)
         return ollama.chat(**kwargs)
+
