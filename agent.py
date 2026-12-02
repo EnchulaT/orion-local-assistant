@@ -412,6 +412,7 @@ def ollama_chat_smart(**kwargs):
     return ollama_chat_safe(**kwargs)
 
 from core.timing import step_timer
+from core.latency import TurnLatency, marcar
 
 # Sound Directories
 greeting_sounds_dir = "sounds/greeting_sounds"
@@ -461,6 +462,7 @@ class BotGUI:
         self.ptt_event = threading.Event()       
         self.recording_active = threading.Event() 
         self.interrupted = threading.Event() 
+        self.turn_latency = None
         
         self.tts_queue = []          
         self.tts_queue_lock = threading.Lock() 
@@ -827,6 +829,7 @@ class BotGUI:
                 else:
                     self.set_state(BotStates.LISTENING, "¡Te escucho!")
                 
+                self.turn_latency = TurnLatency()
                 audio_file = None
                 if trigger_source == "PTT":
                     audio_file = self.record_voice_ptt()
@@ -840,6 +843,7 @@ class BotGUI:
                 
                 if not audio_file: 
                     self.set_state(BotStates.IDLE, "No escuché nada.")
+                    self.turn_latency = None
                     continue
                 
                 # En un turno de confirmación, sesga whisper hacia el
@@ -853,13 +857,19 @@ class BotGUI:
                     if trigger_source == "CONFIRM" else None
                 )
                 user_text = self.transcribe_audio(audio_file, prompt_override=confirm_prompt)
+                marcar(self, "stt_listo")
                 if not user_text or self._is_junk_transcription(user_text):
                     self.set_state(BotStates.IDLE, "No entendí eso.")
+                    self.turn_latency = None
                     continue
                 
                 self.append_to_text(f"YOU: {user_text}")
                 self.interrupted.clear()
                 self.chat_and_respond(user_text, img_path=None)
+                self.wait_for_tts()
+                if self.turn_latency is not None:
+                    print(self.turn_latency.linea_log(), flush=True)
+                self.turn_latency = None
                     
         except Exception as e:
             traceback.print_exc()
@@ -1079,6 +1089,8 @@ class BotGUI:
             if self.interrupted.is_set():
                 break
             msg = chunk.get("message") or {}
+            if msg.get("content") or msg.get("tool_calls"):
+                marcar(self, "llm_primer_token")
             chunk_tools = msg.get("tool_calls") or []
             if chunk_tools:
                 collected_tool_calls.extend(chunk_tools)
@@ -1281,6 +1293,8 @@ class BotGUI:
     def chat_and_respond(self, text, img_path=None):
         # Handle a pending yes/no confirmation for a destructive system
         # action before doing anything else (including waking the LLM).
+        if self.turn_latency and self.pending_confirmation:
+            self.turn_latency.set_ruta("confirmacion")
         if self.pending_confirmation:
             action_name = self.pending_confirmation
             self.pending_confirmation = None
@@ -1310,8 +1324,12 @@ class BotGUI:
             return
 
         if self._try_tool_shortcuts(text, img_path):
+            if self.turn_latency:
+                self.turn_latency.set_ruta("atajo")
             return
 
+        if self.turn_latency:
+            self.turn_latency.set_ruta("llm")
         model_to_use = VISION_MODEL if img_path else TEXT_MODEL
         self.set_state(BotStates.THINKING, "Pensando...", cam_path=img_path)
 

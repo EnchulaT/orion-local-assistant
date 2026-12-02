@@ -9,6 +9,7 @@ import sounddevice as sd
 
 from audio.device_utils import choose_input_samplerate
 from audio.fast_tts import play_sound_async
+from core.latency import marcar
 from core.timing import step_timer
 
 ACK_SOUNDS_DIR = "sounds/ack_sounds"
@@ -66,13 +67,14 @@ def record_voice_adaptive(
     first_speech_idx = None
     last_speech_idx = None
     stop_recording = False
+    fin_por_silencio = False
 
     effective_threshold = configured_threshold
     speech_threshold = configured_threshold * 1.4
 
     def callback(indata, frames, time_info, status):
         nonlocal silent_chunks, recorded_chunks, speech_chunks, speech_detected
-        nonlocal first_speech_idx, last_speech_idx, stop_recording
+        nonlocal first_speech_idx, last_speech_idx, stop_recording, fin_por_silencio
         nonlocal effective_threshold, speech_threshold
 
         volume_norm = float(np.linalg.norm(indata) / np.sqrt(len(indata))) if len(indata) else 0.0
@@ -111,6 +113,7 @@ def record_voice_adaptive(
             silent_chunks += 1
             if silent_chunks >= num_silent_chunks:
                 stop_recording = True
+                fin_por_silencio = True
 
     try:
         with step_timer("Grabación (adaptativa)"):
@@ -132,8 +135,21 @@ def record_voice_adaptive(
         print(f"[AUDIO ERROR] Adaptive Recording Failed: {e}", flush=True)
         return None
 
+    if fin_por_silencio:
+        ahora = time.monotonic()
+        marcar(ctx, "fin_habla", t=ahora - silence_duration)
+        marcar(ctx, "fin_turno", t=ahora)
+
     if not speech_detected or first_speech_idx is None or last_speech_idx is None:
         print("[AUDIO] No se detectó voz; omitiendo transcripción.", flush=True)
+        niveles = [float(np.linalg.norm(b) / np.sqrt(len(b))) for b in buffer if len(b)]
+        if len(niveles) > num_calibration_chunks:
+            print(
+                f"[AUDIO] Diagnóstico: piso de ruido={np.mean(niveles[:num_calibration_chunks]):.5f}, "
+                f"umbral de voz={speech_threshold:.5f}, "
+                f"nivel máximo={max(niveles[num_calibration_chunks:]):.5f}",
+                flush=True,
+            )
         return None
 
     pre_pad = int(0.25 / chunk_duration)
@@ -167,6 +183,8 @@ def record_voice_ptt(ctx, input_device_name, config, filename="input.wav"):
         print(f"[AUDIO ERROR] PTT Recording Failed: {e}", flush=True)
         return None
 
+    marcar(ctx, "fin_habla")
+    marcar(ctx, "fin_turno")
     return save_audio_buffer(ctx, buffer, filename, samplerate)
 
 

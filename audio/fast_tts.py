@@ -14,6 +14,7 @@ import numpy as np
 import scipy.signal
 import sounddevice as sd
 
+from core.latency import marcar
 from core.timing import step_timer
 
 _PIPER_LOCK = threading.Lock()
@@ -274,6 +275,7 @@ def speak(ctx, config, text):
                         break
                     chunk = audio_int16[start:start + block_samples]
                     ctx.current_volume = int(np.max(np.abs(chunk))) if len(chunk) else 0
+                    marcar(ctx, "tts_primer_audio")
                     stream.write(chunk.tobytes())
                 if not was_interrupted:
                     stream.stop()
