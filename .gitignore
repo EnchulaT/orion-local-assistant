@@ -32,3 +32,6 @@ ehthumbs.db
 
 # --- Token de emparejamiento de la TV Samsung (credencial) ---
 tv_token.txt
+
+# --- Grabaciones personales del wake word (voz y ruido ambiente de la casa): NO versionar ---
+benchmarks/wakeword/
