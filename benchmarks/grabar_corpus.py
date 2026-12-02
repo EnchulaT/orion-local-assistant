@@ -7,12 +7,14 @@ columnas archivo,texto,tipo. Usa el mismo micrófono y tasa que el agente.
 Uso:
     ./venv/bin/python benchmarks/grabar_corpus.py              # retoma donde quedó
     ./venv/bin/python benchmarks/grabar_corpus.py --desde 21   # regraba desde la frase 21
+    ./venv/bin/python benchmarks/grabar_corpus.py --solo 6 16  # regraba solo esas frases
 """
 import argparse
 import csv
 import json
 import re
 import sys
+import time
 import wave
 from pathlib import Path
 
@@ -94,6 +96,10 @@ def grabar_una(samplerate, dispositivo):
 
     input("   Enter para EMPEZAR a grabar... ")
     with sd.InputStream(samplerate=samplerate, channels=1, dtype="float32", device=dispositivo, callback=cb):
+        # Al abrir el stream el micrófono USB suele dar un golpe a escala completa en
+        # los primeros ~0.2 s: se descarta y solo después se avisa que se puede hablar.
+        time.sleep(0.4)
+        trozos.clear()
         input("   ● GRABANDO: habla ahora. Enter para TERMINAR... ")
     return np.concatenate(trozos) if trozos else np.zeros(0, np.float32)
 
@@ -102,6 +108,7 @@ def main():
     ap = argparse.ArgumentParser(description="Graba el corpus de voz de BMO.")
     ap.add_argument("--frases", default=str(DIR_CORPUS / "frases.txt"))
     ap.add_argument("--desde", type=int, default=None, help="regraba desde la frase N (1 = primera)")
+    ap.add_argument("--solo", type=int, nargs="+", default=None, help="regraba solo estas frases (ej. --solo 6 16 23)")
     args = ap.parse_args()
 
     with open(args.frases, encoding="utf-8") as f:
@@ -119,7 +126,10 @@ def main():
 
     for i, (tipo, texto) in enumerate(frases, start=1):
         archivo = nombre_archivo(i, tipo)
-        if args.desde is None and (DIR_CORPUS / archivo).exists():
+        if args.solo is not None:
+            if i not in args.solo:
+                continue
+        elif args.desde is None and (DIR_CORPUS / archivo).exists():
             continue
         if args.desde is not None and i < args.desde:
             continue
