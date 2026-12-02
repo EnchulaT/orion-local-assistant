@@ -1,15 +1,30 @@
-"""Módulo de herramientas (tools) para be-more-agent."""
-from tools.registry import register_tool, get_tools, get_aliases, execute_tool
+"""Módulo de herramientas (tools) para be-more-agent.
+
+Para añadir un tool NO hace falta editar este archivo ni agent.py:
+  - con Python: suelta un .py en tools/mis_tools/ usando el decorador @tool
+  - sin Python: añade una entrada a tools.yaml (abrir URL / lanzar comando)
+Ver README ("Cómo añadir un tool").
+"""
+from tools.registry import (
+    register_tool, get_tools, get_aliases, get_shortcuts, match_shortcut, execute_tool,
+)
+from tools.decorator import tool
+from tools.loader import load_user_tools
 
 # Importar submódulos para que sus decoradores/llamadas a register_tool se ejecuten
 import tools.system_tools
 import tools.web_search
 import tools.vision
 import tools.telephony
+import tools.system_enhancements
 
 __all__ = [
     "register_tool",
+    "tool",
+    "load_user_tools",
     "get_tools",
     "get_aliases",
+    "get_shortcuts",
+    "match_shortcut",
     "execute_tool",
 ]

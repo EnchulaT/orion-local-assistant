@@ -28,3 +28,6 @@ current_image.jpg
 .DS_Store
 Thumbs.db
 ehthumbs.db
+
+# --- Token de emparejamiento de la TV Samsung (credencial) ---
+tv_token.txt

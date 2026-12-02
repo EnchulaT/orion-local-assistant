@@ -1,0 +1,36 @@
+# Tools sin Python para BMO: solo editas texto. Se cargan al arrancar.
+# Prueba las frases sin micrófono con:  python check_tools.py
+#
+# Campos de cada tool:
+#   nombre:         (opcional) nombre interno; si falta se genera uno
+#   descripcion:    qué hace (lo lee el modelo)
+#   frases:         frases que lo disparan; {huecos} se pasan como argumento
+#   abrir_url:      URL a abrir en el navegador ({huecos} se codifican solos)
+#   comando:        programa a lanzar (SIN shell: lo dicho por voz nunca se
+#                   interpreta como comando). Ej: "spotify" o ["notify-send", "{texto}"]
+#   respuesta:      lo que BMO dice (puede usar {huecos})
+#   respuesta_error: (opcional) lo que dice si falla
+#   aliases:        (opcional) nombres alternativos que el modelo podría inventar
+#
+# Ejemplos (quita el "#" para activarlos):
+#
+# tools:
+#   - nombre: abrir_github
+#     descripcion: Abre GitHub en el navegador
+#     frases: ["abre github", "abrir github"]
+#     abrir_url: https://github.com
+#     respuesta: Listo, abrí GitHub.
+#
+#   - nombre: buscar_en_maps
+#     descripcion: Busca un lugar en Google Maps
+#     frases: ["busca {lugar} en maps", "llévame a {lugar}"]
+#     abrir_url: "https://www.google.com/maps/search/{lugar}"
+#     respuesta: Listo, busqué {lugar} en Maps.
+#
+#   - nombre: abrir_spotify
+#     descripcion: Abre la app de Spotify
+#     frases: ["abre spotify"]
+#     comando: spotify
+#     respuesta: Abriendo Spotify.
+
+tools: []

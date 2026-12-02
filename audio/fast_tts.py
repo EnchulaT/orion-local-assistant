@@ -1,0 +1,311 @@
+"""Motor TTS optimizado (Piper persistente + resampleo sin clicks + normalización para voz)."""
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+import wave
+
+import numpy as np
+import scipy.signal
+import sounddevice as sd
+
+from core.timing import step_timer
+
+_PIPER_LOCK = threading.Lock()
+_PIPER_PROC = None
+_PIPER_MODEL = None
+_PIPER_TMPDIR = None
+
+_MODEL_RATE_CACHE = {}
+_OUTPUT_CFG_CACHE = None
+
+_URL_RE = re.compile(r"https?://\S+")
+_MARKDOWN_RE = re.compile(r"[`*_~#]+")
+_BULLET_RE = re.compile(r"(?m)^\s*[-*•]\s+")
+
+
+def normalize_for_speech(text):
+    """Limpia markdown/URLs y expande símbolos comunes para que Piper los lea natural."""
+    if not text:
+        return ""
+    s = _URL_RE.sub("", text)
+    s = _BULLET_RE.sub("", s)
+    s = _MARKDOWN_RE.sub("", s)
+    s = re.sub(r"(\d)\s*%", r"\1 por ciento", s)
+    s = s.replace("%", " por ciento")
+    s = re.sub(r"°\s*[cC]\b", " grados", s)
+    s = re.sub(r"°\s*[fF]\b", " grados Fahrenheit", s)
+    s = s.replace("°", " grados")
+    s = s.replace("&", " y ")
+    s = re.sub(r"[^\w\s,.;:!?-]", "", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
+def _get_model_sample_rate(voice_model):
+    if voice_model in _MODEL_RATE_CACHE:
+        return _MODEL_RATE_CACHE[voice_model]
+    rate = 22050
+    cfg_path = f"{voice_model}.json"
+    if os.path.exists(cfg_path):
+        try:
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            rate = int(data.get("audio", {}).get("sample_rate", 22050))
+        except Exception:
+            pass
+    _MODEL_RATE_CACHE[voice_model] = rate
+    return rate
+
+
+def _get_output_rate_for(source_rate):
+    """Devuelve (playback_rate, needs_resample) cacheando la consulta a PortAudio."""
+    global _OUTPUT_CFG_CACHE
+    if _OUTPUT_CFG_CACHE is None:
+        try:
+            info = sd.query_devices(kind="output")
+            native_rate = int(info["default_samplerate"])
+        except Exception:
+            native_rate = 48000
+        _OUTPUT_CFG_CACHE = {"native_rate": native_rate, "supported": {}}
+
+    supported = _OUTPUT_CFG_CACHE["supported"]
+    if source_rate not in supported:
+        try:
+            sd.check_output_settings(device=None, samplerate=source_rate)
+            supported[source_rate] = True
+        except Exception:
+            supported[source_rate] = False
+
+    if supported[source_rate]:
+        return source_rate, False
+    return _OUTPUT_CFG_CACHE["native_rate"], (_OUTPUT_CFG_CACHE["native_rate"] != source_rate)
+
+
+def _resample_int16(audio_int16, src_rate, dst_rate):
+    if src_rate == dst_rate or len(audio_int16) == 0:
+        return audio_int16
+    g = math.gcd(int(src_rate), int(dst_rate))
+    up = int(dst_rate) // g
+    down = int(src_rate) // g
+    resampled = scipy.signal.resample_poly(audio_int16.astype(np.float32), up, down)
+    return np.clip(np.rint(resampled), -32768, 32767).astype(np.int16)
+
+
+def _stop_piper_locked():
+    global _PIPER_PROC, _PIPER_MODEL, _PIPER_TMPDIR
+    if _PIPER_PROC is not None:
+        try:
+            if _PIPER_PROC.stdin:
+                _PIPER_PROC.stdin.close()
+        except Exception:
+            pass
+        try:
+            _PIPER_PROC.terminate()
+            _PIPER_PROC.wait(timeout=1.5)
+        except Exception:
+            try:
+                _PIPER_PROC.kill()
+            except Exception:
+                pass
+    _PIPER_PROC = None
+    _PIPER_MODEL = None
+    if _PIPER_TMPDIR and os.path.isdir(_PIPER_TMPDIR):
+        shutil.rmtree(_PIPER_TMPDIR, ignore_errors=True)
+    _PIPER_TMPDIR = None
+
+
+def _ensure_piper_locked(voice_model):
+    global _PIPER_PROC, _PIPER_MODEL, _PIPER_TMPDIR
+    if _PIPER_PROC is not None and _PIPER_PROC.poll() is None and _PIPER_MODEL == voice_model:
+        return _PIPER_PROC
+
+    _stop_piper_locked()
+    if not os.path.exists("./piper/piper") or not os.path.exists(voice_model):
+        return None
+
+    _PIPER_TMPDIR = tempfile.mkdtemp(prefix="bmo_piper_")
+    _PIPER_PROC = subprocess.Popen(
+        [
+            "./piper/piper",
+            "--model", voice_model,
+            "--json-input",
+            "--output_dir", _PIPER_TMPDIR,
+            "--quiet",
+        ],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+    _PIPER_MODEL = voice_model
+    return _PIPER_PROC
+
+
+def warm_up(config):
+    """Pre-carga el modelo Piper en memoria durante el warmup."""
+    voice_model = (config or {}).get("voice_model", "piper/en_GB-semaine-medium.onnx")
+    try:
+        with step_timer(f"Warmup TTS (Piper, {os.path.basename(voice_model)})"):
+            with _PIPER_LOCK:
+                proc = _ensure_piper_locked(voice_model)
+                if proc is not None:
+                    # Sintetizar un pulso mínimo fuerza la carga real de ONNX y espeak-ng
+                    proc.stdin.write(json.dumps({"text": "."}) + "\n")
+                    proc.stdin.flush()
+                    wav_path = proc.stdout.readline().strip()
+                    if wav_path and os.path.exists(wav_path):
+                        os.remove(wav_path)
+            _get_output_rate_for(_get_model_sample_rate(voice_model))
+    except Exception as e:
+        print(f"[TTS] Warmup Piper falló (usará fallback): {e}", flush=True)
+
+
+def shutdown():
+    """Detiene limpiamente el proceso persistente de Piper y borra temporales."""
+    with _PIPER_LOCK:
+        _stop_piper_locked()
+
+
+def _synthesize_persistent(voice_model, clean_text):
+    """Sintetiza usando el proceso Piper persistente; devuelve (audio_int16, sample_rate) o None."""
+    with _PIPER_LOCK:
+        for attempt in range(2):
+            proc = _ensure_piper_locked(voice_model)
+            if proc is None:
+                return None
+            try:
+                proc.stdin.write(json.dumps({"text": clean_text}, ensure_ascii=False) + "\n")
+                proc.stdin.flush()
+                wav_path = proc.stdout.readline().strip()
+                if not wav_path or not os.path.exists(wav_path):
+                    raise RuntimeError("Piper no devolvió ruta WAV válida")
+                try:
+                    with wave.open(wav_path, "rb") as wf:
+                        sr = wf.getframerate()
+                        raw = wf.readframes(wf.getnframes())
+                finally:
+                    try:
+                        os.remove(wav_path)
+                    except OSError:
+                        pass
+                return np.frombuffer(raw, dtype=np.int16), sr
+            except Exception as e:
+                print(f"[TTS] Reiniciando Piper persistente ({e})", flush=True)
+                _stop_piper_locked()
+                if attempt == 1:
+                    return None
+    return None
+
+
+def _synthesize_oneshot(ctx, voice_model, clean_text):
+    """Fallback one-shot con --output-raw si el modo persistente falla."""
+    proc = subprocess.Popen(
+        ["./piper/piper", "--model", voice_model, "--output-raw", "--quiet"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    ctx.current_audio_process = proc
+    try:
+        proc.stdin.write(clean_text.encode("utf-8") + b"\n")
+        proc.stdin.close()
+        raw = proc.stdout.read()
+        proc.wait()
+        return np.frombuffer(raw, dtype=np.int16), _get_model_sample_rate(voice_model)
+    finally:
+        if proc.stdout:
+            proc.stdout.close()
+        if proc.poll() is None:
+            proc.terminate()
+        ctx.current_audio_process = None
+
+
+def wait_for_ack(ctx):
+    """Espera a que termine cualquier sonido ACK asíncrono antes de hablar."""
+    ack_thread = getattr(ctx, "_ack_thread", None)
+    if ack_thread is not None and ack_thread.is_alive():
+        ack_thread.join(timeout=2.0)
+
+
+def speak(ctx, config, text):
+    clean = normalize_for_speech(text)
+    if not clean:
+        return
+
+    print(f"[PIPER SPEAKING] '{clean}'", flush=True)
+    voice_model = config.get("voice_model", "piper/en_GB-semaine-medium.onnx")
+
+    try:
+        with step_timer("TTS (Piper, síntesis + reproducción)"):
+            synth = _synthesize_persistent(voice_model, clean)
+            if synth is None:
+                synth = _synthesize_oneshot(ctx, voice_model, clean)
+            audio_int16, src_rate = synth
+            if len(audio_int16) == 0 or ctx.interrupted.is_set():
+                return
+
+            playback_rate, needs_resample = _get_output_rate_for(src_rate)
+            if needs_resample:
+                audio_int16 = _resample_int16(audio_int16, src_rate, playback_rate)
+
+            wait_for_ack(ctx)
+            if ctx.interrupted.is_set():
+                return
+
+            block_samples = 2048
+            was_interrupted = False
+            with sd.RawOutputStream(
+                samplerate=playback_rate,
+                channels=1,
+                dtype="int16",
+                device=None,
+                latency="low",
+                blocksize=block_samples,
+            ) as stream:
+                for start in range(0, len(audio_int16), block_samples):
+                    if ctx.interrupted.is_set():
+                        was_interrupted = True
+                        break
+                    chunk = audio_int16[start:start + block_samples]
+                    ctx.current_volume = int(np.max(np.abs(chunk))) if len(chunk) else 0
+                    stream.write(chunk.tobytes())
+                if not was_interrupted:
+                    stream.stop()
+    except Exception as e:
+        print(f"Audio Error: {e}", flush=True)
+    finally:
+        ctx.current_volume = 0
+
+
+def play_sound(ctx, file_path):
+    if not file_path or not os.path.exists(file_path):
+        return
+    try:
+        with wave.open(file_path, "rb") as wf:
+            file_sr = wf.getframerate()
+            data = wf.readframes(wf.getnframes())
+        audio = np.frombuffer(data, dtype=np.int16)
+        if len(audio) == 0:
+            return
+        playback_rate, needs_resample = _get_output_rate_for(file_sr)
+        if needs_resample:
+            audio = _resample_int16(audio, file_sr, playback_rate)
+        sd.play(audio, playback_rate)
+        sd.wait()
+    except Exception:
+        pass
+
+
+def play_sound_async(ctx, file_path):
+    """Reproduce un efecto (ej. ACK) en segundo plano para no retrasar el STT."""
+    if not file_path or not os.path.exists(file_path):
+        return
+    t = threading.Thread(target=play_sound, args=(ctx, file_path), daemon=True)
+    ctx._ack_thread = t
+    t.start()

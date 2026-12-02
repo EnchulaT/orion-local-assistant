@@ -84,7 +84,7 @@ MODELS = [
 # pura latencia y además puede hacer que el modelo "razone" en vez de
 # llamar la función. think=False lo apaga. Modelos que no son
 # razonadores simplemente ignoran el parámetro.
-THINKING_MODEL_HINTS = ("qwen3", "granite4", "deepseek-r1", "gpt-oss")
+THINKING_MODEL_HINTS = ("qwen3", "granite4", "gemma4", "deepseek-r1", "gpt-oss")
 
 # --- Casos de prueba ---------------------------------------------------
 # (prompt en español, tool esperada o None si debe responder en texto

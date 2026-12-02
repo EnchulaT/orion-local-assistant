@@ -1,4 +1,5 @@
 """Herramientas de búsqueda web, deep research y navegación en YouTube."""
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import re
 import urllib.parse
 import webbrowser
@@ -18,6 +19,21 @@ try:
     import trafilatura
 except ImportError:
     trafilatura = None
+
+
+def _get_search_region(context=None):
+    """Elige región de DuckDuckGo acorde al idioma configurado (evita forzar 'us-en' en español)."""
+    cfg = getattr(context, "config", None) or {}
+    if cfg.get("search_region"):
+        return cfg["search_region"]
+    lang = (cfg.get("stt_language") or "es").lower()
+    if lang.startswith("en"):
+        return "us-en"
+    return "wt-wt"
+
+
+def _clean_text(text):
+    return re.sub(r"\s+", " ", text or "").strip()
 
 
 # --- 1. SEARCH_WEB ---
@@ -57,6 +73,7 @@ def handle_search_web(args=None, context=None):
         return "SEARCH_ERROR"
 
     print(f"Searching web for: {value}...", flush=True)
+    region = _get_search_region(context)
     try:
         with DDGS() as ddgs:
             NEWS_HINTS = ("news", "noticias", "latest", "today", "hoy",
@@ -66,7 +83,7 @@ def handle_search_web(args=None, context=None):
 
             if wants_news:
                 try:
-                    results = list(ddgs.news(value, region='us-en', max_results=3))
+                    results = list(ddgs.news(value, region=region, max_results=4))
                     if results:
                         print(f"[DEBUG] Found {len(results)} news result(s)", flush=True)
                 except Exception as e:
@@ -74,7 +91,7 @@ def handle_search_web(args=None, context=None):
 
             if not results:
                 try:
-                    results = list(ddgs.text(value, region='us-en', max_results=3))
+                    results = list(ddgs.text(value, region=region, max_results=4))
                     if results:
                         print(f"[DEBUG] Found {len(results)} text result(s)", flush=True)
                 except Exception as e:
@@ -85,10 +102,10 @@ def handle_search_web(args=None, context=None):
                 return "SEARCH_EMPTY"
 
             blocks = []
-            for i, r in enumerate(results[:3], start=1):
-                title = r.get('title', 'No Title')
-                body = r.get('body', r.get('snippet', 'No Body'))
-                blocks.append(f"[Source {i}] {title}: {body[:400]}")
+            for i, r in enumerate(results[:4], start=1):
+                title = _clean_text(r.get('title', 'No Title'))
+                body = _clean_text(r.get('body', r.get('snippet', 'No Body')))
+                blocks.append(f"[Source {i}] {title}: {body[:450]}")
 
             return f"SEARCH RESULTS for '{value}':\n" + "\n".join(blocks)
     except Exception as e:
@@ -176,9 +193,10 @@ def handle_deep_research(args=None, context=None):
         fetch_timeout = cfg.get("deep_research_fetch_timeout", fetch_timeout)
 
     print(f"Deep researching: {query}...", flush=True)
+    region = _get_search_region(context)
     try:
         with DDGS() as ddgs:
-            results = list(ddgs.text(query, region='us-en', max_results=max_results))
+            results = list(ddgs.text(query, region=region, max_results=max_results))
     except Exception as e:
         print(f"[DEBUG] Deep Research Search Error: {e}", flush=True)
         return "SEARCH_ERROR"
@@ -196,33 +214,51 @@ def handle_deep_research(args=None, context=None):
         seen_domains.add(domain)
         deduped.append(r)
 
+    def _fetch_one(url):
+        try:
+            resp = requests.get(
+                url,
+                timeout=fetch_timeout,
+                headers={"User-Agent": "Mozilla/5.0 (compatible; be-more-agent/1.0)"},
+            )
+            resp.raise_for_status()
+            extracted = trafilatura.extract(resp.text)
+            if extracted:
+                return _clean_text(extracted)[:1500]
+        except Exception as e:
+            print(f"[DEBUG] Deep research fetch failed for {url}: {e}", flush=True)
+        return None
+
+    fetched_texts = {}
+    if max_sources > 0 and requests is not None and trafilatura is not None:
+        # Descargamos en paralelo un pequeño lote candidato para llenar hasta max_sources
+        candidates = [
+            (idx, r.get("href") or r.get("url") or "")
+            for idx, r in enumerate(deduped[:max(max_sources * 2, max_sources)])
+            if (r.get("href") or r.get("url"))
+        ]
+        if candidates:
+            with ThreadPoolExecutor(max_workers=min(4, len(candidates))) as pool:
+                future_map = {pool.submit(_fetch_one, url): idx for idx, url in candidates}
+                for fut in as_completed(future_map):
+                    idx = future_map[fut]
+                    txt = fut.result()
+                    if txt:
+                        fetched_texts[idx] = txt
+
     blocks = []
     fetched_count = 0
-    for i, r in enumerate(deduped, start=1):
-        title = r.get('title', 'Sin título')
+    for idx, r in enumerate(deduped):
+        i = idx + 1
+        title = _clean_text(r.get('title', 'Sin título'))
         url = r.get('href') or r.get('url') or ""
-        snippet = r.get('body', r.get('snippet', ''))
+        snippet = _clean_text(r.get('body', r.get('snippet', '')))
         full_text = None
+        if fetched_count < max_sources and idx in fetched_texts:
+            full_text = fetched_texts[idx]
+            fetched_count += 1
 
-        can_fetch = (
-            fetched_count < max_sources and url
-            and requests is not None and trafilatura is not None
-        )
-        if can_fetch:
-            try:
-                resp = requests.get(
-                    url, timeout=fetch_timeout,
-                    headers={"User-Agent": "Mozilla/5.0 (compatible; be-more-agent/1.0)"},
-                )
-                resp.raise_for_status()
-                extracted = trafilatura.extract(resp.text)
-                if extracted:
-                    full_text = extracted[:1500]
-                    fetched_count += 1
-            except Exception as e:
-                print(f"[DEBUG] Deep research fetch failed for {url}: {e}", flush=True)
-
-        body = full_text if full_text else snippet[:400]
+        body = full_text if full_text else snippet[:450]
         source_kind = "texto completo" if full_text else "resumen"
         blocks.append(f"[Fuente {i} - {source_kind}] {title} ({url}): {body}")
 
@@ -235,7 +271,11 @@ register_tool(
     "deep_research",
     DEEP_RESEARCH_SCHEMA,
     handle_deep_research,
-    aliases=["research", "investigate", "investigar", "profundizar", "deep_search", "in_depth_search", "opinions", "opiniones"]
+    aliases=["research", "investigate", "investigar", "profundizar", "deep_search", "in_depth_search", "opinions", "opiniones"],
+    # Atajo: viaja con el tool; se apaga con "deep_research_enabled": false.
+    patterns=DEEP_RESEARCH_TRIGGER_PATTERNS,
+    text_arg="query",
+    config_flag="deep_research_enabled",
 )
 
 
@@ -295,16 +335,29 @@ def handle_open_youtube(args=None, context=None):
         opened = webbrowser.open(url)
     except Exception as e:
         print(f"[YOUTUBE] Error abriendo navegador: {e}", flush=True)
-        return "YOUTUBE_ERROR::No pude abrir el navegador."
+        return "SAY::No pude abrir YouTube."
     if not opened:
-        return "YOUTUBE_ERROR::No pude abrir el navegador."
+        return "SAY::No pude abrir YouTube."
     if query:
-        return f"YOUTUBE_RESULT::Listo, busqué {query} en YouTube."
-    return "YOUTUBE_RESULT::Listo, abrí YouTube."
+        return f"SAY::Listo, busqué {query} en YouTube."
+    return "SAY::Listo, abrí YouTube."
+
+# Frases-atajo (equivalentes a YOUTUBE_QUERY_PATTERNS + _YOUTUBE_OPEN_ONLY_RE,
+# que se conservan arriba solo para el modo legacy: "generic_tools_enabled": false).
+_YT_VERBS = ("pon", "ponme", "reproduce", "reproduceme", "toca", "tocame")
+_YT_SEARCH_VERBS = ("busca", "buscar", "buscame")
+YOUTUBE_PHRASES = (
+    [f"{v} {{query}} en youtube" for v in _YT_VERBS]
+    + [f"{v} {{query}} en youtube" for v in _YT_SEARCH_VERBS]
+    + [f"{v} en youtube {{query}}" for v in _YT_SEARCH_VERBS]
+    + ["play {query} on youtube"]
+    + ["abre youtube", "abrir youtube", "open youtube"]
+)
 
 register_tool(
     "open_youtube",
     OPEN_YOUTUBE_SCHEMA,
     handle_open_youtube,
-    aliases=["youtube", "play_youtube", "watch_youtube", "youtube_search", "abrir_youtube"]
+    aliases=["youtube", "play_youtube", "watch_youtube", "youtube_search", "abrir_youtube"],
+    phrases=YOUTUBE_PHRASES,
 )

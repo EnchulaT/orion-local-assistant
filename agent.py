@@ -79,9 +79,10 @@ import ollama
 from ddgs import DDGS 
 import tools
 from tools.web_search import extract_deep_research_query, extract_youtube_query
-from audio.stt_whisper import WhisperSTT
-import audio.wakeword as wakeword
-import audio.recorder as recorder
+from audio.fast_stt import FastWhisperSTT
+import audio.fast_wakeword as wakeword
+import audio.fast_recorder as recorder
+import audio.fast_tts as fast_tts
 import audio.tts_piper as tts_piper
 
 # =========================================================================
@@ -102,6 +103,8 @@ DEFAULT_CONFIG = {
     "vision_model": "moondream",
     "voice_model": "piper/en_GB-semaine-medium.onnx",
     "chat_memory": True,
+    "chat_memory_turns": 2,
+    "no_speech_timeout": 4.5,
     # Pi-era default assumed a dedicated small LCD run in kiosk mode. On a
     # normal desktop (with a WM you also use for everything else) forcing
     # fullscreen just leaves a huge empty/grey area around the 800x480
@@ -150,6 +153,13 @@ DEFAULT_CONFIG = {
     # Timeout por página individual. Si una tarda más que esto se descarta
     # (se usa su snippet corto como respaldo) en vez de colgar el turno.
     "deep_research_fetch_timeout": 5,
+    # --- SISTEMA DE TOOLS GENERICO ---
+    # Interruptor maestro: con true, los atajos por frase se leen del registro
+    # de tools (cada tool trae las suyas) y se cargan automaticamente
+    # tools/mis_tools/*.py y tools.yaml. Ponlo en false para volver EXACTAMENTE
+    # al comportamiento anterior (atajos fijos de deep_research/open_youtube,
+    # sin cargar tools de usuario). No hace falta tocar codigo para revertir.
+    "generic_tools_enabled": True,
     # --- PHONE BRIDGE ---
     # Servidor HTTP para (a) hablarle a BMO desde el celular y (b) el
     # puente de WhatsApp (webhook de notificaciones + tool send_whatsapp).
@@ -329,35 +339,77 @@ if INPUT_DEVICE_NAME is not None:
 from core.state import BotStates
 
 
-# --- SYSTEM PROMPT --- (ver llm/prompts.py)
-from llm.prompts import BASE_SYSTEM_PROMPT, TOOL_FEW_SHOT
-SYSTEM_PROMPT = BASE_SYSTEM_PROMPT + "\n\n" + CURRENT_CONFIG.get("system_prompt_extras", "")
-
-# --- DEEP RESEARCH: detección determinística de intención ---
-# Los modelos 1-2B que corren como TEXT_MODEL ya demostraron (ver el
-# comentario de TOOL_FEW_SHOT más abajo) que no son fiables eligiendo QUÉ
-# tool llamar basándose solo en la descripción del schema -- así que en
-# vez de dejar que el LLM decida entre search_web y deep_research por su
-# cuenta, la intención se detecta por regex ANTES de llamar al LLM de
-# routing y, si matchea, se ejecuta deep_research directo (ver el uso de
-# extract_deep_research_query en chat_and_respond). El schema de
-# deep_research en TOOLS de todos modos se deja registrado como fallback
-# nativo: si el usuario pide algo en modo profundo con una frase que este
-# regex no cubre, el LLM todavía puede elegirla por su cuenta (menos
-# fiable, pero mejor que nada).
-#
-# PARA REVERTIR sin tocar código: "deep_research_enabled": false en
-# config.json apaga este atajo por completo -- el pipeline vuelve a ser
-# exactamente el de antes (routing normal, solo search_web como tool de
-# búsqueda). El schema de deep_research queda registrado mientras el flag
-# esté en false, pero TOOL_FEW_SHOT no tiene ningún ejemplo de él, así que
-# en la práctica un modelo de este tamaño casi nunca la elegirá por su
 # --- NATIVE TOOL SCHEMA (Ollama /api/chat "tools" parameter) ---
+# Tools del usuario (tools/mis_tools/*.py + tools.yaml): se descubren solos.
+# Con "generic_tools_enabled": false no se cargan (comportamiento anterior).
+if CURRENT_CONFIG.get("generic_tools_enabled", True):
+    tools.load_user_tools(CURRENT_CONFIG)
 TOOLS = tools.get_tools()
 
-# --- STATIC FEW-SHOT, override de thinking y cliente Ollama --- (ver llm/prompts.py y llm/client.py)
+# --- SYSTEM PROMPT --- (ver llm/prompts.py)
+from llm.prompts import BASE_SYSTEM_PROMPT, TOOL_FEW_SHOT
 from llm.client import ollama_chat_safe
 from llm.memory import load_chat_history, save_chat_history
+
+
+def build_system_prompt(tools_list, extras=""):
+    """Actualiza la lista real de herramientas activas y agrega reglas de calidad para voz."""
+    tool_names = [
+        t.get("function", {}).get("name")
+        for t in (tools_list or [])
+        if t.get("function", {}).get("name")
+    ]
+    prompt = BASE_SYSTEM_PROMPT
+    if tool_names:
+        replacement = (
+            "- Your only real tools are: "
+            + ", ".join(tool_names)
+            + ".\n  If asked what tools/abilities you have, list these in plain spoken text.\n"
+            "  Never say you have no tools, and never invent tools you don't have."
+        )
+        prompt = re.sub(
+            r"- Your only real tools are:.*?Never say you have no tools, and never invent tools you don't have\.",
+            replacement,
+            prompt,
+            flags=re.DOTALL,
+        )
+    spoken_rules = (
+        "\nSPOKEN QUALITY RULES:\n"
+        "- Always reply in the SAME language the user used (Spanish by default when spoken in Spanish).\n"
+        "- Output plain spoken text only: NO markdown (**bold**, *italics*, # headings, bullet lists), NO emojis, NO raw URLs.\n"
+        "- Keep plain answers concise, natural, and direct (1-3 short sentences).\n"
+        "- For search_web queries in Spanish or about local topics, write the query in Spanish."
+    )
+    parts = [prompt.strip(), spoken_rules.strip()]
+    if extras and extras.strip():
+        parts.append(extras.strip())
+    return "\n\n".join(parts)
+
+
+SYSTEM_PROMPT = build_system_prompt(TOOLS, CURRENT_CONFIG.get("system_prompt_extras", ""))
+
+_EXTENDED_THINKING_HINTS = ("qwen3", "granite3.1-moe", "granite4", "gemma4", "deepseek-r1", "gpt-oss")
+_NO_THINK_MODELS = set()
+
+
+def ollama_chat_smart(**kwargs):
+    """Llama a ollama.chat() apagando 'think' en modelos razonadores con fallback seguro."""
+    model = kwargs.get("model", "")
+    lower = (model or "").lower()
+    if model not in _NO_THINK_MODELS and any(h in lower for h in _EXTENDED_THINKING_HINTS):
+        call_kwargs = dict(kwargs)
+        call_kwargs["think"] = False
+        try:
+            return ollama.chat(**call_kwargs)
+        except TypeError:
+            _NO_THINK_MODELS.add(model)
+            return ollama.chat(**kwargs)
+        except ollama.ResponseError as e:
+            if "think" in str(e).lower():
+                _NO_THINK_MODELS.add(model)
+                return ollama.chat(**kwargs)
+            raise
+    return ollama_chat_safe(**kwargs)
 
 from core.timing import step_timer
 
@@ -420,7 +472,8 @@ class BotGUI:
         # whisper-server persistente (ver audio.stt_whisper). None/False
         # hasta que warm_up_logic() lo levante con éxito; transcribe_audio()
         # cae a whisper-cli por turno mientras tanto.
-        self.stt = WhisperSTT(CURRENT_CONFIG)
+        self.config = CURRENT_CONFIG
+        self.stt = FastWhisperSTT(CURRENT_CONFIG)
         self.whisper_server_proc = None
         self.whisper_server_ready = False
 
@@ -492,32 +545,6 @@ class BotGUI:
 
     # --- HELPERS ---
 
-    def _safe_eval_math(self, expr):
-        """Evalúa una expresión aritmética simple sin usar eval() crudo.
-        Solo permite números y +, -, *, /, //, %, **, paréntesis y signo unario."""
-        import ast, operator
-
-        ops = {
-            ast.Add: operator.add, ast.Sub: operator.sub,
-            ast.Mult: operator.mul, ast.Div: operator.truediv,
-            ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod,
-            ast.Pow: operator.pow, ast.USub: operator.neg, ast.UAdd: operator.pos,
-        }
-
-        def _eval(node):
-            if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
-                return node.value
-            if isinstance(node, ast.BinOp) and type(node.op) in ops:
-                return ops[type(node.op)](_eval(node.left), _eval(node.right))
-            if isinstance(node, ast.UnaryOp) and type(node.op) in ops:
-                return ops[type(node.op)](_eval(node.operand))
-            raise ValueError("Unsupported expression")
-
-        if not expr:
-            raise ValueError("Empty expression")
-        tree = ast.parse(str(expr), mode="eval")
-        return _eval(tree.body)
-
     def safe_exit(self):
         if self.exiting:
             return
@@ -538,6 +565,7 @@ class BotGUI:
             except: pass
 
         self._stop_whisper_server()
+        fast_tts.shutdown()
 
         self.recording_active.clear()
         self.thinking_sound_active.clear()
@@ -803,7 +831,12 @@ class BotGUI:
                 if trigger_source == "PTT":
                     audio_file = self.record_voice_ptt()
                 else:
-                    audio_file = self.record_voice_adaptive()
+                    no_speech_timeout = (
+                        float(self.CONFIRMATION_WINDOW_SECONDS)
+                        if trigger_source == "CONFIRM"
+                        else float(CURRENT_CONFIG.get("no_speech_timeout", 4.5))
+                    )
+                    audio_file = self.record_voice_adaptive(no_speech_timeout=no_speech_timeout)
                 
                 if not audio_file: 
                     self.set_state(BotStates.IDLE, "No escuché nada.")
@@ -848,6 +881,8 @@ class BotGUI:
         # ser max(a, b) en vez de a + b.
         whisper_thread = threading.Thread(target=self._start_whisper_server, daemon=True)
         whisper_thread.start()
+        piper_thread = threading.Thread(target=fast_tts.warm_up, args=(CURRENT_CONFIG,), daemon=True)
+        piper_thread.start()
 
         try:
             # ollama.generate(prompt="") solo carga los pesos en memoria --
@@ -875,7 +910,7 @@ class BotGUI:
                 {"role": "user", "content": "Hola"},
             ]
             with step_timer(f"Warmup LLM, llamada real (tools, {TEXT_MODEL})"):
-                ollama_chat_safe(
+                ollama_chat_smart(
                     model=TEXT_MODEL,
                     messages=warmup_messages,
                     tools=TOOLS,
@@ -886,6 +921,7 @@ class BotGUI:
             print(f"Failed to warm up {TEXT_MODEL}: {e}", flush=True)
 
         whisper_thread.join()
+        piper_thread.join()
         self.play_sound(self.get_random_sound(greeting_sounds_dir))
         print("Models loaded.", flush=True)
 
@@ -906,8 +942,14 @@ class BotGUI:
         return wakeword.detect_wake_word_or_ptt(self, INPUT_DEVICE_NAME, CURRENT_CONFIG, WAKE_WORD_THRESHOLD)
 
 
-    def record_voice_adaptive(self, filename="input.wav"):
-        return recorder.record_voice_adaptive(self, INPUT_DEVICE_NAME, CURRENT_CONFIG, filename)
+    def record_voice_adaptive(self, filename="input.wav", no_speech_timeout=None):
+        return recorder.record_voice_adaptive(
+            self,
+            INPUT_DEVICE_NAME,
+            CURRENT_CONFIG,
+            filename,
+            no_speech_timeout=no_speech_timeout,
+        )
 
     def record_voice_ptt(self, filename="input.wav"):
         return recorder.record_voice_ptt(self, INPUT_DEVICE_NAME, CURRENT_CONFIG, filename)
@@ -990,12 +1032,101 @@ class BotGUI:
         if log_as_assistant:
             self.session_memory.append({"role": "assistant", "content": text})
 
-    def _run_tool_and_respond(self, tool_name, args, text, img_path=None):
-        """Ejecuta un tool call (nativo del LLM, o disparado directo por el
-        atajo determinístico de deep_research en chat_and_respond) y
-        produce la respuesta hablada correspondiente. Extraído para que
-        ambos caminos compartan exactamente la misma lógica de manejo de
-        resultados -- ver el comentario junto a DEEP_RESEARCH_TRIGGER_PATTERNS."""
+    @staticmethod
+    def _split_complete_sentences(buf):
+        """Extrae oraciones completas terminadas en [.!?\\n] seguidos de espacio, sin partir decimales ni abreviaturas."""
+        sentences = []
+        last_end = 0
+        for m in re.finditer(r"(?<!\d)(?:[.!?]+(?=\s)|(?<=\n))", buf):
+            end = m.end()
+            candidate = buf[last_end:end].strip()
+            if not candidate:
+                continue
+            if re.search(r"(?:\b(?:Sr|Sra|Dr|Dra|Prof|etc|ej|pág|núm|vs)|\d)\.$", candidate, re.IGNORECASE):
+                continue
+            sentences.append(candidate)
+            last_end = end
+        return sentences, buf[last_end:].lstrip()
+
+    def _enqueue_spoken_sentence(self, sentence, img_path=None):
+        clean_sentence = sentence.strip()
+        if clean_sentence and re.search(r"[a-zA-Z0-9áéíóúüñÁÉÍÓÚÜÑ]", clean_sentence):
+            with self.tts_queue_lock:
+                self.tts_queue.append(clean_sentence)
+
+    def _stream_llm_to_tts(self, model_name, messages, options, img_path=None, tools_arg=None):
+        """Ejecuta ollama_chat_smart(..., stream=True) enviando oraciones completas al TTS en tiempo real.
+
+        Si `tools_arg` se pasa y el modelo emite `tool_calls`, devuelve `(tool_calls, None)` sin hablar.
+        En caso contrario, devuelve `(None, full_text)`.
+        """
+        call_kwargs = dict(
+            model=model_name,
+            messages=messages,
+            stream=True,
+            options=options,
+        )
+        if tools_arg:
+            call_kwargs["tools"] = tools_arg
+
+        stream = ollama_chat_smart(**call_kwargs)
+        full_response_buffer = ""
+        sentence_buffer = ""
+        collected_tool_calls = []
+        started_speaking = False
+
+        for chunk in stream:
+            if self.interrupted.is_set():
+                break
+            msg = chunk.get("message") or {}
+            chunk_tools = msg.get("tool_calls") or []
+            if chunk_tools:
+                collected_tool_calls.extend(chunk_tools)
+            content = msg.get("content") or ""
+            if not content or collected_tool_calls:
+                continue
+
+            full_response_buffer += content
+            sentence_buffer += content
+
+            # Si hay tools activas, esperamos al menos a cerrar la primera oración antes de hablar
+            # para no emitir texto accidental si el modelo decide llamar una tool.
+            complete, sentence_buffer = self._split_complete_sentences(sentence_buffer)
+            if complete:
+                self.thinking_sound_active.clear()
+                if not started_speaking:
+                    self.set_state(BotStates.SPEAKING, "Hablando...", cam_path=img_path)
+                    self.append_to_text("BOT: ", newline=False)
+                    started_speaking = True
+                for sent in complete:
+                    self._stream_to_text(sent + " ")
+                    self._enqueue_spoken_sentence(sent, img_path=img_path)
+            elif not tools_arg and not started_speaking:
+                self.thinking_sound_active.clear()
+
+        if collected_tool_calls:
+            return collected_tool_calls, None
+
+        tail = sentence_buffer.strip()
+        if tail and not self.interrupted.is_set():
+            self.thinking_sound_active.clear()
+            if not started_speaking:
+                self.set_state(BotStates.SPEAKING, "Hablando...", cam_path=img_path)
+                self.append_to_text("BOT: ", newline=False)
+                started_speaking = True
+            self._stream_to_text(tail)
+            self._enqueue_spoken_sentence(tail, img_path=img_path)
+
+        if not started_speaking and not self.interrupted.is_set():
+            self._say("...", img_path=img_path, log_as_assistant=False)
+            full_response_buffer = "..."
+        elif started_speaking:
+            self.append_to_text("")
+
+        return None, full_response_buffer.strip()
+
+    def _handle_tool_result(self, tool_name, args, text, img_path=None):
+        """Ejecuta un tool call (por atajo o por LLM) y maneja su respuesta."""
         self.session_memory.append({"role": "user", "content": text})
         with step_timer(f"Tool call ({tool_name})"):
             tool_result = self.execute_action_and_get_result(tool_name, args)
@@ -1028,9 +1159,6 @@ class BotGUI:
                 f"{self.CONFIRMATION_WINDOW_SECONDS} segundos para confirmar.",
                 img_path=img_path, log_as_assistant=False,
             )
-            # CLAVE: el timer arranca SOLO cuando la pregunta ya
-            # terminó de decirse. Ver comentario original de esta lógica en
-            # el histórico del archivo -- se mantiene igual tras el refactor.
             self.wait_for_tts()
             self.pending_confirmation = action_name
             self.pending_confirmation_expiry = time.time() + self.CONFIRMATION_WINDOW_SECONDS
@@ -1038,10 +1166,8 @@ class BotGUI:
             return
 
         elif tool_result and tool_result.startswith(
-            ("TIME_RESULT::", "BATTERY_RESULT::", "CALC_RESULT::", "TIMER_RESULT::", "YOUTUBE_RESULT::")
+            ("TIME_RESULT::", "BATTERY_RESULT::", "CALC_RESULT::", "TIMER_RESULT::")
         ):
-            # Deterministic facts: speak the tool's own text directly,
-            # no LLM round trip and no chance to embellish/hallucinate.
             self._say(tool_result.split("::", 1)[1], img_path=img_path, log_as_assistant=False)
 
         elif tool_result and tool_result.startswith("CALC_ERROR::"):
@@ -1050,14 +1176,10 @@ class BotGUI:
         elif tool_result and tool_result.startswith("TIMER_ERROR::"):
             self._say(tool_result.split("::", 1)[1], img_path=img_path, log_as_assistant=False)
 
-        elif tool_result and tool_result.startswith("YOUTUBE_ERROR::"):
-            self._say("No pude abrir YouTube.", img_path=img_path, log_as_assistant=False)
+        elif tool_result and tool_result.startswith("SAY::"):
+            self._say(tool_result[len("SAY::"):], img_path=img_path, log_as_assistant=False)
 
         elif tool_result:
-            # search_web y deep_research llegan aquí -- se distinguen por
-            # el prefijo del bloque para usar un prompt de síntesis y un
-            # presupuesto de tokens distinto (deep_research espera
-            # contrastar varias fuentes, no una respuesta de 1-3 frases).
             is_deep = tool_result.startswith("DEEP RESEARCH RESULTS")
             if is_deep:
                 summary_prompt = [
@@ -1069,24 +1191,24 @@ class BotGUI:
                         "opinions, say so explicitly (e.g. 'unas fuentes dicen X, "
                         "otras dicen Y'). If RESULT lacks enough information, say "
                         "so plainly instead of guessing. Answer in 3-6 short, "
-                        "spoken-friendly sentences, in the same language as the "
-                        "user's question."
+                        "spoken-friendly sentences in the SAME language as the "
+                        "user's question. Output plain spoken text only (no markdown, "
+                        "no bullet points, no emojis, no URLs)."
                     )},
                     {"role": "user", "content": f"RESULT:\n{tool_result}\n\nUser Question: {text}"}
                 ]
                 options = OLLAMA_OPTIONS_DEEP_RESEARCH
                 thinking_msg = "Investigando a fondo..."
             else:
-                # e.g. search_web's raw SEARCH RESULTS block — needs a
-                # natural-language pass, strictly grounded in what was
-                # actually found (see the anchoring system prompt below).
                 summary_prompt = [
                     {"role": "system", "content": (
                         "Answer the user's question using ONLY the facts contained in "
                         "RESULT below. Do not add any name, date, number, or claim that "
                         "is not explicitly present in RESULT. If RESULT does not contain "
                         "enough information to answer, say so plainly instead of "
-                        "guessing. Keep it to 1-3 short, spoken-friendly sentences."
+                        "guessing. Answer in 1-3 short, spoken-friendly sentences in the "
+                        "SAME language as the user's question. Output plain spoken text "
+                        "only (no markdown, no bullet points, no emojis, no URLs)."
                     )},
                     {"role": "user", "content": f"RESULT:\n{tool_result}\n\nUser Question: {text}"}
                 ]
@@ -1097,12 +1219,64 @@ class BotGUI:
             self.thinking_sound_active.set()
 
             with step_timer(f"LLM resumen de resultados ({TEXT_MODEL})"):
-                final_resp = ollama_chat_safe(model=TEXT_MODEL, messages=summary_prompt, stream=False, options=options)
-            final_text = final_resp['message']['content']
-            self._say(final_text, img_path=img_path)
+                _, final_text = self._stream_llm_to_tts(
+                    TEXT_MODEL, summary_prompt, options, img_path=img_path
+                )
+            if final_text:
+                self.session_memory.append({"role": "assistant", "content": final_text})
 
         self.wait_for_tts()
         self.set_state(BotStates.IDLE, "Listo")
+
+    def _run_tool_and_respond(self, tool_name, args, text, img_path=None):
+        """Ejecuta un tool call y produce la respuesta hablada correspondiente."""
+        self._handle_tool_result(tool_name, args, text, img_path=img_path)
+
+    def _try_tool_shortcuts(self, text, img_path=None):
+        """Atajo determinístico ANTES de llamar al LLM (los modelos de 1-3B no
+        siempre eligen bien el tool solos). Devuelve True si ejecutó un tool.
+
+        Modo genérico (por defecto): las frases las trae cada tool en el
+        registro (ver tools/registry.py::match_shortcut). Modo legacy
+        ("generic_tools_enabled": false): los dos atajos fijos de antes.
+        Solo aplica al camino de texto; el flujo de visión no usa tools.
+        """
+        if img_path is not None:
+            return False
+
+        if CURRENT_CONFIG.get("generic_tools_enabled", True):
+            hit = tools.match_shortcut(text, CURRENT_CONFIG)
+            if hit:
+                tool_name, args = hit
+                print(f"[SHORTCUT] {tool_name} {args}", flush=True)
+                self._run_tool_and_respond(tool_name, args, text, img_path=None)
+                return True
+            return False
+
+        # --- LEGACY ---
+        if CURRENT_CONFIG.get("deep_research_enabled", True):
+            deep_query = extract_deep_research_query(text)
+            if deep_query:
+                self._run_tool_and_respond("deep_research", {"query": deep_query}, text, img_path=None)
+                return True
+        yt_query, yt_matched = extract_youtube_query(text)
+        if yt_matched:
+            self._run_tool_and_respond("open_youtube", {"query": yt_query}, text, img_path=None)
+            return True
+        return False
+
+    def _recent_chat_context(self):
+        """Devuelve un subconjunto acotado de session_memory si chat_memory está activo."""
+        if not CURRENT_CONFIG.get("chat_memory", True):
+            return []
+        max_turns = max(0, int(CURRENT_CONFIG.get("chat_memory_turns", 2)))
+        if max_turns == 0:
+            return []
+        valid = [
+            m for m in self.session_memory
+            if m.get("role") in ("user", "assistant") and m.get("content")
+        ]
+        return valid[-(max_turns * 2):]
 
     def chat_and_respond(self, text, img_path=None):
         # Handle a pending yes/no confirmation for a destructive system
@@ -1130,29 +1304,13 @@ class BotGUI:
             self.session_memory = []
             self.permanent_memory = [{"role": "system", "content": SYSTEM_PROMPT}]
             self.save_chat_history()
-            with self.tts_queue_lock: 
-                self.tts_queue.append("Listo, borré la memoria.")
+            self._say("Listo, borré la memoria.", log_as_assistant=False)
+            self.wait_for_tts()
             self.set_state(BotStates.IDLE, "Memoria borrada")
             return
 
-        # --- DEEP RESEARCH: atajo determinístico, antes de tocar el LLM ---
-        # Ver el comentario junto a DEEP_RESEARCH_TRIGGER_PATTERNS. Solo
-        # aplica al camino de texto (img_path is None); el flujo de visión
-        # no usa tool-calling. "deep_research_enabled": false en config.json
-        # desactiva esto por completo (revierte al comportamiento anterior).
-        if img_path is None and CURRENT_CONFIG.get("deep_research_enabled", True):
-            deep_query = extract_deep_research_query(text)
-            if deep_query:
-                self._run_tool_and_respond("deep_research", {"query": deep_query}, text, img_path=None)
-                return
-
-        # --- YOUTUBE: mismo atajo determinístico que deep_research, pero
-        # además necesita EXTRAER la consulta (ver extract_youtube_query).
-        if img_path is None:
-            yt_query, yt_matched = extract_youtube_query(text)
-            if yt_matched:
-                self._run_tool_and_respond("open_youtube", {"query": yt_query}, text, img_path=None)
-                return
+        if self._try_tool_shortcuts(text, img_path):
+            return
 
         model_to_use = VISION_MODEL if img_path else TEXT_MODEL
         self.set_state(BotStates.THINKING, "Pensando...", cam_path=img_path)
@@ -1161,74 +1319,42 @@ class BotGUI:
         threading.Thread(target=self._run_thinking_sound_loop, daemon=True).start()
 
         try:
-            # --- VISION PATH: unrelated to tool-calling, keep streaming for
-            # low perceived latency (moondream doesn't support tools=). ---
+            # --- VISION PATH ---
             if img_path:
                 messages = [{"role": "user", "content": text, "images": [img_path]}]
-                full_response_buffer = ""
-                sentence_buffer = ""
-                stream = ollama.chat(model=model_to_use, messages=messages, stream=True, options=OLLAMA_OPTIONS_CHAT)
-                for chunk in stream:
-                    if self.interrupted.is_set(): break
-                    content = chunk['message']['content']
-                    full_response_buffer += content
-                    self.thinking_sound_active.clear()
-                    if self.current_state != BotStates.SPEAKING:
-                        self.set_state(BotStates.SPEAKING, "Hablando...", cam_path=img_path)
-                        self.append_to_text("BOT: ", newline=False)
-                    self._stream_to_text(content)
-                    sentence_buffer += content
-                    if any(punct in content for punct in ".!?\n"):
-                        clean_sentence = sentence_buffer.strip()
-                        if clean_sentence and re.search(r'[a-zA-Z0-9]', clean_sentence):
-                            with self.tts_queue_lock: self.tts_queue.append(clean_sentence)
-                        sentence_buffer = ""
-                self.append_to_text("")
-                self.session_memory.append({"role": "assistant", "content": full_response_buffer})
+                with step_timer(f"LLM visión ({model_to_use})"):
+                    _, full_text = self._stream_llm_to_tts(
+                        model_to_use, messages, OLLAMA_OPTIONS_CHAT, img_path=img_path
+                    )
+                if full_text:
+                    self.session_memory.append({"role": "assistant", "content": full_text})
                 self.wait_for_tts()
                 self.set_state(BotStates.IDLE, "Listo")
                 return
 
-            # --- TEXT PATH: native tool-calling (tools=TOOLS). ---
-            # STATELESS BY DESIGN: only the system prompt + this one turn go
-            # to the model, never the accumulated session history. Feeding a
-            # growing transcript on every call is what made the 1.5-2B
-            # models "lose the thread" after a handful of turns in testing
-            # (re-narrating old answers, skipping tool calls, inventing
-            # numbers) even though the exact same model scored well in the
-            # single-turn benchmark. session_memory is still appended below
-            # and saved to disk via save_chat_history() so you keep a
-            # transcript, it's just not replayed back into future prompts.
+            # --- TEXT PATH: native tool-calling + streaming de texto plano ---
             user_msg = {"role": "user", "content": text}
-            # Fixed few-shot (see TOOL_FEW_SHOT above) goes between the
-            # system prompt and the real turn — same every call, doesn't
-            # accumulate, just demonstrates the tool_call pattern the model
-            # was skipping for zero-argument tools.
-            messages = [self.permanent_memory[0], *TOOL_FEW_SHOT, user_msg]
+            recent_turns = self._recent_chat_context()
+            messages = [self.permanent_memory[0], *TOOL_FEW_SHOT, *recent_turns, user_msg]
 
-            # Ollama needs the full reply to know whether tool_calls came
-            # back, so this call is non-streaming — unlike the old free-text
-            # JSON hack, there's no partial output worth streaming here.
-            # Temperature: OLLAMA_OPTIONS_ROUTE (0.3), matching what was
-            # actually benchmarked for tool-calling reliability. Note this
-            # also governs plain chat replies since decision + reply happen
-            # in one call now; if casual conversation feels flat, that's the
-            # trade-off — raise it back up via system_prompt_extras/config
-            # if reliability stops being the priority.
-            response = None
+            tool_calls = None
+            final_text = None
+            used_fallback_plain = False
+
             if self.tools_supported:
                 try:
                     with step_timer(f"LLM decisión/tool-routing ({model_to_use})"):
-                        response = ollama_chat_safe(
-                            model=model_to_use,
-                            messages=messages,
-                            tools=TOOLS,
-                            stream=False,
-                            options=OLLAMA_OPTIONS_ROUTE,
+                        tool_calls, final_text = self._stream_llm_to_tts(
+                            model_to_use,
+                            messages,
+                            OLLAMA_OPTIONS_ROUTE,
+                            img_path=img_path,
+                            tools_arg=TOOLS,
                         )
                 except ollama.ResponseError as e:
                     if "does not support tools" in str(e).lower():
                         self.tools_supported = False
+                        used_fallback_plain = True
                         print("=" * 70, flush=True)
                         print(f"[TOOLS DISABLED] '{model_to_use}' does not support "
                               f"native tool-calling. Falling back to plain chat — "
@@ -1239,40 +1365,32 @@ class BotGUI:
                         print("=" * 70, flush=True)
                     else:
                         raise
+            else:
+                used_fallback_plain = True
 
-            if response is None:
-                # Either tools were already known unsupported, or we just
-                # found out — either way, degrade to a plain chat call so
-                # the user still gets a spoken reply instead of silence
-                # or a repeated crash.
+            if used_fallback_plain:
                 with step_timer(f"LLM chat plano/sin tools ({model_to_use})"):
-                    response = ollama_chat_safe(
-                        model=model_to_use,
-                        messages=messages,
-                        stream=False,
-                        options=OLLAMA_OPTIONS_ROUTE,
+                    _, final_text = self._stream_llm_to_tts(
+                        model_to_use,
+                        messages,
+                        OLLAMA_OPTIONS_CHAT,
+                        img_path=img_path,
                     )
 
             self.thinking_sound_active.clear()
-            reply = response.get('message', {}) or {}
-            tool_calls = reply.get('tool_calls') or []
 
             if not tool_calls:
-                # Plain conversational reply, no tool needed.
-                self._say(reply.get('content', '') or "...", img_path=img_path)
+                self.session_memory.append(user_msg)
+                if final_text:
+                    self.session_memory.append({"role": "assistant", "content": final_text})
                 self.wait_for_tts()
                 self.set_state(BotStates.IDLE, "Listo")
                 return
 
-            # Only act on the first tool call — one action per turn. Small
-            # models occasionally emit more than one call when unsure; the
-            # rest would just be noise/duplicates.
             call = tool_calls[0]
             fn = call.get('function', {}) or {}
             tool_name = fn.get('name', '')
             raw_args = fn.get('arguments', {})
-            # Some ollama client/server versions hand back arguments as a
-            # JSON string instead of an already-parsed dict — accept both.
             if isinstance(raw_args, str):
                 try:
                     raw_args = json.loads(raw_args)
@@ -1280,92 +1398,7 @@ class BotGUI:
                     raw_args = {}
             args = raw_args if isinstance(raw_args, dict) else {}
 
-            self.session_memory.append({"role": "user", "content": text})
-            with step_timer(f"Tool call ({tool_name})"):
-                tool_result = self.execute_action_and_get_result(tool_name, args)
-
-            if tool_result == "IMAGE_CAPTURE_TRIGGERED":
-                new_img_path = self.capture_image()
-                if new_img_path:
-                    self.chat_and_respond(text, img_path=new_img_path)
-                    return
-                self._say("No pude tomar la foto.", img_path=img_path, log_as_assistant=False)
-
-            elif tool_result == "INVALID_ACTION":
-                self._say("No estoy seguro de cómo hacer eso.", img_path=img_path, log_as_assistant=False)
-
-            elif tool_result == "SEARCH_EMPTY":
-                self._say("Busqué, pero no encontré nada sobre eso.", img_path=img_path, log_as_assistant=False)
-
-            elif tool_result == "SEARCH_ERROR":
-                self._say("No puedo conectarme a internet en este momento.", img_path=img_path, log_as_assistant=False)
-
-            elif tool_result and tool_result.startswith("CONFIRM_ACTION::"):
-                action_name = tool_result.split("::", 1)[1]
-                friendly = {
-                    "system_shutdown": "apague el computador",
-                    "system_reboot": "reinicie el computador",
-                    "system_suspend": "ponga el computador a dormir",
-                }.get(action_name, action_name)
-                self._say(
-                    f"¿Seguro que quieres que {friendly}? Di 'sí' dentro de "
-                    f"{self.CONFIRMATION_WINDOW_SECONDS} segundos para confirmar.",
-                    img_path=img_path, log_as_assistant=False,
-                )
-                # CLAVE: el timer arranca SOLO cuando la pregunta ya
-                # terminó de decirse. Antes arrancaba en el instante del
-                # tool_call, mientras la pregunta todavía se estaba
-                # reproduciendo (~7s de TTS) -- así que la ventana real de
-                # respuesta del usuario ya venía recortada de entrada. Esto
-                # explica por qué un "sí" dicho casi de inmediato seguía
-                # llegando "tarde" en las pruebas.
-                self.wait_for_tts()
-                self.pending_confirmation = action_name
-                self.pending_confirmation_expiry = time.time() + self.CONFIRMATION_WINDOW_SECONDS
-                self.set_state(BotStates.IDLE, "Listo")
-                return
-
-            elif tool_result and tool_result.startswith(
-                ("TIME_RESULT::", "BATTERY_RESULT::", "CALC_RESULT::", "TIMER_RESULT::", "YOUTUBE_RESULT::")
-            ):
-                # Deterministic facts: speak the tool's own text directly,
-                # no LLM round trip and no chance to embellish/hallucinate.
-                self._say(tool_result.split("::", 1)[1], img_path=img_path, log_as_assistant=False)
-
-            elif tool_result and tool_result.startswith("CALC_ERROR::"):
-                self._say("No pude calcular eso, perdón.", img_path=img_path, log_as_assistant=False)
-
-            elif tool_result and tool_result.startswith("TIMER_ERROR::"):
-                self._say(tool_result.split("::", 1)[1], img_path=img_path, log_as_assistant=False)
-
-            elif tool_result and tool_result.startswith("YOUTUBE_ERROR::"):
-                self._say("No pude abrir YouTube.", img_path=img_path, log_as_assistant=False)
-
-            elif tool_result:
-                # e.g. search_web's raw SEARCH RESULTS block — needs a
-                # natural-language pass, strictly grounded in what was
-                # actually found (see the anchoring system prompt below).
-                summary_prompt = [
-                    {"role": "system", "content": (
-                        "Answer the user's question using ONLY the facts contained in "
-                        "RESULT below. Do not add any name, date, number, or claim that "
-                        "is not explicitly present in RESULT. If RESULT does not contain "
-                        "enough information to answer, say so plainly instead of "
-                        "guessing. Keep it to 1-3 short, spoken-friendly sentences."
-                    )},
-                    {"role": "user", "content": f"RESULT:\n{tool_result}\n\nUser Question: {text}"}
-                ]
-
-                self.set_state(BotStates.THINKING, "Leyendo...")
-                self.thinking_sound_active.set()
-
-                with step_timer(f"LLM resumen de resultados ({model_to_use})"):
-                    final_resp = ollama_chat_safe(model=model_to_use, messages=summary_prompt, stream=False, options=OLLAMA_OPTIONS_CHAT)
-                final_text = final_resp['message']['content']
-                self._say(final_text, img_path=img_path)
-
-            self.wait_for_tts()
-            self.set_state(BotStates.IDLE, "Listo")
+            self._handle_tool_result(tool_name, args, text, img_path=img_path)
 
         except Exception as e:
             print(f"LLM Error: {e}")
@@ -1375,10 +1408,22 @@ class BotGUI:
         return tts_piper.wait_for_tts(self)
 
     def _tts_worker(self):
-        return tts_piper._tts_worker(self, CURRENT_CONFIG)
+        while not self.exiting:
+            text = None
+            with self.tts_queue_lock:
+                if self.tts_queue:
+                    text = self.tts_queue.pop(0)
+                    self.tts_active.set()
+            if text:
+                try:
+                    self.speak(text)
+                finally:
+                    self.tts_active.clear()
+            else:
+                time.sleep(0.03)
 
     def speak(self, text):
-        return tts_piper.speak(self, CURRENT_CONFIG, text)
+        return fast_tts.speak(self, CURRENT_CONFIG, text)
 
     def _run_thinking_sound_loop(self):
         return tts_piper._run_thinking_sound_loop(self)
@@ -1387,7 +1432,7 @@ class BotGUI:
         return tts_piper.get_random_sound(self, directory)
 
     def play_sound(self, file_path):
-        return tts_piper.play_sound(self, file_path)
+        return fast_tts.play_sound(self, file_path)
 
     def load_chat_history(self):
         return load_chat_history(MEMORY_FILE, SYSTEM_PROMPT)

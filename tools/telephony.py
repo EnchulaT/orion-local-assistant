@@ -54,13 +54,13 @@ def handle_check_whatsapp(args=None, context=None):
     args = args or {}
     sender = args.get("sender")
     target = f" de {sender}" if sender else ""
-    return f"WHATSAPP_RESULT::La consulta de mensajes de WhatsApp{target} todavía no está conectada con el teléfono."
+    return f"SAY::La consulta de mensajes de WhatsApp{target} todavía no está conectada con el teléfono."
 
 def handle_send_whatsapp(args=None, context=None):
     """Stub seguro para enviar WhatsApp sin romper la ejecución."""
     args = args or {}
     contact = args.get("contact", "el contacto")
-    return f"WHATSAPP_RESULT::El envío de WhatsApp a {contact} no está disponible actualmente."
+    return f"SAY::El envío de WhatsApp a {contact} no está disponible actualmente."
 
 register_tool(
     "check_whatsapp",

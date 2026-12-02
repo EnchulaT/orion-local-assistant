@@ -39,11 +39,16 @@ be-more-agent/
 │   ├── client.py                #   Wrapper sobre ollama.chat() (override de `think=` por modelo)
 │   └── memory.py                #   Carga/guardado de memory.json
 ├── tools/                     # Catálogo de herramientas (tool calling nativo de Ollama)
-│   ├── registry.py              #   Registro central: get_tools() / execute_tool()
+│   ├── registry.py              #   Registro central: get_tools() / match_shortcut() / execute_tool()
+│   ├── decorator.py             #   @tool: arma schema + atajos a partir de una función (ver "Cómo añadir un tool")
+│   ├── loader.py                #   Auto-descubrimiento de tools/mis_tools/*.py y tools.yaml
 │   ├── system_tools.py          #   get_time, calculate, battery_status, set_timer, system_shutdown/reboot/suspend
 │   ├── web_search.py            #   search_web, deep_research, open_youtube
 │   ├── vision.py                #   capture_image
-│   └── telephony.py             #   check_whatsapp, send_whatsapp (⚠️ stubs, ver Roadmap)
+│   ├── telephony.py             #   check_whatsapp, send_whatsapp (⚠️ stubs, ver Roadmap)
+│   └── mis_tools/                #   Tools propios con @tool; soltar un .py aquí basta, no hay que editar nada más
+├── tools.yaml                 # Tools sin Python (abrir URL / lanzar comando); ver "Cómo añadir un tool"
+├── check_tools.py             # Prueba frases-atajo sin micrófono ni arrancar el agente completo (ver abajo)
 ├── benchmarks/                 # Medición de latencia/precisión de modelos y herramientas
 │   ├── benchmark_models.py
 │   ├── benchmark_tools.py
@@ -74,6 +79,73 @@ be-more-agent/
 | `check_whatsapp` / `send_whatsapp` | "¿Tengo mensajes de WhatsApp?" | ⚠️ **Actualmente son stubs** — responden que la función no está conectada todavía. Ver Roadmap. |
 
 ---
+
+## ➕ Cómo añadir un tool
+
+Antes, un tool nuevo tocaba tres lugares a mano: su schema/handler en `tools/`, un atajo por regex escrito en `agent.py`, y una lista de prefijos `*_RESULT::`/`*_ERROR::` duplicada en dos funciones de `agent.py` para que la respuesta se dijera tal cual sin pasarla por el LLM. Ahora todo eso viaja con el tool y `agent.py` es genérico: cualquier resultado que empiece con `SAY::` se dice directo, sin tocar ese archivo.
+
+Dos formas, de más a menos trabajo:
+
+**1. Con Python — un archivo en `tools/mis_tools/`** (se carga solo al arrancar; no hay que registrar nada en otro lado):
+
+```python
+# tools/mis_tools/univalle.py
+import webbrowser
+from tools import tool
+
+@tool(
+    descripcion="Abre la página de la Univalle",
+    frases=["abre univalle", "abre la página de la univalle"],
+)
+def abrir_univalle():
+    webbrowser.open("https://www.univalle.edu.co")
+    return "Listo, abrí la página de la Univalle."
+```
+
+Lo que la función devuelve es lo que BMO dice en voz alta. Un tool con parámetro usa `{huecos}` en las frases (p. ej. `frases=["pon {consulta} en spotify"]`) y recibe `consulta` como argumento; si la función declara un parámetro `context`, recibe la instancia del agente. Ver `tools/mis_tools/ejemplos.py` como plantilla.
+
+**2. Sin Python — una entrada en `tools.yaml`** (abrir una URL o lanzar un comando; requiere `pip install pyyaml`):
+
+```yaml
+tools:
+  - nombre: abrir_github
+    descripcion: Abre GitHub en el navegador
+    frases: ["abre github", "abrir github"]
+    abrir_url: https://github.com
+    respuesta: Listo, abrí GitHub.
+```
+
+Ver los ejemplos comentados dentro de `tools.yaml` para el caso con `{huecos}` y con `comando` (se lanza sin shell, así que lo dicho por voz nunca se interpreta como comando).
+
+**Probar sin micrófono:**
+
+```bash
+python check_tools.py                              # corre frases de ejemplo
+python check_tools.py "pon bad bunny en youtube"    # tus propias frases
+python check_tools.py --run "abre univalle"         # ejecuta el handler de verdad, no solo el match
+```
+
+Muestra qué tools se cargaron, todos los atajos registrados (los propios y los de `system_tools`/`web_search`/`telephony`), y si cada frase matchea y con qué argumentos — sin esperar el arranque en frío del agente completo.
+
+Todo este sistema se apaga con `"generic_tools_enabled": false` en `config.json`, que revierte exactamente al comportamiento anterior (atajos fijos de `deep_research`/`open_youtube` en `agent.py`, sin cargar `mis_tools/` ni `tools.yaml`) por si algo se rompe.
+
+---
+
+## 📺 Control de la TV Samsung (`tools/mis_tools/control_tv.py`)
+
+BMO puede controlar una TV Samsung Tizen por la red local (nada sale a internet):
+"prende / apaga la tele", "abre Netflix / YouTube / Jellyfin en la tele",
+"sube / baja el volumen de la tele (5)" y "pon el volumen de la tele en 20".
+
+- Ajusta `TV_IP` y `TV_MAC` al inicio del archivo. Probado en una UN60AU8000KXZL.
+- La primera tecla enviada hace que la TV muestre un cuadro "¿Permitir?" para el
+  cliente "BMO"; el token queda en `tv_token.txt` (ignorado por git, es una credencial).
+- Prender usa Wake-on-LAN: activa "Encender con móvil" en la TV (Ajustes → General → Red → Configuración de experto).
+- En esta TV el comando WebSocket de abrir apps no funciona; Netflix y YouTube se abren por DIAL (HTTP :8080).
+  Jellyfin (instalado por sideload) la TV no deja lanzarlo desde red: BMO lo intenta y avisa si no abrió.
+- La API local no da el volumen actual: "volumen en X" baja a 0 y sube X pasos (tarda unos 10-15 s).
+- `tools/registry.py`: si varios atajos coinciden gana el más específico, por eso
+  "abre youtube en la tele" no abre YouTube en el navegador de la laptop.
 
 ## 🛠 Requisitos
 
@@ -138,9 +210,12 @@ ollama serve &          # si no está corriendo ya
   "input_device": null,
   "stt_model": "./whisper.cpp/models/ggml-large-v3-turbo.bin",
   "stt_language": "es",
-  "deep_research_enabled": true
+  "deep_research_enabled": true,
+  "generic_tools_enabled": true
 }
 ```
+
+`generic_tools_enabled` es el interruptor maestro del sistema de tools descrito en "➕ Cómo añadir un tool" — en `false` vuelve al comportamiento anterior sin tocar código.
 
 ---
 
