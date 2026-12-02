@@ -23,6 +23,7 @@ if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 
 import numpy as np  # noqa: E402
+import scipy.signal  # noqa: E402
 import sounddevice as sd  # noqa: E402
 
 from audio.device_utils import resolve_input_device  # noqa: E402
@@ -77,8 +78,21 @@ def escribir_csv(ruta, filas):
             w.writerow(filas[archivo])
 
 
+def quitar_dc(audio, r=0.99):
+    """Bloqueador de continua (filtro paso-alto de ~25 Hz). El micrófono USB produce un
+    desfase DC que decae tras abrir el stream; no es audible pero dispara VAD y energía.
+    El estado inicial se fija en la primera muestra para no crear un escalón artificial."""
+    audio = np.asarray(audio, dtype=np.float32)
+    if len(audio) == 0:
+        return audio
+    b, a = [1.0, -1.0], [1.0, -r]
+    zi = scipy.signal.lfilter_zi(b, a) * audio[0]
+    salida, _ = scipy.signal.lfilter(b, a, audio, zi=zi)
+    return salida.astype(np.float32)
+
+
 def guardar_wav(ruta, audio_float, samplerate):
-    audio, tasa = _downsample_to_16k(audio_float.astype(np.float32), samplerate)
+    audio, tasa = _downsample_to_16k(quitar_dc(audio_float), samplerate)
     pcm = np.clip(audio * 32767.0, -32768, 32767).astype(np.int16)
     with wave.open(str(ruta), "wb") as wf:
         wf.setnchannels(1)
