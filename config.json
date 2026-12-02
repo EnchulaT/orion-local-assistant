@@ -13,6 +13,6 @@
   "noise_calibration_seconds": 0.25,
   "stt_model": "./whisper.cpp/models/ggml-large-v3-turbo.bin",
   "stt_language": "es",
-  "stt_initial_prompt": "BMO, Cali, Valle del Cauca, Universidad del Valle, Raspberry Pi, iPod, WhatsApp, Netflix, YouTube, Jellyfin, televisor, tele.",
+  "stt_initial_prompt": "BMO, Cali, Valle del Cauca, Universidad del Valle, Raspberry Pi, iPod, WhatsApp, Netflix, YouTube, Jellyfin, televisor, tele. Abre Spotify. Abre WhatsApp. Prende la tele. Apaga la tele. Sube el volumen de la tele. Dime la hora. ¿Cuánta batería queda? Pon Bad Bunny en YouTube.",
   "max_record_time": 15.0
 }
