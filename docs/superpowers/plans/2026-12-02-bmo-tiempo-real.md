@@ -263,7 +263,7 @@ def test_start_falla_devuelve_false():
 - Consume: `AudioBus.subscribe` (Tarea 5).
 - Produce:
   - `WakeWordFeeder(oww_model, threshold: float)`:
-    - `.feed(frame: np.ndarray) -> bool`: convierte a int16 (`np.clip(frame * 32767, -32768, 32767)`) y acumula en chunks de 1280. Por cada chunk completo con `max(abs) > 200`, llama a `oww_model.predict(chunk)` y revisa el último score de cada modelo en `oww_model.prediction_buffer`. Si alguno supera `threshold`: `oww_model.reset()`, vacía el acumulador y devuelve `True`.
+    - `.feed(frame: np.ndarray) -> bool`: convierte a int16 (`np.clip(frame * 32767, -32768, 32767)`) y acumula en chunks de 1280. Por cada chunk completo con `max(abs) > 200` **o si `getattr(oww_model, "sin_compuerta", False)` es verdadero** (la cabeza personal de `audio/wakeword_head.py` necesita TODOS los fragmentos; ver `_listen_loop`), llama a `oww_model.predict(chunk)` y revisa el último score de cada modelo en `oww_model.prediction_buffer`. Si alguno supera `threshold`: `oww_model.reset()`, vacía el acumulador y devuelve `True`.
     - `.reset()`
   - `detect_wake_word_or_ptt_bus(ctx, bus, feeder) -> str` devuelve `"WAKE"`, `"PTT"`, `"CLI"` o `"EXIT"`. Al entrar hace lo mismo que la función actual (`set_state(IDLE, "Esperando...")`, `ptt_event.clear()`, `reset` del modelo). Luego se suscribe (`preroll_s=0`) y en cada vuelta: `q.get(timeout=0.1)`, revisa `ctx.exiting`, `ctx.ptt_event` y stdin (igual que `_listen_loop`) y alimenta al feeder. Hace `unsubscribe` en un `finally`.
   - `_listen_loop` debe usar el mismo bloque de predicción que `feed`: extráelo a `_puntaje_supera(oww_model, chunk_int16, threshold) -> bool` y úsalo en los dos caminos.
@@ -285,6 +285,11 @@ def test_dispara_al_superar_umbral():
     m = OwwFalso([0.1, 0.9]); f = WakeWordFeeder(m, 0.5)
     res = [f.feed(voz()) for _ in range(5)]   # 2560 muestras = 2 chunks de 1280
     assert res.count(True) == 1 and m.resets == 1
+
+def test_cabeza_sin_compuerta_recibe_silencio():
+    m = OwwFalso([0.0] * 10); m.sin_compuerta = True; f = WakeWordFeeder(m, 0.5)
+    for _ in range(5): f.feed(np.zeros(512, np.float32))
+    assert m.llamadas == 2
 
 def test_silencio_no_llama_al_modelo():
     m = OwwFalso([]); f = WakeWordFeeder(m, 0.5)
