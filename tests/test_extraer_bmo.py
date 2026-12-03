@@ -18,3 +18,29 @@ def test_frase_larga_con_otro_hablante_cae_por_la_mitad_peor():
     assert similitud_frase(audio, huella, bmo) == 0.0
     corta = np.full(2 * SR, 0.5)                    # < 3 s: no se parte
     assert similitud_frase(corta, huella, bmo) == 1.0
+
+
+from voz_bmo.extraer_bmo import pedazos_de_bmo, quitar_solapados
+
+
+def test_pedazos_de_bmo_corta_donde_entra_otro():
+    # 1 s de ventana, paso 0,25 s: 3 s de BMO y luego 2 s de otro personaje.
+    puntajes = [0.9] * 9 + [0.3] * 8          # ventana i cubre [0,25*i, 0,25*i + 1]
+    pedazos = pedazos_de_bmo(puntajes, 0.25, 1.0, umbral=0.7, min_s=1.0)
+    assert len(pedazos) == 1
+    a, b = pedazos[0]
+    assert a == 0.0 and 2.6 <= b <= 3.4
+
+
+def test_pedazos_cortos_se_descartan_y_los_cercanos_se_unen():
+    puntajes = [0.9] * 5 + [0.3] * 1 + [0.9] * 5 + [0.3] * 12 + [0.9] * 1
+    pedazos = pedazos_de_bmo(puntajes, 0.25, 1.0, umbral=0.7, min_s=1.0, unir_s=0.5)
+    assert len(pedazos) == 1                   # el hueco de una ventana se une; el último es corto
+
+
+def test_quitar_solapados():
+    assert quitar_solapados([(0, 2), (3, 5), (6, 8)], [(1.5, 3.2)]) == [(6, 8)]
+
+
+def test_tramo_sin_bmo():
+    assert pedazos_de_bmo([0.2, 0.3, 0.1], 0.25, 1.0) == []
