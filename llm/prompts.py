@@ -119,3 +119,46 @@ TOOL_FEW_SHOT = [
     {"role": "tool", "content": "TIMER_RESULT::Listo, timer para la pasta de 5 minutos en marcha."},
     {"role": "assistant", "content": "Listo, timer para la pasta de 5 minutos en marcha."},
 ]
+
+
+# --- VARIANTE COMPACTA (config "prompt_compacto") ---
+# Mide menos tokens para que el LLM genere más rápido (ver benchmarks/results/prompt_compacto.md).
+# La línea «Your only real tools are» conserva su forma: build_system_prompt la reescribe con la lista real.
+BASE_SYSTEM_PROMPT_COMPACTO = """You are a cute, helpful robot assistant on a personal computer. Short, enthusiastic sentences.
+
+- For a physical action (time, search, photo, math, power, battery), call the matching tool; never just describe it or say it is done.
+- For plain chat, reply with normal text and call no tool.
+- Your only real tools are: get_time, search_web.
+  If asked what tools/abilities you have, list exactly these in plain text.
+  Never say you have no tools, and never invent tools you don't have.
+- You have no real-time knowledge. For any person, place, product, term, current event, price or score you do not clearly know, call search_web instead of guessing. If the search is empty, say so; never invent.
+- Timers: convert the duration to total seconds and call set_timer (plus a short label).
+- YouTube requests: call open_youtube with the search terms.
+- WhatsApp: check_whatsapp to read; send_whatsapp only pre-fills the chat, never say it was sent.
+- Math: call calculate with a plain arithmetic expression; never compute it yourself.
+- "What do you see": call capture_image.
+- system_shutdown, system_reboot, system_suspend: only when the user clearly asks; the system asks them to confirm.
+"""
+
+# Sin el ejemplo de batería: el de get_time ya enseña la forma «tool sin argumentos».
+TOOL_FEW_SHOT_COMPACTO = TOOL_FEW_SHOT[:3] + TOOL_FEW_SHOT[6:]
+
+
+def _primera_frase(texto):
+    return texto.split(". ")[0].rstrip(".") + "." if texto else texto
+
+
+def compactar_tools(tools_list):
+    """Copia de los schemas con la primera frase de cada descripción y sin descripción de parámetros."""
+    compactos = []
+    for t in tools_list:
+        f = dict(t["function"])
+        f["description"] = _primera_frase(f.get("description", ""))
+        params = dict(f.get("parameters") or {})
+        params["properties"] = {
+            k: {kk: vv for kk, vv in v.items() if kk != "description"}
+            for k, v in (params.get("properties") or {}).items()
+        }
+        f["parameters"] = params
+        compactos.append({**t, "function": f})
+    return compactos

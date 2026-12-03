@@ -233,6 +233,9 @@ DEFAULT_CONFIG = {
     # Desactivado por defecto: en esta casa Silero oye «voz» (TV, gente) 4–10 veces por minuto
     # en el ambiente, así que sin wake word BMO se pone a responderle a la TV en bucle.
     "follow_up_seconds": 0,
+    # Prompt compacto: system, few-shots y descripciones de tools más cortos (menos tokens, el LLM
+    # genera más rápido). Apagado: hay que medir que no baje la fidelidad (benchmark_tools.py).
+    "prompt_compacto": False,
     # Guarda los ~2 s de audio de cada activación en esta carpeta (ignorada
     # por git). Las falsas se mueven a benchmarks/wakeword/falsas/ y se
     # reentrena: así aprende de sus errores. "" = no guardar.
@@ -450,9 +453,16 @@ from core.state import BotStates
 if CURRENT_CONFIG.get("generic_tools_enabled", True):
     tools.load_user_tools(CURRENT_CONFIG)
 TOOLS = tools.get_tools()
+# Variante compacta del prompt (menos tokens). La variable de entorno permite medirla sin tocar config.json.
+PROMPT_COMPACTO = bool(CURRENT_CONFIG.get("prompt_compacto")) or os.environ.get("BMO_PROMPT_COMPACTO") == "1"
 
 # --- SYSTEM PROMPT --- (ver llm/prompts.py)
-from llm.prompts import BASE_SYSTEM_PROMPT, TOOL_FEW_SHOT
+from llm.prompts import (BASE_SYSTEM_PROMPT, BASE_SYSTEM_PROMPT_COMPACTO, TOOL_FEW_SHOT,
+                         TOOL_FEW_SHOT_COMPACTO, compactar_tools)
+if PROMPT_COMPACTO:
+    BASE_SYSTEM_PROMPT = BASE_SYSTEM_PROMPT_COMPACTO
+    TOOL_FEW_SHOT = TOOL_FEW_SHOT_COMPACTO
+    TOOLS = compactar_tools(TOOLS)
 from llm.client import ollama_chat_safe, preparar_kwargs
 from llm.memory import load_chat_history, save_chat_history, contexto_reciente
 

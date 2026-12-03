@@ -36,6 +36,7 @@ if not AGENT_PATH.exists():
     print(f"[ERROR] No encontré agent.py en el repo ({AGENT_PATH}).")
     sys.exit(1)
 
+sys.path.insert(0, str(AGENT_PATH.parent))  # para que agent.py encuentre tools/, llm/, audio/
 spec = importlib.util.spec_from_file_location("agent", AGENT_PATH)
 agent = importlib.util.module_from_spec(spec)
 sys.modules["agent"] = agent
