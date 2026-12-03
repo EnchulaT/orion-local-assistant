@@ -81,3 +81,4 @@ Sugerencia para la próxima sesión, de mayor a menor impacto: bloque 4, luego b
 
 Plan: `docs/superpowers/plans/2026-12-03-continuacion-sonnet.md`. Avance:
 - Paso 1 (investigación guardada en `docs/investigacion/`): hecho.
+- Paso 2 (aviso si falta el modelo de visión, `llm/modelos.py`): hecho; al arrancar imprime `[VISION] ...`.

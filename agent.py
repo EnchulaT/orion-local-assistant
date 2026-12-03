@@ -413,6 +413,23 @@ def check_tool_support_at_startup(model_name):
 
 check_tool_support_at_startup(TEXT_MODEL)
 
+
+from llm.modelos import aviso_modelo_ausente, es_modelo_ausente, modelo_instalado
+
+
+def check_vision_model_at_startup(model_name):
+    """Avisa al arrancar si el modelo de visión no está instalado (si Ollama no responde, calla)."""
+    try:
+        instalados = [m.model for m in ollama.list().models]
+    except Exception:
+        return
+    if not modelo_instalado(model_name, instalados):
+        print(f"[VISION] El modelo de visión '{model_name}' no está instalado: la cámara no "
+              f"funcionará. Instálalo con: ollama pull {model_name}", flush=True)
+
+
+check_vision_model_at_startup(VISION_MODEL)
+
 from audio.device_utils import resolve_input_device, choose_input_samplerate
 
 INPUT_DEVICE_NAME = resolve_input_device(CURRENT_CONFIG)
@@ -1680,10 +1697,16 @@ class BotGUI:
             # --- VISION PATH ---
             if img_path:
                 messages = [{"role": "user", "content": text, "images": [img_path]}]
-                with step_timer(f"LLM visión ({model_to_use})"):
-                    _, full_text = self._stream_llm_to_tts(
-                        model_to_use, messages, OLLAMA_OPTIONS_CHAT, img_path=img_path
-                    )
+                try:
+                    with step_timer(f"LLM visión ({model_to_use})"):
+                        _, full_text = self._stream_llm_to_tts(
+                            model_to_use, messages, OLLAMA_OPTIONS_CHAT, img_path=img_path
+                        )
+                except Exception as e:
+                    if not es_modelo_ausente(e):
+                        raise
+                    full_text = aviso_modelo_ausente(model_to_use)
+                    self.speak(full_text)
                 if full_text:
                     self._guardar_respuesta_asistente(full_text)
                 self.wait_for_tts()
