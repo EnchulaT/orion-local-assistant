@@ -41,13 +41,13 @@ def preroll_para(disparador, motivo_barge, confirm_ms):
 def texto_para_memoria(texto_completo, dicho, interrumpido):
     """Texto de la respuesta que se guarda en memoria.
 
-    Si BMO fue interrumpido, solo guarda lo que llegó a decir, marcado como interrumpido.
+    Si BMO fue interrumpido, solo lo que llegó a decir, SIN marca: con «[interrumpido]» en el
+    historial, el modelo de 3B lo copiaba como respuesta y BMO decía «interrumpido». Devuelve ""
+    si no alcanzó a decir nada (ese turno no se guarda como respuesta).
     """
     if not interrumpido:
         return texto_completo
-    if dicho:
-        return " ".join(dicho) + " [interrumpido]"
-    return "[interrumpido]"
+    return " ".join(dicho)
 
 
 class BargeInDecider:

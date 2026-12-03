@@ -16,8 +16,9 @@ def test_follow_solo_si_hubo_respuesta():
 
 
 def test_memoria_interrumpida():
-    assert texto_para_memoria("A. B. C.", ["A.", "B."], True) == "A. B. [interrumpido]"
-    assert texto_para_memoria("A. B.", [], True) == "[interrumpido]"
+    # Sin marca «[interrumpido]»: el modelo la copiaba como respuesta (log real del 2026-12-02).
+    assert texto_para_memoria("A. B. C.", ["A.", "B."], True) == "A. B."
+    assert texto_para_memoria("A. B.", [], True) == ""
     assert texto_para_memoria("A. B.", ["A."], False) == "A. B."
 
 

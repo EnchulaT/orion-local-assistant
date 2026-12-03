@@ -779,15 +779,26 @@ class BotGUI:
         self._ajustar_memoria_por_interrupcion()
         self.set_state(BotStates.IDLE, "Interrumpido.")
 
-    def _texto_respuesta_memoria(self, texto):
-        """Texto de una respuesta para memoria: marcado si se interrumpió mientras se generaba."""
-        return texto_para_memoria(texto, self.dicho_en_turno, self.interrupted.is_set())
+    def _esperar_tts_callado(self, timeout):
+        """Espera (como mucho `timeout` s) a que el TTS en curso termine de cortarse."""
+        limite = time.monotonic() + timeout
+        while self.tts_active.is_set() and time.monotonic() < limite:
+            time.sleep(0.02)
+
+    def _guardar_respuesta_asistente(self, texto):
+        """Guarda la respuesta en memoria; si se interrumpió, solo lo dicho (y nada si no dijo nada)."""
+        contenido = texto_para_memoria(texto, self.dicho_en_turno, self.interrupted.is_set())
+        if contenido:
+            self.session_memory.append({"role": "assistant", "content": contenido})
 
     def _ajustar_memoria_por_interrupcion(self):
         """Si la última respuesta quedó a medias, guarda solo lo que se llegó a decir."""
         if self.session_memory and self.session_memory[-1].get("role") == "assistant":
-            ultimo = self.session_memory[-1]
-            ultimo["content"] = texto_para_memoria(ultimo["content"], self.dicho_en_turno, True)
+            contenido = texto_para_memoria(self.session_memory[-1]["content"], self.dicho_en_turno, True)
+            if contenido:
+                self.session_memory[-1]["content"] = contenido
+            else:
+                self.session_memory.pop()  # no alcanzó a decir nada: el turno queda sin respuesta
 
     def load_animations(self):
         base_path = "faces"
@@ -983,7 +994,8 @@ class BotGUI:
                     # El vigilante ya interrumpió la respuesta: escuchar de inmediato.
                     motivo_barge = self.barge_watcher.motivo
                     self.barge_watcher.evento.clear()
-                    self.interrupted.clear()
+                    # `interrupted` sigue activa mientras se graba: el TTS cortado la necesita
+                    # para callarse. Se baja después de grabar (ver más abajo).
                     trigger_source = "BARGE"
                 elif disparo == "FOLLOW":
                     trigger_source = "FOLLOW"
@@ -1021,6 +1033,11 @@ class BotGUI:
                     preroll_s = preroll_para(trigger_source, motivo_barge, self._barge_confirm_ms())
                     audio_file = self.record_voice_adaptive(
                         no_speech_timeout=no_speech_timeout, preroll_s=preroll_s)
+                if trigger_source == "BARGE":
+                    # Antes se bajaba la bandera al instante y la frase que sonaba seguía
+                    # hasta el final (7,9 s en un log real), encima de lo que decía el usuario.
+                    self._esperar_tts_callado(2.0)
+                    self.interrupted.clear()
                 
                 if not audio_file: 
                     self.set_state(BotStates.IDLE, "No escuché nada.")
@@ -1340,7 +1357,7 @@ class BotGUI:
         with self.tts_queue_lock:
             self.tts_queue.append(text)
         if log_as_assistant:
-            self.session_memory.append({"role": "assistant", "content": self._texto_respuesta_memoria(text)})
+            self._guardar_respuesta_asistente(text)
 
     @staticmethod
     def _split_complete_sentences(buf):
@@ -1552,7 +1569,7 @@ class BotGUI:
                     TEXT_MODEL, summary_prompt, options, img_path=img_path
                 )
             if final_text:
-                self.session_memory.append({"role": "assistant", "content": self._texto_respuesta_memoria(final_text)})
+                self._guardar_respuesta_asistente(final_text)
 
         self.wait_for_tts()
         self.set_state(BotStates.IDLE, "Listo")
@@ -1658,7 +1675,7 @@ class BotGUI:
                         model_to_use, messages, OLLAMA_OPTIONS_CHAT, img_path=img_path
                     )
                 if full_text:
-                    self.session_memory.append({"role": "assistant", "content": self._texto_respuesta_memoria(full_text)})
+                    self._guardar_respuesta_asistente(full_text)
                 self.wait_for_tts()
                 self.set_state(BotStates.IDLE, "Listo")
                 return
@@ -1728,7 +1745,7 @@ class BotGUI:
             if not tool_calls:
                 self.session_memory.append(user_msg)
                 if final_text:
-                    self.session_memory.append({"role": "assistant", "content": self._texto_respuesta_memoria(final_text)})
+                    self._guardar_respuesta_asistente(final_text)
                 self.wait_for_tts()
                 self.set_state(BotStates.IDLE, "Listo")
                 return
