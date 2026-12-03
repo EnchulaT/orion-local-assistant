@@ -236,6 +236,9 @@ DEFAULT_CONFIG = {
     # Prompt compacto: system, few-shots y descripciones de tools más cortos (menos tokens, el LLM
     # genera más rápido). Apagado: hay que medir que no baje la fidelidad (benchmark_tools.py).
     "prompt_compacto": False,
+    # Memoria de largo plazo («recuerda que…», «qué sabes de mí», «olvida que…»), en memoria_larga.json.
+    # Apagada: con false los tools ni se registran. Los datos entran al prompt al arrancar BMO.
+    "memoria_larga": False,
     # Guarda los ~2 s de audio de cada activación en esta carpeta (ignorada
     # por git). Las falsas se mueven a benchmarks/wakeword/falsas/ y se
     # reentrena: así aprende de sus errores. "" = no guardar.
@@ -417,6 +420,7 @@ def check_tool_support_at_startup(model_name):
 check_tool_support_at_startup(TEXT_MODEL)
 
 
+from core import memoria_larga
 from core.alucinaciones import es_alucinacion
 from llm.modelos import aviso_modelo_ausente, es_modelo_ausente, modelo_instalado
 
@@ -501,7 +505,10 @@ def build_system_prompt(tools_list, extras=""):
     return "\n\n".join(parts)
 
 
-SYSTEM_PROMPT = build_system_prompt(TOOLS, CURRENT_CONFIG.get("system_prompt_extras", ""))
+_extras = CURRENT_CONFIG.get("system_prompt_extras", "")
+if CURRENT_CONFIG.get("memoria_larga"):
+    _extras = f"{_extras}\n{memoria_larga.para_prompt()}"
+SYSTEM_PROMPT = build_system_prompt(TOOLS, _extras)
 
 _EXTENDED_THINKING_HINTS = ("qwen3", "granite3.1-moe", "granite4", "gemma4", "deepseek-r1", "gpt-oss")
 _NO_THINK_MODELS = set()

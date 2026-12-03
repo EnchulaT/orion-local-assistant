@@ -42,3 +42,4 @@ logs/
 # Clips de BMO para entrenar su voz (voz del actor de doblaje: no se publican)
 voz_bmo/datos/
 voz_bmo/.venv*/
+memoria_larga.json
