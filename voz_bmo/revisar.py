@@ -15,6 +15,8 @@ veces duplica una frase que se dijo una sola vez. Ante la duda, descarta.
 Uso:
     ./venv/bin/python voz_bmo/revisar.py           # solo las pendientes
     ./venv/bin/python voz_bmo/revisar.py --todo    # revisar todas otra vez
+    ./venv/bin/python voz_bmo/revisar.py --orden similitud   # candidatas de episodios: las más BMO primero
+    ./venv/bin/python voz_bmo/revisar.py --solo ep_           # solo las que salieron de episodios
 """
 import argparse
 import json
@@ -33,17 +35,25 @@ def sonar(ruta):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--todo", action="store_true", help="volver a revisar también las ya revisadas")
+    ap.add_argument("--orden", choices=("nombre", "similitud"), default="nombre",
+                    help="similitud = primero las frases de episodios más parecidas a BMO")
+    ap.add_argument("--solo", help="solo las frases cuyo nombre empiece así (p. ej. ep_)")
     args = ap.parse_args()
 
     trans = json.loads(TRANSCRIPCIONES.read_text(encoding="utf-8"))
     revision = json.loads(REVISION.read_text(encoding="utf-8")) if REVISION.exists() else {}
-    pendientes = [c for c in sorted(trans) if args.todo or c not in revision]
+    pendientes = [c for c in sorted(trans) if (args.todo or c not in revision)
+                  and (not args.solo or c.startswith(args.solo))]
+    if args.orden == "similitud":
+        pendientes.sort(key=lambda c: -trans[c].get("similitud", 1.0))
     print(f"{len(pendientes)} frases por revisar ({len(revision)} ya revisadas).\n")
 
     for n, clip in enumerate(pendientes, 1):
         texto = revision.get(clip, {}).get("texto") or trans[clip]["texto"]
         ruta = DATOS / "clips" / f"{clip}.wav"
-        print(f"[{n}/{len(pendientes)}] {clip} ({trans[clip]['duracion']} s)")
+        sim = trans[clip].get("similitud")
+        print(f"[{n}/{len(pendientes)}] {clip} ({trans[clip]['duracion']} s"
+              + (f", parecido a BMO {sim:.2f})" if sim is not None else ")"))
         if n == 1:
             print("   (Escribe los nombres como suenan: «Bimo», no «BMO»; ojo con frases duplicadas.)")
         while True:
@@ -57,7 +67,7 @@ def main():
                 print("Guardado. Al volver a correrlo sigue donde quedó.")
                 return
             if op == "d":
-                revision[clip] = {"estado": "descartado", "texto": texto}
+                revision[clip] = {"estado": "descartado", "texto": texto}  # no es BMO, ruido, música...
             elif op == "e":
                 nuevo = input("   Texto correcto: ").strip()
                 revision[clip] = {"estado": "ok", "texto": nuevo or texto}

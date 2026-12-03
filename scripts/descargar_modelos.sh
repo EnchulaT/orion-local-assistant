@@ -30,6 +30,10 @@ descargar "https://raw.githubusercontent.com/snakers4/silero-vad/master/src/sile
     "silero_vad.onnx"
 descargar "https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/main/smart-turn-v3.2-cpu.onnx" \
     "smart-turn-v3.onnx"
+# Huella de voz (voz_bmo/extraer_bmo.py: elegir las frases de BMO en los episodios)
+mkdir -p "$DESTINO/hablante"
+descargar "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34.onnx" \
+    "hablante/wespeaker_en_voxceleb_resnet34.onnx"
 
 descargar_tarball() {
     local url="$1" carpeta="$2"

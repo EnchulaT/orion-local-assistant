@@ -13,10 +13,13 @@ Crearlo una vez:
 
 Uso (con ESE python):
     voz_bmo/.venv-separar/bin/python voz_bmo/separar_voz.py
+    voz_bmo/.venv-separar/bin/python voz_bmo/separar_voz.py --entrada voz_bmo/episodios \
+        --salida voz_bmo/datos/episodios_limpio --solo "Temporada 5 - 17"
 
 Entrada: `voz_bmo/datos/crudo/`. Salida: `voz_bmo/datos/limpio/<nombre>.wav` (solo la voz), que es
 lo que lee `preparar.py` si existe. Un archivo ya separado no se vuelve a procesar.
 """
+import argparse
 import shutil
 import sys
 import time
@@ -31,14 +34,22 @@ EXTENSIONES = {".wav", ".mp3", ".m4a", ".ogg", ".opus", ".flac", ".aac", ".webm"
 
 
 def main():
+    ap = argparse.ArgumentParser(description="Quita música y efectos, deja solo la voz.")
+    ap.add_argument("--entrada", default=str(CRUDO), help="carpeta con el audio original")
+    ap.add_argument("--salida", default=str(LIMPIO), help="carpeta para la voz separada")
+    ap.add_argument("--solo", help="procesar solo los archivos cuyo nombre contenga este texto")
+    args = ap.parse_args()
+    entrada, salida = Path(args.entrada), Path(args.salida)
+
     from audio_separator.separator import Separator
 
-    archivos = sorted(p for p in CRUDO.glob("*") if p.suffix.lower() in EXTENSIONES)
-    pendientes = [p for p in archivos if not (LIMPIO / f"{p.stem}.wav").exists()]
+    archivos = sorted(p for p in entrada.glob("*") if p.suffix.lower() in EXTENSIONES
+                      and (not args.solo or args.solo in p.name))
+    pendientes = [p for p in archivos if not (salida / f"{p.stem}.wav").exists()]
     if not pendientes:
-        print(f"Nada que separar ({len(archivos)} archivos en {CRUDO}, todos ya en {LIMPIO}).")
+        print(f"Nada que separar ({len(archivos)} archivos en {entrada}, todos ya en {salida}).")
         return
-    LIMPIO.mkdir(parents=True, exist_ok=True)
+    salida.mkdir(parents=True, exist_ok=True)
     temporal = DATOS / "_separando"
     temporal.mkdir(exist_ok=True)
 
@@ -52,8 +63,8 @@ def main():
         if voz is None or not voz.exists():
             print(f"[ERROR] {archivo.name}: no salió la pista de voz ({salidas})", file=sys.stderr)
             continue
-        shutil.move(str(voz), LIMPIO / f"{archivo.stem}.wav")
-        print(f"[OK] {archivo.name} -> limpio/{archivo.stem}.wav ({time.perf_counter() - t0:.0f} s)")
+        shutil.move(str(voz), salida / f"{archivo.stem}.wav")
+        print(f"[OK] {archivo.name} -> {salida.name}/{archivo.stem}.wav ({time.perf_counter() - t0:.0f} s)", flush=True)
     shutil.rmtree(temporal, ignore_errors=True)
     print("Siguiente: ./venv/bin/python voz_bmo/preparar.py")
 
