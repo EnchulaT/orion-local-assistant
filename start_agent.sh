@@ -27,4 +27,27 @@ export PYTHONUNBUFFERED=1
 echo "[LOG] Guardando la salida en $LOG"
 exec > >(tee -a "$LOG") 2>&1
 
+# Ollama: si no está corriendo, lo arranca con Vulkan en la Iris Xe. Procesa el prompt nuevo ~3,5×
+# más rápido que la CPU (resumen de search_web: primera frase en 3,6–5,9 s frente a 7,1–9,5 s); genera
+# algo más lento (~11 frente a ~15 tok/s), que igual va más rápido que la voz.
+# BMO_OLLAMA_VULKAN=0 ./start_agent.sh lo arranca en CPU. Su salida va a logs/ollama.log.
+OLLAMA_URL="http://127.0.0.1:11434"
+if ! curl -s -m 1 "$OLLAMA_URL/api/version" >/dev/null; then
+  if [ "${BMO_OLLAMA_VULKAN:-1}" = "1" ]; then
+    export OLLAMA_VULKAN=1 OLLAMA_IGPU_ENABLE=1
+  fi
+  echo "[OLLAMA] Arrancando ollama serve (Vulkan: ${BMO_OLLAMA_VULKAN:-1}); salida en logs/ollama.log"
+  nohup ollama serve >> logs/ollama.log 2>&1 &
+  for _ in $(seq 30); do
+    curl -s -m 1 "$OLLAMA_URL/api/version" >/dev/null && break
+    sleep 0.5
+  done
+else
+  PID_OLLAMA="$(pgrep -fo '^ollama serve' || true)"
+  if [ -n "$PID_OLLAMA" ] && [ -r "/proc/$PID_OLLAMA/environ" ] \
+     && ! tr '\0' '\n' < "/proc/$PID_OLLAMA/environ" | grep -q '^OLLAMA_VULKAN=1$'; then
+    echo "[OLLAMA] Ya corre, pero sin Vulkan. Para usarlo: pkill -f 'ollama serve' y vuelve a arrancar BMO."
+  fi
+fi
+
 exec python agent.py

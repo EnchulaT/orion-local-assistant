@@ -8,7 +8,7 @@ Proyecto: BMO, asistente de voz local (wake word → whisper.cpp → Ollama con 
 
 ```bash
 ./start_agent.sh                      # arranque real: activa venv, exporta LD_LIBRARY_PATH de whisper.cpp/build/bin, corre agent.py
-ollama serve &                        # Ollama NO se inicia solo; requerido antes de arrancar
+# start_agent.sh arranca Ollama con Vulkan si no corre (BMO_OLLAMA_VULKAN=0 = CPU); si ya corre sin Vulkan, avisa
 
 python check_tools.py                 # prueba frases-atajo sin micrófono/GUI/Ollama (dry-run)
 python check_tools.py "pon X en youtube" "abre spotify"
