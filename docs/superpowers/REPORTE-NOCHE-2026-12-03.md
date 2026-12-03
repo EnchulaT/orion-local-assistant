@@ -76,3 +76,7 @@ Tests: 90 pasan; `check_tools.py` también.
 - **Bloque 5 (memoria larga, tools propuestos, automejora):** sin hacer.
 
 Sugerencia para la próxima sesión, de mayor a menor impacto: bloque 4, luego bloque 3, luego bloque 2.
+
+## Continuación (Sonnet)
+
+Plan: `docs/superpowers/plans/2026-12-03-continuacion-sonnet.md`. Avance:
