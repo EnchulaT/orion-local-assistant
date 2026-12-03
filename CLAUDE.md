@@ -17,15 +17,22 @@ python check_tools.py --run "abre univalle"   # ejecuta el handler de verdad
 python benchmarks/benchmark_models.py   # latencia/precisión de modelos LLM
 python benchmarks/benchmark_tools.py    # fidelidad del LLM eligiendo tools (usa TOOLS/prompts reales de tools/ y llm/)
 python benchmarks/benchmark_whisper.py  # STT CPU vs Vulkan
+python benchmarks/benchmark_turn.py     # fin de turno sobre el corpus (energía vs VAD + Smart Turn)
+python benchmarks/benchmark_stt_corpus.py   # WER whisper vs Parakeet (whisper-server propio en :8179)
+python benchmarks/benchmark_llm_ttft.py --etiqueta cpu   # TTFT del LLM con el prompt real
+
+./venv/bin/python -m pytest tests -q   # tests (sin micrófono, GUI ni Ollama)
+bash scripts/descargar_modelos.sh      # Silero VAD, Smart Turn y Parakeet a models/ (idempotente)
 ```
 
-No hay suite de tests ni linter configurado. `check_tools.py` es la verificación rápida para cambios en `tools/`; cualquier cambio en audio/LLM/GUI solo se valida corriendo el agente.
+Tests con pytest en `tests/` (los que necesitan un modelo de `models/` se saltan si falta). No hay linter. `check_tools.py` es la verificación rápida para cambios en `tools/`. Los cambios de audio/GUI se validan además corriendo el agente: `start_agent.sh` deja un log por ejecución en `logs/`. El test de latencia de Smart Turn (`tests/test_turn.py`, < 100 ms) puede fallar si la CPU está ocupada (por ejemplo, con BMO corriendo).
 
 `setup.sh` es legado de Raspberry Pi y no refleja la instalación actual. `whisper.cpp/`, `piper/`, `venv/` no están versionados.
 
 ## Arquitectura
 
 - **`agent.py`** concentra la GUI (`BotGUI`, tkinter) y la orquestación del pipeline (`safe_main_execution` → wake word/PTT → grabar → transcribir → `chat_and_respond`). Lee `config.json` al importarse (`CURRENT_CONFIG`, mezclado con `DEFAULT_CONFIG`, que es la lista completa de claves). El acoplamiento GUI/orquestador es deliberado (ver README); los módulos de `audio/`, `llm/`, `core/`, `tools/` no importan `agent.py` y reciben la instancia de la GUI como `ctx`/`context`.
+- **Pipeline de tiempo real** (cada pieza detrás de una clave de `DEFAULT_CONFIG`): `audio/bus.py` (`AudioBus`, un solo micrófono a 16 kHz en frames de 512) alimenta al wake word (`fast_wakeword.WakeWordFeeder`), a la grabación (`fast_recorder.record_from_bus`) y al vigilante de barge-in (`audio/barge_in.py`). El fin de turno lo decide `audio/endpointing.py`: `EnergyEndpointer` o `VadTurnEndpointer` (Silero `audio/vad.py` + Smart Turn `audio/turn.py`, que usa el log-mel en numpy de `audio/mel.py`). Las reglas puras de turnos están en `core/turnos.py` y el corte del texto para el TTS en `core/text_split.py`. Modelos en `models/` (no versionado).
 - **Capa `audio/fast_*`**: `agent.py` usa `audio/fast_stt.py` (`FastWhisperSTT`, subclase de `stt_whisper.WhisperSTT`), `fast_wakeword.py`, `fast_recorder.py` y `fast_tts.py` (Piper persistente) en lugar de los módulos base. Al tocar audio, editar la variante `fast_*` que realmente se usa. STT corre contra un `whisper-server` persistente en `127.0.0.1:8178` con fallback a `whisper-cli`.
 - **LLM** (`llm/`): `client.ollama_chat_safe` añade `think=False` para familias de modelos en `THINKING_MODEL_HINTS` (evita latencias enormes); `agent.py` tiene además su propia lista `_EXTENDED_THINKING_HINTS`. `prompts.py` define system prompt base + few-shots de tool calling; `build_system_prompt` en `agent.py` los combina con los tools registrados.
 
@@ -44,5 +51,7 @@ Flujo de una petición: `_try_tool_shortcuts` primero intenta `tools.match_short
 
 - Rutas relativas (`config.json`, `./wakeword.onnx`, `./whisper.cpp/...`, `sounds/`, `faces/`): el agente asume que el CWD es la raíz del repo (lo garantiza `start_agent.sh`).
 - `config.json` sí está versionado; `memory.json`, `tv_token.txt` (credencial de la TV Samsung) y `config.json.save*` están en `.gitignore`.
+- **No escuchar sin wake word en esta casa:** Silero detecta «voz» (TV, gente) 4–10 veces por minuto en el ambiente. Por eso `follow_up_seconds` está en 0 y el barge-in por defecto es `solo_wakeword`. Tampoco poner pre-roll tras el wake word: el audio previo es «bmo» y el endpointer cierra el turno con él.
+- `models/` y `logs/` no están versionados (los logs contienen lo que dice el usuario).
 - `check_whatsapp`/`send_whatsapp` son stubs y el servidor de teléfono (`phone_server_*`, `_start_phone_server`) no está implementado.
 - `tools/mis_tools/control_tv.py` controla una TV Samsung por red local (WebSocket `samsungtvws`, Wake-on-LAN, DIAL en :8080); IP/MAC fijas al inicio del archivo.

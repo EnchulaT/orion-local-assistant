@@ -23,13 +23,24 @@ Be More Agent corre **100% local y offline** (salvo las búsquedas web explícit
 ```
 be-more-agent/
 ├── agent.py                  # BotGUI: interfaz tkinter + orquestación del pipeline completo
-├── config.json                # Tu configuración local (no se versiona, ver config.json.save como ejemplo)
-├── start_agent.sh             # Arranque: activa venv, fija LD_LIBRARY_PATH de whisper.cpp, corre agent.py
+├── config.json                # Configuración (versionada; los defaults completos están en DEFAULT_CONFIG de agent.py)
+├── start_agent.sh             # Arranque: activa venv, fija LD_LIBRARY_PATH de whisper.cpp, corre agent.py y guarda el log en logs/
 ├── core/                      # Utilidades centrales, sin dependencias de audio/GUI
 │   ├── state.py                #   Máquina de estados (BotStates: IDLE, LISTENING, THINKING...)
-│   └── timing.py               #   step_timer: logging de duración de cada paso del pipeline
+│   ├── timing.py               #   step_timer: logging de duración de cada paso del pipeline
+│   ├── latency.py              #   Marcas [LAT] de latencia por turno
+│   ├── turnos.py               #   Reglas puras: disparador del turno, barge-in, memoria interrumpida, frase puente
+│   └── text_split.py           #   Corte del texto del LLM en fragmentos para el TTS
 ├── audio/                     # Subsistema de audio, desacoplado de la GUI (recibe `ctx` como parámetro)
 │   ├── device_utils.py         #   Resolución de dispositivo de entrada y sample rate
+│   ├── bus.py                  #   AudioBus: un solo flujo de micrófono (16 kHz, frames de 32 ms) con pre-roll
+│   ├── fast_*.py               #   Variantes que usa agent.py: wake word, grabación, STT y TTS
+│   ├── wakeword_head.py        #   Cabeza personal del wake word («bmo») sobre openWakeWord
+│   ├── endpointing.py          #   Fin de turno: por energía o con Silero VAD + Smart Turn
+│   ├── vad.py, mel.py, turn.py #   Silero VAD, log-mel de Whisper en numpy y Smart Turn (ONNX, sin torch)
+│   ├── barge_in.py             #   Vigilante que interrumpe a BMO mientras habla
+│   ├── frases_cache.py         #   Frases fijas que se pre-sintetizan al arrancar
+│   ├── stt_parakeet.py         #   STT alternativo: Parakeet TDT v3 int8 (sherpa-onnx)
 │   ├── wakeword.py              #   Detección de wake word (openWakeWord) + fallback a PTT
 │   ├── recorder.py              #   Grabación adaptativa (VAD) y modo PTT
 │   ├── stt_whisper.py           #   Cliente de whisper-server (persistente) con fallback a whisper-cli
@@ -49,11 +60,18 @@ be-more-agent/
 │   └── mis_tools/                #   Tools propios con @tool; soltar un .py aquí basta, no hay que editar nada más
 ├── tools.yaml                 # Tools sin Python (abrir URL / lanzar comando); ver "Cómo añadir un tool"
 ├── check_tools.py             # Prueba frases-atajo sin micrófono ni arrancar el agente completo (ver abajo)
+├── tests/                      # pytest (sin micrófono, GUI ni Ollama): ./venv/bin/python -m pytest tests -q
+├── scripts/                    # descargar_modelos.sh, listar_voces_es.py, generar_fixture_mel.py
+├── config/pipewire/           # Cancelación de eco (ver «Cancelación de eco»)
+├── models/                     # Modelos ONNX descargados (no versionado): scripts/descargar_modelos.sh
+├── logs/                       # Un log por ejecución (no versionado: contiene lo que dices)
 ├── benchmarks/                 # Medición de latencia/precisión de modelos y herramientas
-│   ├── benchmark_models.py
-│   ├── benchmark_tools.py
-│   ├── benchmark_whisper.py
-│   └── results/                 #   CSVs de resultados
+│   ├── benchmark_models.py, benchmark_tools.py, benchmark_whisper.py
+│   ├── benchmark_turn.py        #   Fin de turno sobre el corpus de voz (energía vs VAD)
+│   ├── benchmark_stt_corpus.py  #   WER y latencia: whisper vs Parakeet
+│   ├── benchmark_llm_ttft.py    #   Tiempo al primer token del LLM (CPU vs Vulkan)
+│   ├── corpus/                  #   50 frases grabadas del usuario (versionadas)
+│   └── results/                 #   Resultados
 ├── sounds/, faces/, voices/    # Assets: efectos de sonido, frames de animación, modelos de voz Piper
 ├── piper/                      # Binario de Piper TTS (no versionado, se descarga aparte)
 └── whisper.cpp/                # Fuente + build de whisper.cpp (no versionado — ver Instalación)
@@ -217,6 +235,21 @@ ollama serve &          # si no está corriendo ya
 
 `generic_tools_enabled` es el interruptor maestro del sistema de tools descrito en "➕ Cómo añadir un tool" — en `false` vuelve al comportamiento anterior sin tocar código.
 
+Claves del modo «tiempo real» (todas con comentario en `DEFAULT_CONFIG`):
+
+| Clave | Por defecto | Qué hace |
+|---|---|---|
+| `audio_bus` | `true` | Un solo flujo de micrófono para wake word, grabación y barge-in |
+| `endpointing` | `"vad"` | Fin de turno con Silero VAD + Smart Turn (`"energia"` = método anterior) |
+| `vad_min_silence_ms`, `turn_threshold` | 350, 0.7 (en `config.json`) | Silencio para consultar a Smart Turn y su umbral |
+| `barge_in` | `"solo_wakeword"` | Interrumpir a BMO diciendo «bmo» (`off`, `audifonos`, `parlantes`) |
+| `follow_up_seconds` | `0` | Escuchar sin wake word tras responder. Apagado: con TV o gente en casa, BMO les responde |
+| `tts_first_chunk_words` | `6` | El primer fragmento puede cortarse en una coma para hablar antes |
+| `bridge_after_ms` | `600` | Frase de espera («A ver…») si el LLM tarda |
+| `voice_speaker` | `null` | Hablante en voces Piper multi-hablante |
+| `stt_engine` | `"whisper"` | `"parakeet"` para usar Parakeet (whisper queda de respaldo) |
+| `aec_enabled`, `output_device` | `false`, `null` | Cancelación de eco con PipeWire |
+
 ### 🔇 Cancelación de eco (parlantes)
 
 Para interrumpir a BMO con la voz mientras habla por los **parlantes** (`"barge_in": "parlantes"`), el micrófono no debe oír la propia voz de BMO. PipeWire trae un cancelador de eco (WebRTC) que se activa así:
@@ -246,9 +279,12 @@ Con `aec_enabled`, el agente lee el micrófono de `bmo_ec_source` y saca todo su
 python benchmarks/benchmark_models.py   # latencia y precisión de modelos de lenguaje
 python benchmarks/benchmark_tools.py    # fidelidad del LLM al invocar herramientas
 python benchmarks/benchmark_whisper.py  # velocidad de transcripción CPU vs. Vulkan
+python benchmarks/benchmark_turn.py     # fin de turno sobre el corpus (energía vs VAD + Smart Turn)
+python benchmarks/benchmark_stt_corpus.py  # WER whisper vs Parakeet (con BMO cerrado)
+python benchmarks/benchmark_llm_ttft.py --etiqueta cpu  # TTFT del LLM (con BMO cerrado)
 ```
 
-Resultados en `benchmarks/results/*.csv`.
+Resultados en `benchmarks/results/`.
 
 ---
 
