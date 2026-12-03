@@ -39,5 +39,6 @@ benchmarks/wakeword/
 # Logs de ejecución de BMO (contienen transcripciones de lo que dices)
 logs/
 
-# Clips de BMO para entrenar su voz (voz de la actriz de doblaje: no se publican)
+# Clips de BMO para entrenar su voz (voz del actor de doblaje: no se publican)
 voz_bmo/datos/
+voz_bmo/.venv*/

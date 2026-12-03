@@ -2,12 +2,15 @@
 
 Ajuste fino de una voz de Piper en español (`es_MX-ald-medium`) con clips de BMO del doblaje
 latino, para que BMO hable español con su timbre. **Uso personal**: los clips y el modelo son la
-voz de la actriz de doblaje; `voz_bmo/datos/` no se versiona y el modelo no se publica.
+voz del actor de doblaje (Héctor Emmanuel Gómez, BMO en el doblaje latino desde la temporada 5); `voz_bmo/datos/` no se versiona y el modelo no se publica.
 
 ## Pasos
 
-1. **Audio**: pon en `voz_bmo/datos/crudo/` los clips ya limpios (solo BMO, sin música ni
-   efectos), en cualquier formato. Para la prueba piloto bastan ~10–15 min; para la versión
+0. **Quitar música y efectos** (si el audio los tiene): pon el audio en `voz_bmo/datos/crudo/` y
+   corre `voz_bmo/.venv-separar/bin/python voz_bmo/separar_voz.py` (entorno aparte con PyTorch;
+   cómo crearlo, en el encabezado del script). Deja la voz en `voz_bmo/datos/limpio/`.
+1. **Audio**: en `voz_bmo/datos/crudo/`, en cualquier formato (si ya viene sin música, salta el
+   paso 0). Para la prueba piloto bastan ~10–15 min; para la versión
    final, cuanto más mejor (30–60 min).
 2. **Cortar y transcribir**: `./venv/bin/python voz_bmo/preparar.py`
    (frases de 1–12 s con Silero VAD; texto con Whisper). Se puede volver a correr al agregar

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Paso 1: corta en frases el audio de BMO y transcribe cada frase.
 
-Entrada: `voz_bmo/datos/crudo/` con el audio YA limpio (solo BMO, sin música ni efectos), en
-cualquier formato que lea ffmpeg (wav, mp3, m4a, ogg...).
+Entrada: `voz_bmo/datos/limpio/` (la voz ya separada por `separar_voz.py`) si existe; si no,
+`voz_bmo/datos/crudo/` (audio que ya viene sin música ni efectos). Cualquier formato que lea ffmpeg.
 
 Salida:
 - `voz_bmo/datos/clips/<origen>_NNNN.wav`: cada frase, 22050 Hz mono (lo que usa Piper).
@@ -30,6 +30,7 @@ if str(RAIZ) not in sys.path:
 
 DATOS = RAIZ / "voz_bmo" / "datos"
 CRUDO = DATOS / "crudo"
+LIMPIO = DATOS / "limpio"
 CLIPS = DATOS / "clips"
 CLIPS16 = DATOS / "clips16k"
 TRANSCRIPCIONES = DATOS / "transcripciones.json"
@@ -120,10 +121,12 @@ def main():
     from audio.fast_stt import FastWhisperSTT
     from audio.vad import SileroVAD
 
-    archivos = sorted(p for p in CRUDO.glob("*") if p.suffix.lower() in EXTENSIONES)
+    entrada = LIMPIO if any(p.suffix.lower() in EXTENSIONES for p in LIMPIO.glob("*")) else CRUDO
+    archivos = sorted(p for p in entrada.glob("*") if p.suffix.lower() in EXTENSIONES)
     if not archivos:
-        print(f"No hay audio en {CRUDO}. Pon ahí los clips de BMO ya limpios y vuelve a correr.")
+        print(f"No hay audio en {LIMPIO} ni en {CRUDO}.")
         return
+    print(f"Leyendo de {entrada.name}/")
     CLIPS.mkdir(parents=True, exist_ok=True)
     CLIPS16.mkdir(parents=True, exist_ok=True)
     trans = json.loads(TRANSCRIPCIONES.read_text(encoding="utf-8")) if TRANSCRIPCIONES.exists() else {}
