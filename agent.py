@@ -84,8 +84,11 @@ import audio.fast_wakeword as wakeword
 from audio.fast_wakeword import WakeWordFeeder
 from audio.wakeword_head import DetectorCabeza
 from audio.bus import AudioBus
-from audio.endpointing import EnergyEndpointer, cargar_endpointer_vad
-from core.turnos import texto_para_memoria
+from audio.endpointing import EnergyEndpointer, cargar_endpointer_vad, FRAME_MS
+from audio.vad import SileroVAD
+from audio.barge_in import BargeInWatcher
+from core.turnos import BargeInDecider, elegir_disparador, texto_para_memoria
+import math
 import audio.fast_recorder as recorder
 import audio.fast_tts as fast_tts
 import audio.tts_piper as tts_piper
@@ -189,6 +192,16 @@ DEFAULT_CONFIG = {
     "turn_threshold": 0.5,
     # Silencio máximo tras la voz: cierra aunque Smart Turn diga que el turno sigue abierto (ms).
     "turn_max_silence_ms": 1200,
+    # Interrupción mientras BMO habla: "off", "solo_wakeword" (decir «bmo» corta),
+    # "audifonos" (además, voz sostenida) o "parlantes" (voz sostenida, más exigente).
+    "barge_in": "solo_wakeword",
+    # Tiempos del ducking: bajar el volumen, confirmar la voz y restaurarlo si no era nada (ms).
+    "barge_in_duck_ms": 150,
+    "barge_in_restore_ms": 800,
+    # Voz sostenida para confirmar el corte (ms). None = automático: 350 ms, o 500 ms en "parlantes".
+    "barge_in_confirm_ms": None,
+    # Tras una respuesta, escuchar sin wake word durante estos segundos (0 = desactivado).
+    "follow_up_seconds": 6,
     # Guarda los ~2 s de audio de cada activación en esta carpeta (ignorada
     # por git). Las falsas se mueven a benchmarks/wakeword/falsas/ y se
     # reentrena: así aprende de sus errores. "" = no guardar.
@@ -505,6 +518,9 @@ class BotGUI:
         # Ganancia del TTS (ducking durante un posible barge-in) y lo dicho en el turno actual.
         self.tts_gain = 1.0
         self.dicho_en_turno = []
+        # Vigilante de barge-in (None = desactivado) y si la última vuelta dejó respuesta.
+        self.barge_watcher = None
+        self._hubo_respuesta = False
         self.current_audio_process = None 
         self.exiting = False
 
@@ -614,6 +630,8 @@ class BotGUI:
         # hilo mientras el otro está bloqueado en stream.read() causa un segfault
         # (condición de carrera a nivel de PortAudio/C). El sd.stop() de abajo queda
         # solo como red de seguridad.
+        if self.barge_watcher is not None:
+            self.barge_watcher.stop()
         if self.audio_bus is not None:
             self.audio_bus.stop()
         time.sleep(0.2)
@@ -882,14 +900,27 @@ class BotGUI:
                     and time.time() < self.pending_confirmation_expiry
                 )
 
-                if awaiting_confirmation:
+                evento_barge = self.barge_watcher is not None and self.barge_watcher.evento.is_set()
+                disparo = elegir_disparador(
+                    awaiting_confirmation,
+                    evento_barge,
+                    float(CURRENT_CONFIG.get("follow_up_seconds", 0) or 0),
+                    self._hubo_respuesta,
+                )
+                if disparo == "CONFIRM":
                     if self.exiting:
                         break
-                    # Skip the wake word entirely: we just asked a yes/no
-                    # question, so go straight back to listening for the
-                    # reply instead of making the user say "bmo" again.
+                    # Sin wake word: acabamos de preguntar sí/no.
                     trigger_source = "CONFIRM"
+                elif disparo == "BARGE":
+                    # El vigilante ya interrumpió la respuesta: escuchar de inmediato.
+                    self.barge_watcher.evento.clear()
+                    self.interrupted.clear()
+                    trigger_source = "BARGE"
+                elif disparo == "FOLLOW":
+                    trigger_source = "FOLLOW"
                 else:
+                    self._hubo_respuesta = False
                     trigger_source = self.detect_wake_word_or_ptt()
                     if trigger_source == "EXIT" or self.exiting:
                         break
@@ -901,24 +932,32 @@ class BotGUI:
                 if trigger_source == "CONFIRM":
                     remaining = max(0, int(self.pending_confirmation_expiry - time.time()))
                     self.set_state(BotStates.LISTENING, f"¡Confirma! (~{remaining}s)")
+                elif trigger_source == "FOLLOW":
+                    self.set_state(BotStates.LISTENING, "Te sigo escuchando...")
                 else:
                     self.set_state(BotStates.LISTENING, "¡Te escucho!")
                 
                 self.turn_latency = TurnLatency()
                 self.dicho_en_turno = []
+                self.tts_gain = 1.0
                 audio_file = None
                 if trigger_source == "PTT":
                     audio_file = self.record_voice_ptt()
                 else:
-                    no_speech_timeout = (
-                        float(self.CONFIRMATION_WINDOW_SECONDS)
-                        if trigger_source == "CONFIRM"
-                        else float(CURRENT_CONFIG.get("no_speech_timeout", 4.5))
-                    )
-                    audio_file = self.record_voice_adaptive(no_speech_timeout=no_speech_timeout)
+                    if trigger_source == "CONFIRM":
+                        no_speech_timeout = float(self.CONFIRMATION_WINDOW_SECONDS)
+                    elif trigger_source == "FOLLOW":
+                        no_speech_timeout = float(CURRENT_CONFIG.get("follow_up_seconds", 6) or 6)
+                    else:
+                        no_speech_timeout = float(CURRENT_CONFIG.get("no_speech_timeout", 4.5))
+                    # El BARGE ya trae el inicio de la voz en el búfer: pre-roll más largo.
+                    preroll_s = (self._barge_confirm_ms() / 1000.0 + 0.5) if trigger_source == "BARGE" else 0.3
+                    audio_file = self.record_voice_adaptive(
+                        no_speech_timeout=no_speech_timeout, preroll_s=preroll_s)
                 
                 if not audio_file: 
                     self.set_state(BotStates.IDLE, "No escuché nada.")
+                    self._hubo_respuesta = False
                     self.turn_latency = None
                     continue
                 
@@ -936,13 +975,19 @@ class BotGUI:
                 marcar(self, "stt_listo")
                 if not user_text or self._is_junk_transcription(user_text):
                     self.set_state(BotStates.IDLE, "No entendí eso.")
+                    self._hubo_respuesta = False
                     self.turn_latency = None
                     continue
                 
                 self.append_to_text(f"YOU: {user_text}")
                 self.interrupted.clear()
                 self.chat_and_respond(user_text, img_path=None)
+                self._hubo_respuesta = True
                 self.wait_for_tts()
+                if self.interrupted.is_set() or (
+                    self.barge_watcher is not None and self.barge_watcher.evento.is_set()
+                ):
+                    self._ajustar_memoria_por_interrupcion()
                 if self.turn_latency is not None:
                     print(self.turn_latency.linea_log(), flush=True)
                 self.turn_latency = None
@@ -1009,10 +1054,64 @@ class BotGUI:
         whisper_thread.join()
         piper_thread.join()
         self._iniciar_bus_audio()
+        self._iniciar_barge_in()
         # Precarga Smart Turn y deja el aviso de fallback (si falta un modelo) al arrancar.
         self._crear_endpointer(float(CURRENT_CONFIG.get("no_speech_timeout", 4.5)))
         self.play_sound(self.get_random_sound(greeting_sounds_dir))
         print("Models loaded.", flush=True)
+
+    def _barge_confirm_ms(self):
+        """Voz sostenida para confirmar un corte: configurable; automático según el modo."""
+        valor = CURRENT_CONFIG.get("barge_in_confirm_ms")
+        if valor is not None:
+            return float(valor)
+        return 500.0 if CURRENT_CONFIG.get("barge_in") == "parlantes" else 350.0
+
+    def _nuevo_modelo_wake(self):
+        """Un modelo de wake word nuevo (estado propio) para el vigilante de barge-in."""
+        try:
+            if isinstance(self.oww_model, DetectorCabeza):
+                return DetectorCabeza.cargar(CURRENT_CONFIG.get("wake_word_head"),
+                                             frames=CURRENT_CONFIG.get("wake_word_frames"))
+            try:
+                return Model(wakeword_model_paths=[WAKE_WORD_MODEL])
+            except TypeError:
+                return Model(wakeword_models=[WAKE_WORD_MODEL])
+        except Exception as e:
+            print(f"[BARGE-IN] No se pudo crear el modelo de wake word del vigilante: {e}", flush=True)
+            return None
+
+    def _iniciar_barge_in(self):
+        """Arranca el vigilante de barge-in si hay bus y el modo no es "off"."""
+        modo = str(CURRENT_CONFIG.get("barge_in", "solo_wakeword"))
+        if modo == "off":
+            return
+        if self.audio_bus is None:
+            print("[BARGE-IN] Sin bus de audio; barge-in desactivado.", flush=True)
+            return
+        vad = None
+        if modo in ("audifonos", "parlantes"):
+            ruta_vad = CURRENT_CONFIG.get("vad_model", "models/silero_vad.onnx")
+            if os.path.exists(ruta_vad):
+                vad = SileroVAD(ruta_vad, threshold=CURRENT_CONFIG.get("vad_threshold", 0.5))
+            else:
+                print(f"[BARGE-IN] Falta {ruta_vad}; bajo a solo_wakeword.", flush=True)
+                modo = "solo_wakeword"
+        feeder = None
+        if self.oww_model is not None:
+            modelo = self._nuevo_modelo_wake()
+            if modelo is not None:
+                feeder = WakeWordFeeder(modelo, self.wake_threshold)
+        def frames(ms):
+            return max(1, math.ceil(float(ms) / FRAME_MS))
+        decider = BargeInDecider(
+            duck_frames=frames(CURRENT_CONFIG.get("barge_in_duck_ms", 150)),
+            confirm_frames=frames(self._barge_confirm_ms()),
+            restore_frames=frames(CURRENT_CONFIG.get("barge_in_restore_ms", 800)),
+        )
+        self.barge_watcher = BargeInWatcher(self, self.audio_bus, modo, vad, feeder, decider)
+        self.barge_watcher.start()
+        print(f"[BARGE-IN] Modo '{modo}' activo.", flush=True)
 
     def _iniciar_bus_audio(self):
         """Abre el AudioBus si `audio_bus` está activo; si falla, se queda con el camino anterior."""
@@ -1056,12 +1155,12 @@ class BotGUI:
         return wakeword.detect_wake_word_or_ptt(self, INPUT_DEVICE_NAME, CURRENT_CONFIG, self.wake_threshold)
 
 
-    def record_voice_adaptive(self, filename="input.wav", no_speech_timeout=None):
+    def record_voice_adaptive(self, filename="input.wav", no_speech_timeout=None, preroll_s=0.3):
         if self.audio_bus is not None:
             nst = float(no_speech_timeout if no_speech_timeout is not None
                         else CURRENT_CONFIG.get("no_speech_timeout", 4.5))
             return recorder.record_from_bus(self, self.audio_bus, self._crear_endpointer(nst),
-                                            CURRENT_CONFIG, filename)
+                                            CURRENT_CONFIG, filename, preroll_s=preroll_s)
         return recorder.record_voice_adaptive(
             self,
             INPUT_DEVICE_NAME,
