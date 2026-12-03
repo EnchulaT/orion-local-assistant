@@ -1,5 +1,6 @@
 """Grabación optimizada: caché de sample rate, VAD con detección de inicio de voz, recorte de silencio, downsample a 16kHz y ACK asíncrono."""
 import math
+import queue
 import time
 import wave
 
@@ -8,6 +9,7 @@ import scipy.signal
 import sounddevice as sd
 
 from audio.device_utils import choose_input_samplerate
+from audio.endpointing import FIN, FRAME_S, SIN_VOZ
 from audio.fast_tts import play_sound_async
 from core.latency import marcar
 from core.timing import step_timer
@@ -202,3 +204,70 @@ def save_audio_buffer(ctx, buffer, filename, samplerate=16000):
         wf.writeframes(pcm16.tobytes())
     play_sound_async(ctx, ctx.get_random_sound(ACK_SOUNDS_DIR))
     return filename
+
+
+def record_from_bus(ctx, bus, endpointer, config, filename="input.wav", preroll_s=0.3):
+    """Graba desde el `AudioBus` hasta el fin de turno que decida `endpointer`.
+
+    Corta en FIN (silencio tras la voz), SIN_VOZ, `ctx.exiting` o `max_record_time`.
+    Devuelve la ruta del WAV, o None si no hubo voz.
+    """
+    max_frames = max(1, int(float(config.get("max_record_time", 15.0)) / FRAME_S))
+    frames = []
+    estado = None
+    q = bus.subscribe(preroll_s=preroll_s)
+    try:
+        with step_timer("Grabación (bus)"):
+            while not ctx.exiting and len(frames) < max_frames:
+                try:
+                    frame = q.get(timeout=0.1)
+                except queue.Empty:
+                    continue
+                frames.append(frame)
+                estado = endpointer.feed(frame)
+                if estado in (FIN, SIN_VOZ):
+                    break
+    finally:
+        bus.unsubscribe(q)
+
+    if estado == FIN:
+        ahora = time.monotonic()
+        marcar(ctx, "fin_habla", t=ahora - (len(frames) - 1 - endpointer.ultima_voz) * FRAME_S)
+        marcar(ctx, "fin_turno")
+
+    if endpointer.primer_voz is None or endpointer.ultima_voz is None:
+        print("[AUDIO] No se detectó voz; omitiendo transcripción.", flush=True)
+        return None
+
+    # Recorta con 8 frames (256 ms) de margen antes de la voz y 6 (192 ms) después.
+    ini = max(0, endpointer.primer_voz - 8)
+    fin = min(len(frames), endpointer.ultima_voz + 7)
+    audio = np.concatenate(frames[ini:fin]).reshape(-1, 1).astype(np.float32)
+    return save_audio_buffer(ctx, [audio], filename, 16000)
+
+
+def record_voice_ptt_bus(ctx, bus, filename="input.wav"):
+    """PTT desde el `AudioBus`: junta frames mientras `ctx.recording_active` esté activo."""
+    frames = []
+    q = bus.subscribe(preroll_s=0.3)
+    try:
+        with step_timer("Grabación PTT (bus)"):
+            while ctx.recording_active.is_set() and not ctx.exiting:
+                try:
+                    frames.append(q.get(timeout=0.05))
+                except queue.Empty:
+                    pass
+            while True:  # vacía lo que quedó en la cola al soltar la tecla
+                try:
+                    frames.append(q.get_nowait())
+                except queue.Empty:
+                    break
+    finally:
+        bus.unsubscribe(q)
+
+    marcar(ctx, "fin_habla")
+    marcar(ctx, "fin_turno")
+    if not frames:
+        return None
+    audio = np.concatenate(frames).reshape(-1, 1).astype(np.float32)
+    return save_audio_buffer(ctx, [audio], filename, 16000)
