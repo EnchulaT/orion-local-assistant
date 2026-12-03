@@ -5,6 +5,7 @@ import time
 import subprocess
 import contextlib
 from pathlib import Path
+from core.alucinaciones import es_alucinacion
 
 try:
     import requests
@@ -35,14 +36,6 @@ DEFAULT_WHISPER_SERVER_PUBLIC_DIR = str(REPO_ROOT / "whisper.cpp/examples/server
 DEFAULT_WHISPER_SERVER_HOST = "127.0.0.1"
 DEFAULT_WHISPER_SERVER_PORT = 8178
 DEFAULT_WHISPER_SERVER_STARTUP_TIMEOUT = 45.0
-
-# Hallucinations filter
-WHISPER_HALLUCINATIONS = {
-    "suscribete", "suscribete al canal", "suscribanse",
-    "gracias por ver", "gracias por ver el video",
-    "like y suscribete", "no olvides suscribirte",
-}
-
 
 @contextlib.contextmanager
 def _step_timer(label):
@@ -238,7 +231,7 @@ class WhisperSTT:
         alnum = re.sub(r"[^\w]", "", stripped, flags=re.UNICODE)
         normalized = unicodedata.normalize("NFKD", alnum.lower())
         normalized = "".join(c for c in normalized if not unicodedata.combining(c))
-        if normalized in WHISPER_HALLUCINATIONS:
+        if es_alucinacion(stripped):
             return True
         if normalized in {"si", "no", "ok"}:
             return False

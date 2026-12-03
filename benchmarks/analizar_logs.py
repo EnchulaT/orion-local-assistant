@@ -9,9 +9,14 @@ import json
 import re
 import statistics
 import sys
-import unicodedata
 from collections import Counter
 from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+if str(RAIZ) not in sys.path:
+    sys.path.insert(0, str(RAIZ))
+
+from core.alucinaciones import es_alucinacion, normalizar  # noqa: E402
 
 CAMPOS_LAT = ("fin_turno", "stt_listo", "llm_primer_token", "tts_primer_audio")
 # Verbos con los que se dan comandos: una frase corta con uno de ellos no es sospechosa.
@@ -19,28 +24,11 @@ VERBOS_COMANDO = {
     "abre", "pon", "prende", "apaga", "sube", "baja", "busca", "reproduce", "dime", "investiga",
     "enciende", "abrir", "podrias", "podria", "cuentame", "dame", "explicame", "que", "cual", "cuanto", "cuanta", "como",
 }
-# Frases típicas de alucinación de whisper con audio casi vacío (sin tildes ni signos).
-FRASES_ALUCINADAS = (
-    "suscribete", "gracias por ver", "no olvides suscribirte", "all right", "thank you",
-    "cuales son las que se han", "subtitulos realizados por",
-)
-
-
-def normalizar(texto):
-    sin_tildes = "".join(c for c in unicodedata.normalize("NFKD", texto.lower())
-                         if not unicodedata.combining(c))
-    return re.sub(r"[^\w\s]", " ", sin_tildes).split()
-
 
 def es_sospechosa(texto):
     """True si la transcripción parece una alucinación de whisper."""
-    palabras = normalizar(texto)
-    if not palabras:
-        return True
-    plano = " ".join(palabras)
-    if any(frase in plano for frase in FRASES_ALUCINADAS):
-        return True
-    if any(n >= 3 for n in Counter(palabras).values()):
+    palabras = normalizar(texto).split()
+    if not palabras or es_alucinacion(texto):
         return True
     return len(palabras) <= 3 and not (set(palabras) & VERBOS_COMANDO)
 

@@ -414,6 +414,7 @@ def check_tool_support_at_startup(model_name):
 check_tool_support_at_startup(TEXT_MODEL)
 
 
+from core.alucinaciones import es_alucinacion
 from llm.modelos import aviso_modelo_ausente, es_modelo_ausente, modelo_instalado
 
 
@@ -914,16 +915,6 @@ class BotGUI:
         return tools.system_tools.execute_confirmed_system_action(action_name)
 
 
-    # Stock phrases whisper.cpp hallucinates on silence/near-silent audio
-    # (trained on YouTube data, so this is its go-to filler). These show up
-    # verbatim when the mic captures mostly dead air, e.g. while waiting on
-    # a confirmation reply — treat them as if nothing was heard at all.
-    _WHISPER_HALLUCINATIONS = {
-        "suscribete", "suscribete al canal", "suscribanse",
-        "gracias por ver", "gracias por ver el video",
-        "like y suscribete", "no olvides suscribirte",
-    }
-
     @staticmethod
     def _is_junk_transcription(text):
         """Filters common whisper.cpp non-speech artifacts ([Música],
@@ -940,7 +931,7 @@ class BotGUI:
         alnum = re.sub(r"[^\w]", "", stripped, flags=re.UNICODE)
         normalized = unicodedata.normalize("NFKD", alnum.lower())
         normalized = "".join(c for c in normalized if not unicodedata.combining(c))
-        if normalized in BotGUI._WHISPER_HALLUCINATIONS:
+        if es_alucinacion(stripped):
             return True
         # Short answers like "sí"/"no" are valid despite being under the
         # general junk-length threshold below — don't let a 2-letter reply
