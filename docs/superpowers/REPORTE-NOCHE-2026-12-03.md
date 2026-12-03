@@ -80,3 +80,4 @@ Sugerencia para la próxima sesión, de mayor a menor impacto: bloque 4, luego b
 ## Continuación (Sonnet)
 
 Plan: `docs/superpowers/plans/2026-12-03-continuacion-sonnet.md`. Avance:
+- Paso 1 (investigación guardada en `docs/investigacion/`): hecho.
