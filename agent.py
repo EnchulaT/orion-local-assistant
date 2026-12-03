@@ -121,7 +121,9 @@ DEFAULT_CONFIG = {
     "tts_first_chunk_words": 6,
     # Si el LLM no empezó a hablar en estos ms (y no pidió un tool), BMO dice una frase corta
     # de espera ("A ver…"). Solo en la llamada que decide tools. 0 = desactivado.
-    "bridge_after_ms": 600,
+    # Apagado por defecto: el LLM casi siempre tarda más de 600 ms, así que sonaba en cada
+    # turno y se mezclaba con los sonidos de «pensando» (al usuario le resultó fastidioso).
+    "bridge_after_ms": 0,
     # Motor de STT: "whisper" o "parakeet" (sherpa-onnx, CPU). Con Parakeet, whisper-server
     # sigue arrancando como respaldo y para los turnos de confirmación (usan prompt).
     "stt_engine": "whisper",

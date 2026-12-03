@@ -245,7 +245,7 @@ Claves del modo «tiempo real» (todas con comentario en `DEFAULT_CONFIG`):
 | `barge_in` | `"off"` | Interrumpir a BMO mientras habla (`solo_wakeword`, `audifonos`, `parlantes`). Con parlantes necesita `aec_enabled`: si no, BMO se oye y se interrumpe solo |
 | `follow_up_seconds` | `0` | Escuchar sin wake word tras responder. Apagado: con TV o gente en casa, BMO les responde |
 | `tts_first_chunk_words` | `6` | El primer fragmento puede cortarse en una coma para hablar antes |
-| `bridge_after_ms` | `600` | Frase de espera («A ver…») si el LLM tarda |
+| `bridge_after_ms` | `0` | Frase de espera («A ver…») si el LLM tarda. Apagada: sonaba en cada turno, encima de los sonidos de «pensando» |
 | `voice_speaker` | `null` | Hablante en voces Piper multi-hablante |
 | `stt_engine` | `"whisper"` | `"parakeet"` para usar Parakeet (whisper queda de respaldo) |
 | `aec_enabled`, `output_device` | `false`, `null` | Cancelación de eco con PipeWire |
