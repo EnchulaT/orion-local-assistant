@@ -21,6 +21,9 @@ voz del actor de doblaje (Héctor Emmanuel Gómez, BMO en el doblaje latino desd
 4. **Exportar**: `./venv/bin/python voz_bmo/exportar.py` → `voz_bmo/datos/dataset_bmo.zip`.
 5. **Entrenar** en Google Colab con GPU: sube el zip a Drive (`bmo_voz/`) y abre
    `voz_bmo/entrenar_colab.ipynb` en Colab. Tu equipo no tiene GPU NVIDIA; en CPU tardaría días.
+   Si Colab se queda sin GPU («No se puede establecer conexión con el backend de la GPU»: cuota
+   gratuita agotada), usa `voz_bmo/entrenar_kaggle.ipynb` en Kaggle (~30 h de GPU por semana): sube
+   el zip como Dataset privado `bmo-voz` y sigue las instrucciones de su primera celda.
 6. **Usar**: copia `es_419-bmo-medium.onnx` y su `.json` a `piper/` y cambia `voice_model` en
    `config.json` (detalles al final del cuaderno).
 
