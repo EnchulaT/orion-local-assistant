@@ -1380,6 +1380,8 @@ class BotGUI:
         elif self.stt_parakeet is not None:
             motor = "Parakeet"
             texto = self.stt_parakeet.transcribe(filename)
+        if texto:
+            print(f"Heard ({motor}): '{texto}'", flush=True)
         if texto or motor is None:
             return texto or self.stt.transcribe(filename)
         pico_turno = self._pico_wav(filename)

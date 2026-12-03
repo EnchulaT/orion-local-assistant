@@ -10,7 +10,8 @@ Uso:
     ./venv/bin/python benchmarks/grabar_wakeword.py positivos --frase "bmo"
     ./venv/bin/python benchmarks/grabar_wakeword.py positivos --frase "oye bmo"
     ./venv/bin/python benchmarks/grabar_wakeword.py positivos --frase "hey bmo"
-    ./venv/bin/python benchmarks/grabar_wakeword.py parecidas
+    ./venv/bin/python benchmarks/grabar_wakeword.py parecidas                      # rimas en -imo/-ino, 3 veces
+    ./venv/bin/python benchmarks/grabar_wakeword.py parecidas --palabras "timo, cochino" --veces 5
     ./venv/bin/python benchmarks/grabar_wakeword.py ambiente --segundos 180
 
 Los clips quedan en benchmarks/wakeword/ (16 kHz, mono, 16 bits, con bloqueo de DC).
@@ -54,6 +55,17 @@ PARECIDAS = [
     "primo", "vamos", "bueno", "mono", "Vimo", "me lo", "bimbo", "Beto", "ven aquí",
     "oye Beto", "oye mono", "hey amigo", "BMW", "bebé", "memo", "Simón",
 ]
+# Palabras en -imo/-ino que dispararon a BMO en uso real (2026-12-03, frente a la TV).
+PARECIDAS_RIMA = [
+    "primo", "timo", "cochino", "pueblerino", "mismo", "mínimo", "camino", "vecino", "pepino",
+    "destino", "chino", "fino", "Tino", "Mimo", "Bimbo", "vino", "molino", "padrino",
+]
+
+
+def lista_parecidas(palabras=None, veces=1):
+    """Textos a grabar en modo parecidas: `palabras` («a, b, c») o la lista de rimas, `veces` cada una."""
+    base = [p.strip() for p in palabras.split(",") if p.strip()] if palabras else PARECIDAS_RIMA
+    return [(t, f"vez {k + 1} de {veces}" if veces > 1 else "") for t in base for k in range(max(1, veces))]
 
 
 def slug(texto):
@@ -121,7 +133,10 @@ def main():
     p = sub.add_parser("positivos")
     p.add_argument("--frase", required=True, help='lo que dices para despertar a BMO, ej. "oye bmo"')
     p.add_argument("--n", type=int, default=16, help="cuántos clips (por defecto 16)")
-    sub.add_parser("parecidas")
+    q = sub.add_parser("parecidas")
+    q.add_argument("--palabras", help='lista propia separada por comas, ej. "timo, cochino" '
+                                      '(por defecto: palabras en -imo/-ino)')
+    q.add_argument("--veces", type=int, default=3, help="cuántas veces cada palabra (por defecto 3)")
     a = sub.add_parser("ambiente")
     a.add_argument("--segundos", type=float, default=180.0)
     args = ap.parse_args()
@@ -135,7 +150,7 @@ def main():
         textos = [(args.frase, VARIACIONES[i % len(VARIACIONES)]) for i in range(args.n)]
         modo_clips(DIR_WAKE / "positivos" / slug(args.frase), textos, "Di", samplerate, dispositivo)
     elif args.modo == "parecidas":
-        modo_clips(DIR_WAKE / "parecidas", [(t, "") for t in PARECIDAS], "Di", samplerate, dispositivo)
+        modo_clips(DIR_WAKE / "parecidas", lista_parecidas(args.palabras, args.veces), "Di", samplerate, dispositivo)
     else:
         modo_ambiente(args.segundos, samplerate, dispositivo)
     print("\nListo.")

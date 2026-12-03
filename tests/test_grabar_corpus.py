@@ -47,3 +47,10 @@ def test_quitar_dc_vacio_no_falla():
     import numpy as np
     from benchmarks.grabar_corpus import quitar_dc
     assert len(quitar_dc(np.zeros(0, np.float32))) == 0
+
+
+def test_lista_parecidas():
+    from benchmarks.grabar_wakeword import PARECIDAS_RIMA, lista_parecidas
+    assert lista_parecidas("timo, cochino ,", 2) == [("timo", "vez 1 de 2"), ("timo", "vez 2 de 2"),
+                                                     ("cochino", "vez 1 de 2"), ("cochino", "vez 2 de 2")]
+    assert [t for t, _ in lista_parecidas(veces=1)] == PARECIDAS_RIMA
