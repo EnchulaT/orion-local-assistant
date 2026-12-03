@@ -110,6 +110,9 @@ DEFAULT_CONFIG = {
     "text_model": "gemma3:1b",
     "vision_model": "moondream",
     "voice_model": "piper/en_GB-semaine-medium.onnx",
+    # Hablante dentro de un modelo multi-hablante de Piper (int). None = el único hablante,
+    # o el por defecto del modelo. Ej.: es_ES-sharvard-medium tiene 1 = F (femenina).
+    "voice_speaker": None,
     "chat_memory": True,
     "chat_memory_turns": 2,
     "no_speech_timeout": 4.5,

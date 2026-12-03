@@ -173,7 +173,7 @@ def shutdown():
         _stop_piper_locked()
 
 
-def _synthesize_persistent(voice_model, clean_text):
+def _synthesize_persistent(voice_model, clean_text, speaker=None):
     """Sintetiza usando el proceso Piper persistente; devuelve (audio_int16, sample_rate) o None."""
     with _PIPER_LOCK:
         for attempt in range(2):
@@ -181,7 +181,10 @@ def _synthesize_persistent(voice_model, clean_text):
             if proc is None:
                 return None
             try:
-                proc.stdin.write(json.dumps({"text": clean_text}, ensure_ascii=False) + "\n")
+                payload = {"text": clean_text}
+                if speaker is not None:
+                    payload["speaker_id"] = int(speaker)
+                proc.stdin.write(json.dumps(payload, ensure_ascii=False) + "\n")
                 proc.stdin.flush()
                 wav_path = proc.stdout.readline().strip()
                 if not wav_path or not os.path.exists(wav_path):
@@ -204,10 +207,13 @@ def _synthesize_persistent(voice_model, clean_text):
     return None
 
 
-def _synthesize_oneshot(ctx, voice_model, clean_text):
+def _synthesize_oneshot(ctx, voice_model, clean_text, speaker=None):
     """Fallback one-shot con --output-raw si el modo persistente falla."""
+    args = ["./piper/piper", "--model", voice_model, "--output-raw", "--quiet"]
+    if speaker is not None:
+        args += ["--speaker", str(int(speaker))]
     proc = subprocess.Popen(
-        ["./piper/piper", "--model", voice_model, "--output-raw", "--quiet"],
+        args,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
@@ -249,12 +255,13 @@ def speak(ctx, config, text):
 
     print(f"[PIPER SPEAKING] '{clean}'", flush=True)
     voice_model = config.get("voice_model", "piper/en_GB-semaine-medium.onnx")
+    speaker = config.get("voice_speaker")
 
     try:
         with step_timer("TTS (Piper, síntesis + reproducción)"):
-            synth = _synthesize_persistent(voice_model, clean)
+            synth = _synthesize_persistent(voice_model, clean, speaker)
             if synth is None:
-                synth = _synthesize_oneshot(ctx, voice_model, clean)
+                synth = _synthesize_oneshot(ctx, voice_model, clean, speaker)
             audio_int16, src_rate = synth
             if len(audio_int16) == 0 or ctx.interrupted.is_set():
                 return
