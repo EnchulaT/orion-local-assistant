@@ -122,6 +122,10 @@ DEFAULT_CONFIG = {
     # Si el LLM no empezó a hablar en estos ms (y no pidió un tool), BMO dice una frase corta
     # de espera ("A ver…"). Solo en la llamada que decide tools. 0 = desactivado.
     "bridge_after_ms": 600,
+    # Motor de STT: "whisper" o "parakeet" (sherpa-onnx, CPU). Con Parakeet, whisper-server
+    # sigue arrancando como respaldo y para los turnos de confirmación (usan prompt).
+    "stt_engine": "whisper",
+    "parakeet_dir": "models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
     "chat_memory": True,
     "chat_memory_turns": 2,
     "no_speech_timeout": 4.5,
@@ -573,6 +577,8 @@ class BotGUI:
         # cae a whisper-cli por turno mientras tanto.
         self.config = CURRENT_CONFIG
         self.stt = FastWhisperSTT(CURRENT_CONFIG)
+        # Parakeet (opcional, stt_engine="parakeet"): se carga en warm_up_logic, fuera del hilo de la GUI.
+        self.stt_parakeet = None
         # Bus de audio compartido (None = camino anterior). Lo crea warm_up_logic().
         self.audio_bus = None
         self.wake_feeder = None
@@ -1100,6 +1106,7 @@ class BotGUI:
         piper_thread.join()
         self._iniciar_bus_audio()
         self._iniciar_barge_in()
+        self._cargar_parakeet()
         # Precarga Smart Turn y deja el aviso de fallback (si falta un modelo) al arrancar.
         self._crear_endpointer(float(CURRENT_CONFIG.get("no_speech_timeout", 4.5)))
         self.play_sound(self.get_random_sound(greeting_sounds_dir))
@@ -1219,8 +1226,30 @@ class BotGUI:
             return recorder.record_voice_ptt_bus(self, self.audio_bus, filename)
         return recorder.record_voice_ptt(self, INPUT_DEVICE_NAME, CURRENT_CONFIG, filename)
 
+    def _cargar_parakeet(self):
+        """Carga Parakeet si stt_engine lo pide; si falta el modelo o falla, se queda con whisper."""
+        if CURRENT_CONFIG.get("stt_engine") != "parakeet":
+            return
+        ruta = CURRENT_CONFIG.get("parakeet_dir") or ""
+        if not os.path.isdir(ruta):
+            print(f"[STT] Falta {ruta}; usando whisper.", flush=True)
+            return
+        try:
+            from audio.stt_parakeet import ParakeetSTT
+            with step_timer("Carga de Parakeet"):
+                self.stt_parakeet = ParakeetSTT(ruta)
+            print("[STT] Parakeet activo (whisper queda de respaldo).", flush=True)
+        except Exception as e:
+            print(f"[STT] No se pudo cargar Parakeet ({e}); usando whisper.", flush=True)
+            self.stt_parakeet = None
+
     def transcribe_audio(self, filename, prompt_override=None):
-        """Transcribe un archivo de audio a través de WhisperSTT."""
+        """Transcribe con Parakeet si está activo; whisper para confirmaciones (prompt) y de respaldo."""
+        if self.stt_parakeet is not None and not prompt_override:
+            texto = self.stt_parakeet.transcribe(filename)
+            if texto:
+                return texto
+            print("[STT] Parakeet no devolvió texto; reintento con whisper.", flush=True)
         return self.stt.transcribe(filename, prompt_override=prompt_override)
 
 
