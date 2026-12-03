@@ -214,7 +214,9 @@ def handle_set_timer(args=None, context=None):
 
     def _fire():
         msg = f"¡Se acabó el timer{f' de {label}' if label else ''}!"
-        if context and hasattr(context, "tts_queue") and hasattr(context, "tts_queue_lock"):
+        if context is not None and hasattr(context, "avisos"):
+            context.avisos.avisar(msg)  # espera si BMO está en medio de un turno
+        elif context and hasattr(context, "tts_queue") and hasattr(context, "tts_queue_lock"):
             with context.tts_queue_lock:
                 context.tts_queue.append(msg)
             if hasattr(context, "play_sound") and hasattr(context, "get_random_sound"):

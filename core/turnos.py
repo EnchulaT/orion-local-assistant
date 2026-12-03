@@ -105,3 +105,39 @@ class BargeInDecider:
             self.reset()
             return "restaurar"
         return "nada"
+
+
+class BuzonAvisos:
+    """Avisos que no vienen de un turno (p. ej. «¡Se acabó el timer!», desde otro hilo).
+
+    Fuera de un turno se dicen de inmediato con `decir(msg)`. Dentro de un turno (grabando,
+    pensando o respondiendo) esperan a `terminar_turno()`: antes el timer hablaba encima de la
+    grabación y su audio contaba como primer audio del turno ([LAT] negativo).
+    """
+
+    def __init__(self, decir):
+        import threading
+        self._decir = decir
+        self._candado = threading.Lock()
+        self._en_turno = False
+        self._pendientes = []
+
+    def avisar(self, msg):
+        with self._candado:
+            if self._en_turno:
+                self._pendientes.append(msg)
+                return
+        self._decir(msg)
+
+    def empezar_turno(self):
+        with self._candado:
+            self._en_turno = True
+
+    def terminar_turno(self):
+        """Cierra el turno y dice los avisos pendientes. Devuelve cuántos había."""
+        with self._candado:
+            self._en_turno = False
+            pendientes, self._pendientes = self._pendientes, []
+        for msg in pendientes:
+            self._decir(msg)
+        return len(pendientes)

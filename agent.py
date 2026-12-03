@@ -89,7 +89,7 @@ from audio.bus import AudioBus
 from audio.endpointing import EnergyEndpointer, cargar_endpointer_vad, FRAME_MS
 from audio.vad import SileroVAD
 from audio.barge_in import BargeInWatcher
-from core.turnos import (BargeInDecider, elegir_disparador, elegir_frase_puente, preroll_para,
+from core.turnos import (BargeInDecider, BuzonAvisos, elegir_disparador, elegir_frase_puente, preroll_para,
                          pico, respaldo_permitido, texto_para_memoria)
 from audio.frases_cache import FRASES_PUENTE
 from core.text_split import dividir_para_tts
@@ -637,7 +637,9 @@ class BotGUI:
         self.turn_latency = None
         
         self.tts_queue = []          
-        self.tts_queue_lock = threading.Lock() 
+        self.tts_queue_lock = threading.Lock()
+        # Avisos de otros hilos (timer): si llegan en medio de un turno, se dicen al terminarlo.
+        self.avisos = BuzonAvisos(self._decir_aviso) 
         self.tts_thread = None       
         self.tts_active = threading.Event()
         # Ganancia del TTS (ducking durante un posible barge-in) y lo dicho en el turno actual.
@@ -1004,6 +1006,9 @@ class BotGUI:
             self.tts_thread.start()
             
             while True:
+                # Fin del turno anterior: los avisos que llegaron mientras tanto (timer) se dicen ya.
+                if self.avisos.terminar_turno():
+                    self.wait_for_tts()
                 # Si una ventana de confirmación acaba de cerrarse sin respuesta,
                 # límpiala AQUÍ en vez de dejarla colgada. Antes de este fix,
                 # un self.pending_confirmation vencido se quedaba activo y
@@ -1064,6 +1069,7 @@ class BotGUI:
                         self.set_state(BotStates.IDLE, "Reiniciando...")
                         continue
 
+                self.avisos.empezar_turno()
                 if trigger_source == "CONFIRM":
                     remaining = max(0, int(self.pending_confirmation_expiry - time.time()))
                     self.set_state(BotStates.LISTENING, f"¡Confirma! (~{remaining}s)")
@@ -1352,6 +1358,12 @@ class BotGUI:
         except Exception as e:
             print(f"[STT] No se pudo cargar {motor} ({e}); usando whisper.", flush=True)
             self.stt_parakeet = self.stt_nemotron = None
+
+    def _decir_aviso(self, msg):
+        """Dice un aviso fuera de turno: sonido de atención y el texto por la cola del TTS."""
+        with self.tts_queue_lock:
+            self.tts_queue.append(msg)
+        self.play_sound(self.get_random_sound(ack_sounds_dir))
 
     def _descartar_oyente(self):
         oyente, self._oyente_stt = self._oyente_stt, None

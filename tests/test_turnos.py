@@ -74,3 +74,28 @@ def test_respaldo_solo_si_el_turno_tiene_nivel():
 def test_respaldo_siempre_con_compuerta_apagada():
     assert respaldo_permitido(0.0, 0)
     assert respaldo_permitido(0.0, None)
+
+
+# --- Avisos (timer) que llegan en medio de un turno (log 2026-12-03 12:40) ---
+from core.turnos import BuzonAvisos
+
+
+def test_aviso_fuera_de_turno_se_dice_ya():
+    dichos = []
+    b = BuzonAvisos(dichos.append)
+    b.avisar("¡Se acabó el timer!")
+    assert dichos == ["¡Se acabó el timer!"]
+
+
+def test_aviso_en_turno_espera_al_final():
+    dichos = []
+    b = BuzonAvisos(dichos.append)
+    b.empezar_turno()
+    b.avisar("uno")
+    b.avisar("dos")
+    assert dichos == []
+    assert b.terminar_turno() == 2
+    assert dichos == ["uno", "dos"]
+    assert b.terminar_turno() == 0
+    b.avisar("tres")
+    assert dichos == ["uno", "dos", "tres"]
