@@ -780,7 +780,8 @@ def test_cero_desactiva(): assert d("Bueno, la capital de Francia es París, una
   - `--etiqueta` va en el título de la salida.
 
 - [ ] **Paso 1:** implementa y corre `--help`.
-- [ ] **Paso 2 [USUARIO]:** con `ollama serve` normal: `./venv/bin/python benchmarks/benchmark_llm_ttft.py --etiqueta cpu > benchmarks/results/llm_cpu.md`. Luego reinicia Ollama con `OLLAMA_VULKAN=1 ollama serve` y repite con `--etiqueta vulkan`. Si esta versión de Ollama no usa Vulkan, anótalo en el archivo.
+- [ ] **Paso 2 [USUARIO]:** con `ollama serve` normal: `./venv/bin/python benchmarks/benchmark_llm_ttft.py --etiqueta cpu > benchmarks/results/llm_cpu.md`. Luego reinicia Ollama con `OLLAMA_VULKAN=1 OLLAMA_IGPU_ENABLE=1 ollama serve` (sin `OLLAMA_IGPU_ENABLE=1` Ollama descarta la Iris Xe en silencio y corre en CPU) y repite con `--etiqueta vulkan`. Comprueba con `ollama ps` que PROCESSOR diga `100% GPU`.
+- **No cambies `num_thread`** (sigue `max(4, cpu_count-4)` = 12): con el prompt real se midió 4 hilos 7,8 tok/s frente a 12 hilos 8,9 tok/s, y 4 hilos duplican el prefill en frío. El informe de `docs/BMO más rápido…md` recomienda 4 basándose en una medición con prompt corto que no aplica. Ya hay mediciones previas en `docs/superpowers/ESTADO-2026-12-02.md`; este script solo las deja reproducibles.
 - [ ] **Paso 3 [ALTO]:** muestra la comparación. Si Vulkan gana en tok/s y en TTFT, documenta en el README cómo arrancar Ollama así. Si en las corridas 2 a 5 `prompt_eval_count` no baja mucho frente a la corrida 1, el prefijo no se está reusando: reporta qué cambia entre turnos (`_recent_chat_context`, few-shots) antes de tocar nada.
 - [ ] **Paso 4: Commit:** `git add benchmarks && git commit -m "feat(benchmarks): TTFT y tok/s de granite en CPU vs Vulkan"`
 
