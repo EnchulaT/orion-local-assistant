@@ -204,7 +204,9 @@ DEFAULT_CONFIG = {
     # Voz sostenida para confirmar el corte (ms). None = automático: 350 ms, o 500 ms en "parlantes".
     "barge_in_confirm_ms": None,
     # Tras una respuesta, escuchar sin wake word durante estos segundos (0 = desactivado).
-    "follow_up_seconds": 6,
+    # Desactivado por defecto: en esta casa Silero oye «voz» (TV, gente) 4–10 veces por minuto
+    # en el ambiente, así que sin wake word BMO se pone a responderle a la TV en bucle.
+    "follow_up_seconds": 0,
     # Guarda los ~2 s de audio de cada activación en esta carpeta (ignorada
     # por git). Las falsas se mueven a benchmarks/wakeword/falsas/ y se
     # reentrena: así aprende de sus errores. "" = no guardar.
