@@ -38,3 +38,18 @@ Medido el 2026-12-03 (i5-12500H, CPU, 4 hilos para sherpa-onnx). Whisper salió 
   palabra si el audio empieza ya hablando.
 - **Nemotron 160 ms** (otra pasada, sin whisper): WER 0,179 y 0,76 s de latencia, porque no da abasto
   en tiempo real (cómputo 3,7 s por frase). Descartado.
+
+### Hotwords de sherpa-onnx con Nemotron (2026-12-03)
+
+Frases favorecidas: los comandos («abre univalle», «pon bad bunny en youtube», «abre youtube»…).
+Requieren `modified_beam_search` y un `bpe.vocab` generado de `tokens.txt` (el paquete no lo trae).
+
+| decodificación | WER |
+|---|---|
+| greedy (lo actual) | 0,099 |
+| beam (4 caminos) | 0,108 |
+| beam + hotwords, peso 1,5 | 0,110 |
+| beam + hotwords, peso 3 | 0,156 |
+
+No arreglan ninguno de los comandos difíciles («Abre un Ivalle», «Ahora YouTube», «pon bad bunny»
+vacío) y con más peso rompen otras frases. Descartado. (Medido con BMO corriendo a la vez.)

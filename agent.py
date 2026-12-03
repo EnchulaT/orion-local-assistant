@@ -11,6 +11,8 @@
 #  This project is a generic framework and includes no copyrighted assets.
 # =========================================================================
 
+import faulthandler
+faulthandler.enable()  # si el proceso muere por una señal (segfault), deja la traza de cada hilo en el log
 import tkinter as tk
 from tkinter import ttk
 from PIL import Image, ImageTk

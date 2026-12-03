@@ -32,6 +32,10 @@ def leer_wav_mono(filename):
 class NemotronSTT:
     def __init__(self, model_dir, num_threads=4, idioma=None):
         self.idioma = idioma
+        # Un solo hilo a la vez dentro del reconocedor: un transcriptor descartado puede seguir
+        # decodificando mientras empieza el turno siguiente, y sherpa-onnx no garantiza que eso
+        # sea seguro (hubo un segfault en la primera prueba en vivo, 2026-12-03).
+        self._candado = threading.Lock()
         import sherpa_onnx
         d = Path(model_dir)
         self._reconocedor = sherpa_onnx.OnlineRecognizer.from_transducer(
@@ -45,27 +49,31 @@ class NemotronSTT:
     # --- Streaming ---
     def iniciar(self):
         """Crea un stream nuevo para un turno."""
-        stream = self._reconocedor.create_stream()
+        with self._candado:
+            stream = self._reconocedor.create_stream()
         if self.idioma:
             stream.set_option("language", self.idioma)
         return stream
 
     def alimentar(self, stream, muestras, sr=FRECUENCIA):
         """Añade audio (float32 en [-1, 1]) y decodifica lo que ya esté listo."""
-        stream.accept_waveform(sr, np.asarray(muestras, dtype=np.float32))
-        while self._reconocedor.is_ready(stream):
-            self._reconocedor.decode_stream(stream)
+        with self._candado:
+            stream.accept_waveform(sr, np.asarray(muestras, dtype=np.float32))
+            while self._reconocedor.is_ready(stream):
+                self._reconocedor.decode_stream(stream)
 
     def parcial(self, stream):
         """Texto reconocido hasta ahora (puede cambiar al final)."""
-        return (self._reconocedor.get_result(stream) or "").strip()
+        with self._candado:
+            return (self._reconocedor.get_result(stream) or "").strip()
 
     def terminar(self, stream, sr=FRECUENCIA):
         """Cierra el stream y devuelve el texto final ('' si no hubo nada)."""
-        stream.accept_waveform(sr, np.zeros(int(sr * COLA_SILENCIO_S), np.float32))
-        stream.input_finished()
-        while self._reconocedor.is_ready(stream):
-            self._reconocedor.decode_stream(stream)
+        with self._candado:
+            stream.accept_waveform(sr, np.zeros(int(sr * COLA_SILENCIO_S), np.float32))
+            stream.input_finished()
+            while self._reconocedor.is_ready(stream):
+                self._reconocedor.decode_stream(stream)
         return self.parcial(stream)
 
     # --- Por archivo (misma interfaz que FastWhisperSTT) ---
@@ -97,6 +105,7 @@ class TranscriptorEnVivo:
         self._stream = stt.iniciar()
         self._cola = queue.Queue()
         self._error = None
+        self._descartado = False
         self._hilo = threading.Thread(target=self._trabajar, name="nemotron-en-vivo", daemon=True)
         self._hilo.start()
 
@@ -108,7 +117,7 @@ class TranscriptorEnVivo:
             muestras = self._cola.get()
             if muestras is None:
                 return
-            if self._error is None:
+            if self._error is None and not self._descartado:
                 try:
                     self._stt.alimentar(self._stream, muestras, self._sr)
                 except Exception as e:
@@ -130,4 +139,6 @@ class TranscriptorEnVivo:
             return None
 
     def descartar(self):
+        """Lo abandona: el hilo deja de decodificar lo que quede en la cola y termina."""
+        self._descartado = True
         self._cola.put(None)
