@@ -28,8 +28,13 @@ PREGUNTAS = [
 CORRIDAS = 5
 
 
+RAIZ = Path(__file__).resolve().parents[1]
+if str(RAIZ) not in sys.path:
+    sys.path.insert(0, str(RAIZ))
+
+
 def cargar_agente():
-    ruta = Path(__file__).resolve().parent.parent / "agent.py"
+    ruta = RAIZ / "agent.py"
     spec = importlib.util.spec_from_file_location("agent", ruta)
     agente = importlib.util.module_from_spec(spec)
     sys.modules["agent"] = agente
