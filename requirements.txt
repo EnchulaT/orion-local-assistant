@@ -11,3 +11,4 @@ requests
 trafilatura
 flask
 samsungtvws
+sherpa-onnx
