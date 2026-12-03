@@ -11,13 +11,14 @@ detectores, para que lo que se diga en otro estado no cuente como interrupción.
 import queue
 import threading
 
+from audio.wakeword_head import guardar_activacion
 from core.state import BotStates
 
 MODOS_VOZ = ("audifonos", "parlantes")
 
 
 class BargeInWatcher:
-    def __init__(self, ctx, bus, modo, vad, wake_feeder, decider):
+    def __init__(self, ctx, bus, modo, vad, wake_feeder, decider, carpeta_activaciones=""):
         self.ctx = ctx
         self.bus = bus
         self.modo = modo
@@ -27,6 +28,8 @@ class BargeInWatcher:
         self.evento = threading.Event()
         # Por qué se interrumpió la última vez: "wakeword" o "voz" (decide el pre-roll).
         self.motivo = None
+        # Audio de cada activación por wake word (para revisar falsas y reentrenar). "" = no guardar.
+        self.carpeta_activaciones = carpeta_activaciones
         self._parar = threading.Event()
         self._hilo = None
         self._q = None
@@ -61,6 +64,7 @@ class BargeInWatcher:
 
         if self.wake_feeder is not None and self.wake_feeder.feed(frame):
             self.motivo = "wakeword"
+            self._guardar_activacion()
             self.ctx.interrumpir("wakeword")
             self.evento.set()
             return
@@ -76,6 +80,17 @@ class BargeInWatcher:
             self.motivo = "voz"
             self.ctx.interrumpir("voz")
             self.evento.set()
+
+    def _guardar_activacion(self):
+        if not self.carpeta_activaciones:
+            return
+        try:
+            ruta = guardar_activacion(self.wake_feeder.oww_model, self.carpeta_activaciones,
+                                      self.wake_feeder.ultimo_puntaje)
+            if ruta:
+                print(f"[BARGE-IN] Activación guardada en {ruta}", flush=True)
+        except Exception as e:
+            print(f"[BARGE-IN] No se pudo guardar la activación: {e}", flush=True)
 
     def _reiniciar(self):
         self.decider.reset()

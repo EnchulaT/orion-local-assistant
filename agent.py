@@ -216,7 +216,9 @@ DEFAULT_CONFIG = {
     "turn_max_silence_ms": 1200,
     # Interrupción mientras BMO habla: "off", "solo_wakeword" (decir «bmo» corta),
     # "audifonos" (además, voz sostenida) o "parlantes" (voz sostenida, más exigente).
-    "barge_in": "solo_wakeword",
+    # "off" por defecto: con parlantes y sin cancelación de eco (aec_enabled), el vigilante oía a
+    # BMO mismo y lo interrumpía solo (log real del 2026-12-02). La barra espaciadora sigue sirviendo.
+    "barge_in": "off",
     # Tiempos del ducking: bajar el volumen, confirmar la voz y restaurarlo si no era nada (ms).
     "barge_in_duck_ms": 150,
     "barge_in_restore_ms": 800,
@@ -1194,7 +1196,10 @@ class BotGUI:
             confirm_frames=frames(self._barge_confirm_ms()),
             restore_frames=frames(CURRENT_CONFIG.get("barge_in_restore_ms", 800)),
         )
-        self.barge_watcher = BargeInWatcher(self, self.audio_bus, modo, vad, feeder, decider)
+        carpeta = CURRENT_CONFIG.get("wake_word_save_activations") or ""
+        self.barge_watcher = BargeInWatcher(
+            self, self.audio_bus, modo, vad, feeder, decider,
+            carpeta_activaciones=os.path.join(carpeta, "barge") if carpeta else "")
         self.barge_watcher.start()
         print(f"[BARGE-IN] Modo '{modo}' activo.", flush=True)
 
