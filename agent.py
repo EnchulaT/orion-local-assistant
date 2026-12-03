@@ -481,6 +481,7 @@ TOOLS = tools.get_tools()
 PROMPT_COMPACTO = bool(CURRENT_CONFIG.get("prompt_compacto")) or os.environ.get("BMO_PROMPT_COMPACTO") == "1"
 
 # --- SYSTEM PROMPT --- (ver llm/prompts.py)
+from llm.llamadas_texto import llamada_en_texto
 from llm.prompts import (BASE_SYSTEM_PROMPT, BASE_SYSTEM_PROMPT_COMPACTO, TOOL_FEW_SHOT,
                          TOOL_FEW_SHOT_COMPACTO, compactar_tools)
 if PROMPT_COMPACTO:
@@ -1589,6 +1590,20 @@ class BotGUI:
 
         if collected_tool_calls:
             return collected_tool_calls, None
+
+        # Granite a veces escribe la llamada como texto («que_sabes_de_mi{}»): se ejecuta como
+        # llamada en vez de leerla en voz alta («quesabesdemi», 2026-12-03).
+        if not started_speaking:
+            escrita = llamada_en_texto(full_response_buffer, tools_arg or TOOLS)
+            if escrita and tools_arg:
+                print(f"[TOOLS] Llamada escrita como texto: {full_response_buffer.strip()!r} -> {escrita[0]}",
+                      flush=True)
+                return [{"function": {"name": escrita[0], "arguments": escrita[1]}}], None
+            if escrita:
+                # Sin tools (p. ej. tras la guarda de evidencia) no hay a quién pasársela.
+                print(f"[TOOLS] Llamada escrita como texto sin tools: {full_response_buffer.strip()!r}; "
+                      "se pide repetir.", flush=True)
+                sentence_buffer = full_response_buffer = "Perdón, no te entendí bien. ¿Me lo repites?"
 
         tail = sentence_buffer.strip()
         if tail and not self.interrupted.is_set():
