@@ -87,7 +87,9 @@ from audio.bus import AudioBus
 from audio.endpointing import EnergyEndpointer, cargar_endpointer_vad, FRAME_MS
 from audio.vad import SileroVAD
 from audio.barge_in import BargeInWatcher
-from core.turnos import BargeInDecider, elegir_disparador, preroll_para, texto_para_memoria
+from core.turnos import (BargeInDecider, elegir_disparador, elegir_frase_puente, preroll_para,
+                         texto_para_memoria)
+from audio.frases_cache import FRASES_PUENTE
 from core.text_split import dividir_para_tts
 import math
 import audio.fast_recorder as recorder
@@ -117,6 +119,9 @@ DEFAULT_CONFIG = {
     # El primer fragmento de una respuesta puede cortarse en una coma si ya tiene estas palabras,
     # para que BMO empiece a hablar antes. 0 = solo oraciones completas.
     "tts_first_chunk_words": 6,
+    # Si el LLM no empezó a hablar en estos ms (y no pidió un tool), BMO dice una frase corta
+    # de espera ("A ver…"). Solo en la llamada que decide tools. 0 = desactivado.
+    "bridge_after_ms": 600,
     "chat_memory": True,
     "chat_memory_turns": 2,
     "no_speech_timeout": 4.5,
@@ -480,6 +485,35 @@ error_sounds_dir = "sounds/error_sounds"
 # 2. GUI CLASS
 # =========================================================================
 
+class PuenteHablado:
+    """Temporizador de la frase puente de un turno: dispara si el LLM aún no habló ni pidió tools."""
+
+    def __init__(self, gui, segundos):
+        self.gui = gui
+        self._hablo = threading.Event()
+        self._tools = threading.Event()
+        self._timer = threading.Timer(segundos, self._disparar)
+        self._timer.daemon = True
+
+    def iniciar(self):
+        self._timer.start()
+
+    def hablo(self):
+        self._hablo.set()
+        self._timer.cancel()
+
+    def hay_tools(self):
+        self._tools.set()
+
+    def cancelar(self):
+        self._timer.cancel()
+
+    def _disparar(self):
+        if self._hablo.is_set() or self._tools.is_set() or self.gui.interrupted.is_set():
+            return
+        self.gui._decir_frase_puente()
+
+
 class BotGUI:
     BG_WIDTH, BG_HEIGHT = 800, 480 
     OVERLAY_WIDTH, OVERLAY_HEIGHT = 400, 300 
@@ -530,6 +564,7 @@ class BotGUI:
         # Vigilante de barge-in (None = desactivado) y si la última vuelta dejó respuesta.
         self.barge_watcher = None
         self._hubo_respuesta = False
+        self._ultima_frase_puente = None
         self.current_audio_process = None 
         self.exiting = False
 
@@ -1267,6 +1302,14 @@ class BotGUI:
         """Extrae oraciones completas (ver core/text_split.py)."""
         return dividir_para_tts(buf, False, 0)
 
+    def _decir_frase_puente(self):
+        """Corta el sonido de pensar y encola una frase de espera (la llama PuenteHablado)."""
+        self.thinking_sound_active.clear()
+        frase = elegir_frase_puente(FRASES_PUENTE, self._ultima_frase_puente)
+        self._ultima_frase_puente = frase
+        print(f"[PUENTE] {frase}", flush=True)
+        self._enqueue_spoken_sentence(frase)
+
     def _enqueue_spoken_sentence(self, sentence, img_path=None):
         clean_sentence = sentence.strip()
         if clean_sentence and re.search(r"[a-zA-Z0-9áéíóúüñÁÉÍÓÚÜÑ]", clean_sentence):
@@ -1289,6 +1332,19 @@ class BotGUI:
             call_kwargs["tools"] = tools_arg
 
         stream = ollama_chat_smart(**call_kwargs)
+        puente = None
+        bridge_ms = int(CURRENT_CONFIG.get("bridge_after_ms", 0) or 0)
+        if tools_arg and bridge_ms > 0:
+            puente = PuenteHablado(self, bridge_ms / 1000.0)
+            puente.iniciar()
+        try:
+            return self._consumir_stream_llm(stream, tools_arg, img_path, puente)
+        finally:
+            if puente is not None:
+                puente.cancelar()
+
+    def _consumir_stream_llm(self, stream, tools_arg, img_path, puente):
+        """Recorre el stream del LLM: habla por oraciones o junta tool_calls (ver _stream_llm_to_tts)."""
         full_response_buffer = ""
         sentence_buffer = ""
         collected_tool_calls = []
@@ -1303,6 +1359,8 @@ class BotGUI:
             chunk_tools = msg.get("tool_calls") or []
             if chunk_tools:
                 collected_tool_calls.extend(chunk_tools)
+                if puente is not None:
+                    puente.hay_tools()
             content = msg.get("content") or ""
             if not content or collected_tool_calls:
                 continue
@@ -1320,6 +1378,8 @@ class BotGUI:
                     self.set_state(BotStates.SPEAKING, "Hablando...", cam_path=img_path)
                     self.append_to_text("BOT: ", newline=False)
                     started_speaking = True
+                    if puente is not None:
+                        puente.hablo()
                 for sent in complete:
                     self._stream_to_text(sent + " ")
                     self._enqueue_spoken_sentence(sent, img_path=img_path)
@@ -1336,6 +1396,8 @@ class BotGUI:
                 self.set_state(BotStates.SPEAKING, "Hablando...", cam_path=img_path)
                 self.append_to_text("BOT: ", newline=False)
                 started_speaking = True
+                if puente is not None:
+                    puente.hablo()
             self._stream_to_text(tail)
             self._enqueue_spoken_sentence(tail, img_path=img_path)
 

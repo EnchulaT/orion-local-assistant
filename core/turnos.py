@@ -2,6 +2,7 @@
 
 Sin audio, sin GUI y sin hilos: todo se prueba con valores directos.
 """
+import random
 
 
 def elegir_disparador(confirmacion_pendiente, hubo_barge_in, follow_up_s, hubo_respuesta):
@@ -17,6 +18,12 @@ def elegir_disparador(confirmacion_pendiente, hubo_barge_in, follow_up_s, hubo_r
     if follow_up_s > 0 and hubo_respuesta:
         return "FOLLOW"
     return None
+
+
+def elegir_frase_puente(frases, ultima, rng=random):
+    """Frase de espera al azar; nunca repite la última dicha si hay más de una."""
+    candidatas = [f for f in frases if f != ultima] if len(frases) > 1 else list(frases)
+    return rng.choice(candidatas)
 
 
 def preroll_para(disparador, motivo_barge, confirm_ms):

@@ -40,3 +40,10 @@ def test_preroll_solo_para_barge_in_por_voz():
     assert preroll_para("BARGE", "wakeword", 350) == 0.0
     assert preroll_para("CONFIRM", None, 350) == 0.0
     assert preroll_para("FOLLOW", None, 350) == 0.0
+
+
+def test_frase_puente_no_repite_la_ultima():
+    from audio.frases_cache import FRASES_PUENTE
+    from core.turnos import elegir_frase_puente
+    assert all(elegir_frase_puente(FRASES_PUENTE, "A ver…") != "A ver…" for _ in range(50))
+    assert elegir_frase_puente(["Solo esta."], "Solo esta.") == "Solo esta."
