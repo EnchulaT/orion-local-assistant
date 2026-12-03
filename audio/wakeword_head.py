@@ -1,4 +1,4 @@
-"""Wake word personal: cabeza (regresión logística) sobre los embeddings de openWakeWord.
+"""Wake word personal: cabeza (regresión logística o red pequeña) sobre los embeddings de openWakeWord.
 
 El modelo original (`wakeword.onnx`) solo reconoce «hey bmo» en inglés y mal con tu voz. Aquí se
 reutiliza el extractor de openWakeWord (melspectrograma + speech_embedding, 16 vectores de 96 por
@@ -22,34 +22,51 @@ DIM_ENTRADA = FRAMES_CONTEXTO * 96
 NOMBRE = "bmo_personal"
 
 
-def guardar_cabeza(ruta, media, escala, coef, intercepto, **meta):
-    """Guarda la cabeza en un .npz autocontenido (sin pickle). `meta`: umbral, frames, frases..."""
+def guardar_cabeza(ruta, media, escala, coef, intercepto, w_oculta=None, b_oculta=None, **meta):
+    """Guarda la cabeza en un .npz autocontenido (sin pickle). `meta`: umbral, frames, frases...
+
+    Sin `w_oculta` es una regresión logística. Con `w_oculta` (1536, h) y `b_oculta` (h,) es una red
+    de una capa oculta ReLU (MLPClassifier de scikit-learn): `coef` (h,) e `intercepto` son la salida.
+    """
+    extra = {}
+    if w_oculta is not None:
+        extra = dict(w_oculta=np.asarray(w_oculta, np.float64), b_oculta=np.asarray(b_oculta, np.float64).reshape(-1))
     np.savez(
         ruta,
         media=np.asarray(media, np.float64),
         escala=np.asarray(escala, np.float64),
         coef=np.asarray(coef, np.float64).reshape(-1),
-        intercepto=np.float64(intercepto),
+        intercepto=np.float64(np.asarray(intercepto).reshape(-1)[0]),
         meta=np.array(repr(meta)),
+        **extra,
     )
 
 
 class CabezaWakeWord:
-    def __init__(self, media, escala, coef, intercepto, meta=None):
+    def __init__(self, media, escala, coef, intercepto, meta=None, w_oculta=None, b_oculta=None):
         self.media, self.escala = media, escala
         self.coef, self.intercepto = coef, float(intercepto)
+        self.w_oculta, self.b_oculta = w_oculta, b_oculta
         self.meta = meta or {}
+
+    @property
+    def tipo(self):
+        return "mlp" if self.w_oculta is not None else "lineal"
 
     @classmethod
     def cargar(cls, ruta):
         import ast
         d = np.load(ruta, allow_pickle=False)
-        return cls(d["media"], d["escala"], d["coef"], d["intercepto"], ast.literal_eval(str(d["meta"])))
+        oculta = (d["w_oculta"], d["b_oculta"]) if "w_oculta" in d.files else (None, None)
+        return cls(d["media"], d["escala"], d["coef"], d["intercepto"], ast.literal_eval(str(d["meta"])), *oculta)
 
     def probabilidad(self, x):
         """x: (1536,) o (n, 1536). Devuelve un array de probabilidades (n,)."""
         x = np.atleast_2d(np.asarray(x, np.float64))
-        z = ((x - self.media) / self.escala) @ self.coef + self.intercepto
+        h = (x - self.media) / self.escala
+        if self.w_oculta is not None:
+            h = np.maximum(h @ self.w_oculta + self.b_oculta, 0.0)
+        z = h @ self.coef + self.intercepto
         return 1.0 / (1.0 + np.exp(-z))
 
 

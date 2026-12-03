@@ -11,7 +11,9 @@ Pasos (receta de benchmarks/results/wakeword_cabeza_personal.md):
   4. Validación cruzada por clip (ningún clip se evalúa con un modelo que lo vio) y, al final,
      entrena con todo y guarda models/wakeword_cabeza.npz.
 
-    ./venv/bin/python benchmarks/entrenar_wakeword.py                 # evalúa y guarda
+    ./venv/bin/python benchmarks/entrenar_wakeword.py                 # red pequeña: evalúa (~8 min) y guarda
+    ./venv/bin/python benchmarks/entrenar_wakeword.py --sin-cv --umbral 0.8   # solo entrena y guarda
+    ./venv/bin/python benchmarks/entrenar_wakeword.py --cabeza lineal         # la regresión logística de antes
     ./venv/bin/python benchmarks/entrenar_wakeword.py --solo-evaluar
     ./venv/bin/python benchmarks/entrenar_wakeword.py --umbral 0.9 --frames 3
     ./venv/bin/python benchmarks/entrenar_wakeword.py --revisar       # escuchar clips dudosos (tu terminal)
@@ -240,22 +242,35 @@ def reunir_datos(features):
 
 
 # ---------- 4. entrenamiento y evaluación ----------
-def entrenar(datos, C):
-    from sklearn.linear_model import LogisticRegression
+def entrenar(datos, C, cabeza="lineal", oculta=32, alpha=3.0, iteraciones=60):
+    """Escalador + cabeza. «lineal»: regresión logística (C). «mlp»: una capa oculta ReLU de `oculta`
+    neuronas (alpha = regularización L2). Validación cruzada 2026-12-03 (umbral 0,8, 3 fragmentos):
+    la mlp dejó pasar 5/32 activaciones falsas minadas frente a 11/32 de la lineal, igual acierto «bmo»."""
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
-    return make_pipeline(StandardScaler(), LogisticRegression(C=C, class_weight="balanced", max_iter=3000)).fit(
-        np.vstack([d["X"] for d in datos]), np.concatenate([d["y"] for d in datos]))
+    X = np.vstack([d["X"] for d in datos])
+    y = np.concatenate([d["y"] for d in datos])
+    if cabeza == "mlp":
+        from sklearn.neural_network import MLPClassifier
+        # MLPClassifier no acepta class_weight: se balancea repitiendo los positivos.
+        rep = max(1, int((y == 0).sum() / max(1, (y == 1).sum())))
+        X = np.vstack([X] + [X[y == 1]] * (rep - 1))
+        y = np.concatenate([y] + [y[y == 1]] * (rep - 1))
+        clf = MLPClassifier((oculta,), alpha=alpha, max_iter=iteraciones, random_state=0)
+    else:
+        from sklearn.linear_model import LogisticRegression
+        clf = LogisticRegression(C=C, class_weight="balanced", max_iter=3000)
+    return make_pipeline(StandardScaler(), clf).fit(X, y)
 
 
-def validacion_cruzada(datos, C):
+def validacion_cruzada(datos, C, **opciones):
     """{nombre: (dato, probabilidades por fragmento)} con modelos que no vieron ese clip."""
     for tipo in ("pos", "neg", "amb"):
         for j, d in enumerate(d for d in datos if d["tipo"] == tipo):
             d["pliegue"] = j % PLIEGUES
     out = {}
     for f in range(PLIEGUES):
-        clf = entrenar([d for d in datos if d["pliegue"] != f], C)
+        clf = entrenar([d for d in datos if d["pliegue"] != f], C, **opciones)
         for d in datos:
             if d["pliegue"] == f:
                 out[d["nombre"]] = (d, clf.predict_proba(d["X_all"])[:, 1])
@@ -266,8 +281,9 @@ def serie_persistente(p, n):
     return [puntaje_persistente(p[max(0, i - n + 1):i + 1], n) for i in range(len(p))]
 
 
-def informe(puntos, variantes, descartados, frames_lista, C):
-    lineas = [f"# Cabeza personal del wake word: validación cruzada ({PLIEGUES} pliegues, C={C})",
+def informe(puntos, variantes, descartados, frames_lista, C, cabeza="lineal"):
+    detalle = f"C={C}" if cabeza == "lineal" else "red de una capa oculta"
+    lineas = [f"# Cabeza personal del wake word ({cabeza}): validación cruzada ({PLIEGUES} pliegues, {detalle})",
               "", f"Fecha: {datetime.date.today().isoformat()}", ""]
     n_var = {v: sum(1 for d, _ in puntos.values() if d["variante"] == v) for v in variantes}
     lineas.append("Clips positivos válidos: " + ", ".join(f"«{v.replace('_', ' ')}» {n}" for v, n in n_var.items())
@@ -302,7 +318,12 @@ def informe(puntos, variantes, descartados, frames_lista, C):
 
 def main():
     ap = argparse.ArgumentParser(description="Entrena la cabeza personal del wake word.")
-    ap.add_argument("--C", type=float, default=0.01, help="regularización (menor = más simple)")
+    ap.add_argument("--cabeza", choices=("mlp", "lineal"), default="mlp",
+                    help="mlp = red pequeña (por defecto); lineal = regresión logística de antes")
+    ap.add_argument("--C", type=float, default=0.01, help="regularización de la lineal (menor = más simple)")
+    ap.add_argument("--oculta", type=int, default=32, help="neuronas de la capa oculta (mlp)")
+    ap.add_argument("--alpha", type=float, default=3.0, help="regularización L2 de la mlp (mayor = más simple)")
+    ap.add_argument("--sin-cv", action="store_true", help="no hace la validación cruzada (la mlp tarda ~8 min)")
     ap.add_argument("--umbral", type=float, default=0.9, help="umbral que se guarda en el modelo")
     ap.add_argument("--frames", type=int, default=3, help="fragmentos seguidos exigidos")
     ap.add_argument("--solo-evaluar", action="store_true", help="no guarda el modelo")
@@ -324,22 +345,32 @@ def main():
     print(f"Clips: {sum(d['tipo'] == 'pos' for d in datos)} positivos, {sum(d['tipo'] == 'neg' for d in datos)} "
           f"negativos, {sum(d['tipo'] == 'amb' for d in datos)} tramos de ambiente.", flush=True)
 
-    texto = informe(validacion_cruzada(datos, args.C), variantes, descartados,
-                    sorted({2, 3, 4, args.frames}), args.C)
-    print("\n" + texto)
-    if args.informe:
-        Path(args.informe).write_text(texto + "\n", encoding="utf-8")
+    opciones = dict(cabeza=args.cabeza, oculta=args.oculta, alpha=args.alpha)
+    if not args.sin_cv:
+        print(f"Validación cruzada ({args.cabeza})...", flush=True)
+        texto = informe(validacion_cruzada(datos, args.C, **opciones), variantes, descartados,
+                        sorted({2, 3, 4, args.frames}), args.C, args.cabeza)
+        print("\n" + texto)
+        if args.informe:
+            Path(args.informe).write_text(texto + "\n", encoding="utf-8")
 
     if not args.solo_evaluar:
-        clf = entrenar(datos, args.C)
-        escalador, logreg = clf.steps[0][1], clf.steps[1][1]
+        clf = entrenar(datos, args.C, **opciones)
+        escalador, modelo = clf.steps[0][1], clf.steps[1][1]
+        if args.cabeza == "mlp":
+            salida = dict(coef=modelo.coefs_[1], intercepto=modelo.intercepts_[1],
+                          w_oculta=modelo.coefs_[0], b_oculta=modelo.intercepts_[0])
+            hiper = dict(oculta=args.oculta, alpha=args.alpha)
+        else:
+            salida = dict(coef=modelo.coef_[0], intercepto=modelo.intercept_[0])
+            hiper = dict(C=args.C)
         Path(args.salida).parent.mkdir(parents=True, exist_ok=True)
-        guardar_cabeza(args.salida, escalador.mean_, escalador.scale_, logreg.coef_[0], logreg.intercept_[0],
-                       umbral=args.umbral, frames=args.frames, C=args.C,
+        guardar_cabeza(args.salida, escalador.mean_, escalador.scale_, **salida,
+                       cabeza=args.cabeza, umbral=args.umbral, frames=args.frames, **hiper,
                        frases=[v.replace("_", " ") for v in variantes],
                        positivos=sum(d["tipo"] == "pos" for d in datos),
                        fecha=datetime.date.today().isoformat())
-        print(f"\nModelo guardado en {args.salida} (umbral {args.umbral}, {args.frames} fragmentos).")
+        print(f"\nModelo ({args.cabeza}) guardado en {args.salida} (umbral {args.umbral}, {args.frames} fragmentos).")
     return 0
 
 

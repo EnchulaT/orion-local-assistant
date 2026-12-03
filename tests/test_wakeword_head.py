@@ -93,3 +93,25 @@ def test_guardar_activacion(tmp_path):
     with wave.open(str(ruta)) as w:
         assert w.getframerate() == 16000 and w.getnframes() == 32000
     assert guardar_activacion(object(), tmp_path / "act", 0.9) is None   # modelo original: no guarda
+
+
+def test_cabeza_mlp_igual_que_sklearn(tmp_path):
+    from sklearn.neural_network import MLPClassifier
+    from sklearn.preprocessing import StandardScaler
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(300, DIM_ENTRADA))
+    y = (X[:, 0] * X[:, 1] > 0).astype(int)
+    esc = StandardScaler().fit(X)
+    mlp = MLPClassifier((8,), max_iter=50, random_state=0).fit(esc.transform(X), y)
+    ruta = tmp_path / "mlp.npz"
+    guardar_cabeza(ruta, esc.mean_, esc.scale_, mlp.coefs_[1], mlp.intercepts_[1][0],
+                   w_oculta=mlp.coefs_[0], b_oculta=mlp.intercepts_[0], umbral=0.8)
+    cab = CabezaWakeWord.cargar(ruta)
+    assert cab.meta["umbral"] == 0.8
+    np.testing.assert_allclose(cab.probabilidad(X[:20]), mlp.predict_proba(esc.transform(X[:20]))[:, 1], rtol=1e-9)
+
+
+def test_cabeza_lineal_sigue_cargando(tmp_path):
+    ruta = tmp_path / "lin.npz"
+    guardar_cabeza(ruta, np.zeros(DIM_ENTRADA), np.ones(DIM_ENTRADA), np.zeros(DIM_ENTRADA), 0.0)
+    assert CabezaWakeWord.cargar(ruta).probabilidad(np.zeros(DIM_ENTRADA))[0] == 0.5
