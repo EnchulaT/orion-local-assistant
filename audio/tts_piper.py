@@ -131,31 +131,8 @@ def get_random_sound(ctx, directory):
     return None
 
 def play_sound(ctx, file_path):
-    if not file_path or not os.path.exists(file_path): return
-    try:
-        with wave.open(file_path, 'rb') as wf:
-            file_sr = wf.getframerate()
-            data = wf.readframes(wf.getnframes())
-            audio = np.frombuffer(data, dtype=np.int16)
+    """Delegado en fast_tts.play_sound (stream propio y candado; ver allí el porqué)."""
+    from audio import fast_tts
+    return fast_tts.play_sound(ctx, file_path)
 
-        # Misma salida que el TTS (output_device), para que la cancelación de eco también cubra
-        # los sonidos de «pensando».
-        device = (getattr(ctx, 'config', None) or {}).get('output_device')
-        try:
-            device_info = sd.query_devices(kind='output') if device is None else sd.query_devices(device)
-            native_rate = int(device_info['default_samplerate'])
-        except:
-            native_rate = 48000 
-
-        playback_rate = file_sr
-        try:
-            sd.check_output_settings(device=device, samplerate=file_sr)
-        except:
-            playback_rate = native_rate
-            num_samples = int(len(audio) * (native_rate / file_sr))
-            audio = scipy.signal.resample(audio, num_samples).astype(np.int16)
-
-        sd.play(audio, playback_rate, device=device)
-        sd.wait() 
-    except: pass
 

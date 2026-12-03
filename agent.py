@@ -136,6 +136,9 @@ DEFAULT_CONFIG = {
     "parakeet_dir": "models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
     "nemotron_dir": "models/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11",
     "nemotron_idioma": "es",
+    # Sonidos de «pensando» mientras el LLM trabaja (sounds/thinking_sounds). Con respuestas
+    # rápidas apenas aportan y al usuario le resultan molestos.
+    "thinking_sounds": True,
     # Nemotron empieza a oír este tiempo antes de la voz que confirma Silero (que la confirma tarde).
     # Medido con el endpointer real: 640 ms da WER 0,158 (whisper 0,151 en los mismos turnos);
     # 256 ms, 0,236; 1 s, 0,224.
@@ -1750,8 +1753,7 @@ class BotGUI:
         model_to_use = VISION_MODEL if img_path else TEXT_MODEL
         self.set_state(BotStates.THINKING, "Pensando...", cam_path=img_path)
 
-        self.thinking_sound_active.set()
-        threading.Thread(target=self._run_thinking_sound_loop, daemon=True).start()
+        self._iniciar_sonidos_pensando()
 
         try:
             # --- VISION PATH ---
@@ -1880,6 +1882,21 @@ class BotGUI:
 
     def speak(self, text):
         return fast_tts.speak(self, CURRENT_CONFIG, text)
+
+    def _iniciar_sonidos_pensando(self):
+        """Arranca el bucle de sonidos de «pensando», salvo que esté apagado o ya haya uno vivo.
+
+        Antes se lanzaba un hilo nuevo en cada turno aunque el anterior siguiera (dormido o
+        sonando), y dos bucles a la vez fueron parte del segfault del 2026-12-03.
+        """
+        if not CURRENT_CONFIG.get("thinking_sounds", True):
+            return
+        self.thinking_sound_active.set()
+        hilo = getattr(self, "_hilo_pensando", None)
+        if hilo is not None and hilo.is_alive():
+            return
+        self._hilo_pensando = threading.Thread(target=self._run_thinking_sound_loop, daemon=True)
+        self._hilo_pensando.start()
 
     def _run_thinking_sound_loop(self):
         return tts_piper._run_thinking_sound_loop(self)

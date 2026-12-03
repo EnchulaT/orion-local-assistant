@@ -374,6 +374,9 @@ def speak(ctx, config, text):
         ctx.current_volume = 0
 
 
+_EFECTOS_LOCK = threading.Lock()
+
+
 def play_sound(ctx, file_path):
     if not file_path or not os.path.exists(file_path):
         return
@@ -388,8 +391,14 @@ def play_sound(ctx, file_path):
         playback_rate, needs_resample = _get_output_rate_for(file_sr, device)
         if needs_resample:
             audio = _resample_int16(audio, file_sr, playback_rate)
-        sd.play(audio, playback_rate, device=device)
-        sd.wait()
+        # Stream propio, no sd.play/sd.wait: esos comparten UN stream global y, con dos efectos a la
+        # vez desde hilos distintos (ACK + «pensando»), uno lo cerraba mientras otro lo paraba y
+        # PortAudio daba segfault (traza en el log del 2026-12-03). El candado evita que se encimen.
+        with _EFECTOS_LOCK:
+            with sd.OutputStream(samplerate=playback_rate, channels=1, dtype="int16",
+                                 device=device) as stream:
+                stream.write(np.ascontiguousarray(audio.reshape(-1, 1)))
+                stream.stop()  # espera a que suene el final antes de cerrar
     except Exception:
         pass
 

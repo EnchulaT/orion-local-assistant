@@ -21,5 +21,7 @@
   "barge_in": "solo_wakeword",
   "stt_engine": "nemotron",
   "prompt_compacto": true,
-  "memoria_larga": true
+  "memoria_larga": true,
+  "wake_word_threshold": 0.8,
+  "thinking_sounds": false
 }
