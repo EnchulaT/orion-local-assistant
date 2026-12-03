@@ -48,3 +48,29 @@ def test_frase_puente_no_repite_la_ultima():
     from core.turnos import elegir_frase_puente
     assert all(elegir_frase_puente(FRASES_PUENTE, "A ver…") != "A ver…" for _ in range(50))
     assert elegir_frase_puente(["Solo esta."], "Solo esta.") == "Solo esta."
+
+
+# --- Compuertas de nivel (activaciones y turnos casi en silencio, log 2026-12-03 08:27) ---
+import numpy as np
+
+from core.turnos import pico, respaldo_permitido
+
+
+def test_pico_ignora_desfase_de_continua():
+    m = np.full(1000, 0.3, np.float32)
+    m[500] = 0.32
+    assert abs(pico(m) - 0.02) < 1e-3
+
+
+def test_pico_de_vacio_es_cero():
+    assert pico(np.zeros(0, np.float32)) == 0.0
+
+
+def test_respaldo_solo_si_el_turno_tiene_nivel():
+    assert respaldo_permitido(0.2, 0.05)
+    assert not respaldo_permitido(0.016, 0.05)
+
+
+def test_respaldo_siempre_con_compuerta_apagada():
+    assert respaldo_permitido(0.0, 0)
+    assert respaldo_permitido(0.0, None)

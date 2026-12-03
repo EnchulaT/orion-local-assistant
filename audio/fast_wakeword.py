@@ -7,6 +7,7 @@ pasa por `WakeWordFeeder`.
 import queue
 import select
 import sys
+from collections import deque
 
 import numpy as np
 import sounddevice as sd
@@ -14,6 +15,7 @@ import sounddevice as sd
 from audio.fast_recorder import choose_input_samplerate_cached
 from audio.wakeword_head import guardar_activacion
 from core.state import BotStates
+from core.turnos import pico
 
 WAKE_CHUNK = 1280  # 80 ms a 16 kHz, tamaño que espera openWakeWord
 
@@ -40,13 +42,23 @@ class WakeWordFeeder:
 
     Con modelo normal solo se consulta si el fragmento tiene volumen (> 200); la cabeza personal
     (`sin_compuerta = True`) recibe todos los fragmentos.
+
+    `pico_min` (0 = apagado): ignora el disparo si en los últimos 2 s el pico no llega a ese
+    nivel. La cabeza reconoce «bmo» sin importar el volumen, así que también dispara con voces
+    lejanas (TV, otra habitación) cuyo turno luego no se entiende. Los positivos de
+    entrenamiento tienen pico ≥ 0,071; las activaciones lejanas, 0,008–0,07.
     """
 
-    def __init__(self, oww_model, threshold):
+    VENTANA_PICO = 25  # fragmentos de 80 ms = 2 s, lo mismo que se guarda por activación
+
+    def __init__(self, oww_model, threshold, pico_min=0.0):
         self.oww_model = oww_model
         self.threshold = threshold
+        self.pico_min = float(pico_min or 0.0)
         self.ultimo_puntaje = 0.0
+        self.ultimo_pico = 0.0
         self._acumulador = np.zeros(0, dtype=np.int16)
+        self._picos = deque(maxlen=self.VENTANA_PICO)
 
     def feed(self, frame):
         muestras = np.clip(np.asarray(frame, np.float32) * 32767, -32768, 32767).astype(np.int16)
@@ -55,16 +67,23 @@ class WakeWordFeeder:
             chunk = self._acumulador[:WAKE_CHUNK]
             self._acumulador = self._acumulador[WAKE_CHUNK:]
             vol = int(np.max(np.abs(chunk)))
+            self._picos.append(pico(chunk) / 32767.0)
             if vol > 200 or getattr(self.oww_model, "sin_compuerta", False):
                 if _puntaje_supera(self.oww_model, chunk, self.threshold, vol):
                     self.ultimo_puntaje = max(p for _, p in _ultimo_puntaje(self.oww_model))
+                    self.ultimo_pico = max(self._picos)
                     self.oww_model.reset()
                     self._acumulador = np.zeros(0, dtype=np.int16)
+                    if self.ultimo_pico < self.pico_min:
+                        print(f"\n[WAKE] Ignorada (puntaje {self.ultimo_puntaje:.2f}): muy baja, pico "
+                              f"{self.ultimo_pico:.3f} < {self.pico_min:.3f} (¿voz lejana o TV?).", flush=True)
+                        return False
                     return True
         return False
 
     def reset(self):
         self._acumulador = np.zeros(0, dtype=np.int16)
+        self._picos.clear()
 
 
 def detect_wake_word_or_ptt(ctx, input_device_name, config, wake_threshold):

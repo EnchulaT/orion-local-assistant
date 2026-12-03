@@ -4,6 +4,25 @@ Sin audio, sin GUI y sin hilos: todo se prueba con valores directos.
 """
 import random
 
+import numpy as np
+
+
+def pico(muestras):
+    """Pico absoluto (float en [0, 1]) quitando el desfase de continua del micrófono USB."""
+    m = np.asarray(muestras, np.float32).reshape(-1)
+    if m.size == 0:
+        return 0.0
+    return float(np.max(np.abs(m - m.mean())))
+
+
+def respaldo_permitido(pico_turno, pico_min):
+    """¿Vale la pena reintentar con whisper un turno que Nemotron dejó vacío?
+
+    Con audio casi en silencio (voz lejana, TV) whisper no recupera nada: inventa texto
+    («Gracias», «¿Cuáles son las que se han hecho?») y tarda 3–24 s. `pico_min` 0/None = siempre.
+    """
+    return not pico_min or pico_turno >= float(pico_min)
+
 
 def elegir_disparador(confirmacion_pendiente, hubo_barge_in, follow_up_s, hubo_respuesta):
     """Decide por qué empieza la siguiente escucha. Devuelve "CONFIRM", "BARGE", "FOLLOW" o None.

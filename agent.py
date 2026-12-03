@@ -90,7 +90,7 @@ from audio.endpointing import EnergyEndpointer, cargar_endpointer_vad, FRAME_MS
 from audio.vad import SileroVAD
 from audio.barge_in import BargeInWatcher
 from core.turnos import (BargeInDecider, elegir_disparador, elegir_frase_puente, preroll_para,
-                         texto_para_memoria)
+                         pico, respaldo_permitido, texto_para_memoria)
 from audio.frases_cache import FRASES_PUENTE
 from core.text_split import dividir_para_tts
 import math
@@ -143,6 +143,9 @@ DEFAULT_CONFIG = {
     # Medido con el endpointer real: 640 ms da WER 0,158 (whisper 0,151 en los mismos turnos);
     # 256 ms, 0,236; 1 s, 0,224.
     "nemotron_margen_ms": 640,
+    # Si Nemotron deja el turno vacío, se reintenta con whisper solo si el pico del audio llega a
+    # este nivel (0 = siempre). Con audio casi en silencio whisper solo inventa texto, en 3–24 s.
+    "stt_respaldo_pico_min": 0.05,
     # Cancelación de eco con PipeWire (config/pipewire/bmo-echo-cancel.conf, ver README): el
     # micrófono lee de bmo_ec_source y el audio de BMO sale por bmo_ec_sink. Para barge-in
     # con parlantes. No cancela el audio de la TV.
@@ -215,6 +218,11 @@ DEFAULT_CONFIG = {
     # null = los que se guardaron al entrenar (umbral 0.9, 3 fragmentos de 80 ms).
     "wake_word_threshold": None,
     "wake_word_frames": None,
+    # Ignora el wake word si el pico de los últimos 2 s no llega a este nivel (0 = apagado).
+    # La cabeza reconoce «bmo» sin importar el volumen y disparaba con voces lejanas (TV, otra
+    # habitación): el turno siguiente era ruido y whisper inventaba texto. Positivos de
+    # entrenamiento: pico ≥ 0,071; activaciones lejanas del log 2026-12-03: 0,008–0,07.
+    "wake_word_pico_min": 0.05,
     # Un solo flujo de micrófono (audio/bus.py) para wake word, grabación y PTT.
     # false = camino anterior, en el que cada etapa abre su propio stream.
     "audio_bus": True,
@@ -1233,7 +1241,8 @@ class BotGUI:
         if self.oww_model is not None:
             modelo = self._nuevo_modelo_wake()
             if modelo is not None:
-                feeder = WakeWordFeeder(modelo, self.wake_threshold)
+                feeder = WakeWordFeeder(modelo, self.wake_threshold,
+                                        pico_min=CURRENT_CONFIG.get("wake_word_pico_min") or 0)
         def frames(ms):
             return max(1, math.ceil(float(ms) / FRAME_MS))
         decider = BargeInDecider(
@@ -1258,7 +1267,8 @@ class BotGUI:
             return
         self.audio_bus = bus
         if self.oww_model is not None:
-            self.wake_feeder = WakeWordFeeder(self.oww_model, self.wake_threshold)
+            self.wake_feeder = WakeWordFeeder(self.oww_model, self.wake_threshold,
+                                              pico_min=CURRENT_CONFIG.get("wake_word_pico_min") or 0)
         print("[AUDIO] Bus de audio activo.", flush=True)
 
     def _crear_endpointer(self, no_speech_timeout):
@@ -1372,8 +1382,23 @@ class BotGUI:
             texto = self.stt_parakeet.transcribe(filename)
         if texto or motor is None:
             return texto or self.stt.transcribe(filename)
+        pico_turno = self._pico_wav(filename)
+        if not respaldo_permitido(pico_turno, CURRENT_CONFIG.get("stt_respaldo_pico_min")):
+            print(f"[STT] {motor} no devolvió texto y el audio es muy bajo (pico {pico_turno:.3f}); "
+                  "sin reintento con whisper.", flush=True)
+            return None
         print(f"[STT] {motor} no devolvió texto; reintento con whisper.", flush=True)
         return self.stt.transcribe(filename)
+
+    @staticmethod
+    def _pico_wav(filename):
+        """Pico del WAV del turno (sin desfase de continua); 1.0 si no se puede leer (no bloquea)."""
+        try:
+            from audio.stt_nemotron import leer_wav_mono
+            return pico(leer_wav_mono(filename)[0])
+        except Exception as e:
+            print(f"[STT] No se pudo medir el nivel de {filename}: {e}", flush=True)
+            return 1.0
 
 
     def _grab_camera_frame(self):
