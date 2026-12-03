@@ -40,6 +40,11 @@ Pedido del usuario: buscar qué partes del proyecto podrían actualizarse a tecn
 no existían o no se tuvieron en cuenta cuando se armó. **No juzgar ni descartar nada**: el objetivo es
 un catálogo amplio. El usuario decide después qué le interesa.
 
+- **Primero, mirar si el usuario dejó el resultado de Claude Research** en
+  `docs/investigacion/claude-research-2026-12-03.md` (el pedido está en
+  `docs/investigacion/PROMPT-claude-research.md`). Si está: leerlo, y solo completar lo que falte
+  (piezas o ideas sin cubrir) en el documento de salida, citándolo. Si no está: hacer la
+  investigación completa como se describe abajo.
 - Hacer primero un inventario de las piezas (wake word, VAD y fin de turno, STT, LLM y su servidor,
   tool calling, TTS, voz, GUI, cancelación de eco, memoria, cámara/visión, búsqueda web, control de la
   TV, arranque y empaquetado) con lo que usa hoy cada una (leer el código y `CLAUDE.md`).
