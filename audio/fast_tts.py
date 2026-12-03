@@ -234,6 +234,14 @@ def wait_for_ack(ctx):
         ack_thread.join(timeout=2.0)
 
 
+def aplicar_ganancia(chunk, gain):
+    """Escala un chunk int16 por `gain` (ducking). Con ganancia 1.0 devuelve el mismo objeto."""
+    if gain == 1.0:
+        return chunk
+    escalado = np.clip(chunk.astype(np.float32) * gain, -32768, 32767)
+    return escalado.astype(np.int16)
+
+
 def speak(ctx, config, text):
     clean = normalize_for_speech(text)
     if not clean:
@@ -259,6 +267,9 @@ def speak(ctx, config, text):
             if ctx.interrupted.is_set():
                 return
 
+            # Registro de lo que realmente empieza a sonar en este turno (para la memoria).
+            if hasattr(ctx, "dicho_en_turno"):
+                ctx.dicho_en_turno.append(clean)
             block_samples = 2048
             was_interrupted = False
             with sd.RawOutputStream(
@@ -273,7 +284,8 @@ def speak(ctx, config, text):
                     if ctx.interrupted.is_set():
                         was_interrupted = True
                         break
-                    chunk = audio_int16[start:start + block_samples]
+                    chunk = aplicar_ganancia(audio_int16[start:start + block_samples],
+                                             getattr(ctx, "tts_gain", 1.0))
                     ctx.current_volume = int(np.max(np.abs(chunk))) if len(chunk) else 0
                     marcar(ctx, "tts_primer_audio")
                     stream.write(chunk.tobytes())
