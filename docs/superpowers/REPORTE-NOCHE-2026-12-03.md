@@ -82,3 +82,4 @@ Sugerencia para la próxima sesión, de mayor a menor impacto: bloque 4, luego b
 Plan: `docs/superpowers/plans/2026-12-03-continuacion-sonnet.md`. Avance:
 - Paso 1 (investigación guardada en `docs/investigacion/`): hecho.
 - Paso 2 (aviso si falta el modelo de visión, `llm/modelos.py`): hecho; al arrancar imprime `[VISION] ...`.
+- Paso 3 (`benchmarks/analizar_logs.py`): hecho. Sobre los 4 logs reales: 42 turnos con `[LAT]` (casi todos ruta `llm`) y varias transcripciones sospechosas, sobre todo «¿Cuáles son las que se han hecho?» (4 veces, también en logs de otras sesiones). La salida no se commitea (contiene lo que dices).
