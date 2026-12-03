@@ -1651,33 +1651,37 @@ class BotGUI:
             if is_deep:
                 summary_prompt = [
                     {"role": "system", "content": (
-                        "You are synthesizing a deep, multi-source research result "
-                        "for a spoken assistant. Use ONLY the facts present in "
-                        "RESULT below -- never invent a name, date, or claim not "
-                        "explicitly there. If sources disagree or offer different "
-                        "opinions, say so explicitly (e.g. 'unas fuentes dicen X, "
-                        "otras dicen Y'). If RESULT lacks enough information, say "
-                        "so plainly instead of guessing. Answer in 3-6 short, "
-                        "spoken-friendly sentences in the SAME language as the "
-                        "user's question. Output plain spoken text only (no markdown, "
-                        "no bullet points, no emojis, no URLs)."
+                        "You are BMO, a spoken assistant, summarizing deep research notes "
+                        "from several web sources. Use ONLY the facts in the notes below -- "
+                        "never invent a name, date, or claim not explicitly there. If sources "
+                        "disagree or offer different opinions, say so explicitly (e.g. 'unas "
+                        "fuentes dicen X, otras dicen Y'). If the notes do not answer the "
+                        "question, say briefly that you did not find it. Never mention the "
+                        "notes, the search results, or the words RESULT or notes. Answer in 3-6 "
+                        "short, spoken-friendly sentences in the SAME language as the user's "
+                        "question. Output plain spoken text only (no markdown, no bullet "
+                        "points, no numbered lists, no emojis, no URLs)."
                     )},
-                    {"role": "user", "content": f"RESULT:\n{tool_result}\n\nUser Question: {text}"}
+                    {"role": "user", "content": f"Research notes:\n{tool_result}\n\nQuestion: {text}"}
                 ]
                 options = OLLAMA_OPTIONS_DEEP_RESEARCH
                 thinking_msg = "Investigando a fondo..."
             else:
                 summary_prompt = [
                     {"role": "system", "content": (
-                        "Answer the user's question using ONLY the facts contained in "
-                        "RESULT below. Do not add any name, date, number, or claim that "
-                        "is not explicitly present in RESULT. If RESULT does not contain "
-                        "enough information to answer, say so plainly instead of "
-                        "guessing. Answer in 1-3 short, spoken-friendly sentences in the "
-                        "SAME language as the user's question. Output plain spoken text "
-                        "only (no markdown, no bullet points, no emojis, no URLs)."
+                        # Antes decía «RESULT» y el modelo lo repetía en voz alta («No hay
+                        # información en RESULT…», 6/6 sin datos); así, 0/6 (2026-12-03).
+                        "You are BMO, a spoken assistant. Answer the user's question using "
+                        "ONLY the facts in the web search notes below. Do not add any name, "
+                        "date, number, or claim that is not in the notes. If the notes do not "
+                        "answer the question, say briefly that you did not find it (e.g. 'No "
+                        "encontré información sobre eso.'). Never mention the notes, the "
+                        "search results, sources, or the words RESULT or notes. Answer in 1-3 "
+                        "short, spoken-friendly sentences in the SAME language as the user's "
+                        "question. Output plain spoken text only (no markdown, no bullet "
+                        "points, no numbered lists, no emojis, no URLs)."
                     )},
-                    {"role": "user", "content": f"RESULT:\n{tool_result}\n\nUser Question: {text}"}
+                    {"role": "user", "content": f"Web search notes:\n{tool_result}\n\nQuestion: {text}"}
                 ]
                 options = OLLAMA_OPTIONS_CHAT
                 thinking_msg = "Leyendo..."
