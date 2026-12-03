@@ -27,3 +27,20 @@ def es_alucinacion(texto):
         return True
     palabras = [p for p in plano.split() if p not in REPETIBLES]
     return any(palabras.count(p) >= 3 for p in set(palabras))
+
+
+# Respaldo: Nemotron no oyó nada y whisper devolvió algo. En los logs reales casi siempre fue ruido
+# (TV, nadie habló) y whisper inventó su frase típica («¿Cuáles son las que se han hecho?» ×12 y
+# variantes) o una palabra suelta que es el resto del «bimo» («Motivo», «Postimo»).
+INICIOS_RESPALDO = ("cuales son", "cual es el video")
+# Respuestas de una palabra que sí se dicen (a una pregunta de BMO, o para saludar/parar).
+UNA_PALABRA_VALIDA = {"hola", "no", "si", "ok", "vale", "listo", "dale", "para", "basta", "alto", "chao"}
+
+
+def es_alucinacion_de_respaldo(texto):
+    """Más estricto que `es_alucinacion`: solo para el texto de whisper cuando Nemotron no oyó nada."""
+    plano = normalizar(texto)
+    if es_alucinacion(texto) or plano.startswith(INICIOS_RESPALDO):
+        return True
+    palabras = plano.split()
+    return len(palabras) == 1 and palabras[0] not in UNA_PALABRA_VALIDA

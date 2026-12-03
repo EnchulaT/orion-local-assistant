@@ -441,7 +441,7 @@ check_tool_support_at_startup(TEXT_MODEL)
 
 
 from core import memoria_larga
-from core.alucinaciones import es_alucinacion
+from core.alucinaciones import es_alucinacion, es_alucinacion_de_respaldo
 from llm.modelos import aviso_modelo_ausente, es_modelo_ausente, modelo_instalado
 
 
@@ -1390,7 +1390,11 @@ class BotGUI:
                   "sin reintento con whisper.", flush=True)
             return None
         print(f"[STT] {motor} no devolvió texto; reintento con whisper.", flush=True)
-        return self.stt.transcribe(filename)
+        texto = self.stt.transcribe(filename)
+        if texto and es_alucinacion_de_respaldo(texto):
+            print(f"[STT] Whisper devolvió «{texto}» donde {motor} no oyó nada: se descarta (ruido).", flush=True)
+            return None
+        return texto
 
     @staticmethod
     def _pico_wav(filename):

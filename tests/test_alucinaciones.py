@@ -26,3 +26,25 @@ def test_ninguna_frase_del_corpus_se_rechaza():
         frases = [fila["texto"] for fila in csv.DictReader(f)]
     assert len(frases) == 50
     assert [t for t in frases if es_alucinacion(t)] == []
+
+
+# --- Respaldo de whisper cuando Nemotron no oyó nada (logs del 2026-12-03) ---
+from core.alucinaciones import es_alucinacion_de_respaldo
+
+
+def test_respaldo_descarta_las_inventadas():
+    for t in ("¿Cuáles son las series?", "¿Cuáles son los que se han visto?", "¿Cuáles son las dos?",
+              "¿Cuáles son las que te gustan?", "¿Cuál es el video?", "Motivo.", "Postimo.", "Gracias.",
+              "Dios, Dios, Dios, Dios."):
+        assert es_alucinacion_de_respaldo(t), t
+
+
+def test_respaldo_deja_pasar_lo_que_si_se_dijo():
+    for t in ("¿Qué hora es?", "Busca tutoriales de maquinaje en YouTube.", "¿Me escuchas?", "Hola.", "No.",
+              "Sí.", "Ya por favor"):
+        assert not es_alucinacion_de_respaldo(t), t
+
+
+def test_fuera_del_respaldo_cuales_son_es_pregunta_normal():
+    from core.alucinaciones import es_alucinacion
+    assert not es_alucinacion("¿Cuáles son los planetas del sistema solar?")
