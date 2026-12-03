@@ -19,6 +19,18 @@ def elegir_disparador(confirmacion_pendiente, hubo_barge_in, follow_up_s, hubo_r
     return None
 
 
+def preroll_para(disparador, motivo_barge, confirm_ms):
+    """Segundos de audio previo que se incluyen al empezar a grabar.
+
+    Solo un barge-in por VOZ lo necesita: el usuario ya empezó a hablar antes de que se
+    confirmara el corte. Tras el wake word (o un barge-in por wake word) el audio previo es
+    «bmo» mismo: el endpointer lo tomaba como la frase completa y cortaba en ~0,5 s.
+    """
+    if disparador == "BARGE" and motivo_barge == "voz":
+        return confirm_ms / 1000.0 + 0.5
+    return 0.0
+
+
 def texto_para_memoria(texto_completo, dicho, interrumpido):
     """Texto de la respuesta que se guarda en memoria.
 

@@ -1,4 +1,4 @@
-from core.turnos import elegir_disparador, texto_para_memoria, BargeInDecider
+from core.turnos import elegir_disparador, preroll_para, texto_para_memoria, BargeInDecider
 
 
 def test_confirmacion_tiene_prioridad():
@@ -31,3 +31,12 @@ def test_decider_restaura_si_no_confirma():
     d = BargeInDecider(duck_frames=5, confirm_frames=11, restore_frames=25)
     salidas = [d.feed(True) for _ in range(5)] + [d.feed(False) for _ in range(30)]
     assert "restaurar" in salidas and "confirmar" not in salidas
+
+
+def test_preroll_solo_para_barge_in_por_voz():
+    assert preroll_para("BARGE", "voz", 350) == 0.85
+    # Tras «bmo» el audio previo es el wake word: incluirlo cerraba el turno al instante.
+    assert preroll_para("WAKE", None, 350) == 0.0
+    assert preroll_para("BARGE", "wakeword", 350) == 0.0
+    assert preroll_para("CONFIRM", None, 350) == 0.0
+    assert preroll_para("FOLLOW", None, 350) == 0.0

@@ -25,6 +25,8 @@ class BargeInWatcher:
         self.wake_feeder = wake_feeder
         self.decider = decider
         self.evento = threading.Event()
+        # Por qué se interrumpió la última vez: "wakeword" o "voz" (decide el pre-roll).
+        self.motivo = None
         self._parar = threading.Event()
         self._hilo = None
         self._q = None
@@ -58,6 +60,7 @@ class BargeInWatcher:
             return
 
         if self.wake_feeder is not None and self.wake_feeder.feed(frame):
+            self.motivo = "wakeword"
             self.ctx.interrumpir("wakeword")
             self.evento.set()
             return
@@ -70,6 +73,7 @@ class BargeInWatcher:
         elif accion == "restaurar":
             self.ctx.tts_gain = 1.0
         elif accion == "confirmar":
+            self.motivo = "voz"
             self.ctx.interrumpir("voz")
             self.evento.set()
 

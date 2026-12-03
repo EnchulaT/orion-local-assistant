@@ -87,7 +87,7 @@ from audio.bus import AudioBus
 from audio.endpointing import EnergyEndpointer, cargar_endpointer_vad, FRAME_MS
 from audio.vad import SileroVAD
 from audio.barge_in import BargeInWatcher
-from core.turnos import BargeInDecider, elegir_disparador, texto_para_memoria
+from core.turnos import BargeInDecider, elegir_disparador, preroll_para, texto_para_memoria
 import math
 import audio.fast_recorder as recorder
 import audio.fast_tts as fast_tts
@@ -905,6 +905,7 @@ class BotGUI:
                     and time.time() < self.pending_confirmation_expiry
                 )
 
+                motivo_barge = None
                 evento_barge = self.barge_watcher is not None and self.barge_watcher.evento.is_set()
                 disparo = elegir_disparador(
                     awaiting_confirmation,
@@ -919,6 +920,7 @@ class BotGUI:
                     trigger_source = "CONFIRM"
                 elif disparo == "BARGE":
                     # El vigilante ya interrumpió la respuesta: escuchar de inmediato.
+                    motivo_barge = self.barge_watcher.motivo
                     self.barge_watcher.evento.clear()
                     self.interrupted.clear()
                     trigger_source = "BARGE"
@@ -955,8 +957,7 @@ class BotGUI:
                         no_speech_timeout = float(CURRENT_CONFIG.get("follow_up_seconds", 6) or 6)
                     else:
                         no_speech_timeout = float(CURRENT_CONFIG.get("no_speech_timeout", 4.5))
-                    # El BARGE ya trae el inicio de la voz en el búfer: pre-roll más largo.
-                    preroll_s = (self._barge_confirm_ms() / 1000.0 + 0.5) if trigger_source == "BARGE" else 0.3
+                    preroll_s = preroll_para(trigger_source, motivo_barge, self._barge_confirm_ms())
                     audio_file = self.record_voice_adaptive(
                         no_speech_timeout=no_speech_timeout, preroll_s=preroll_s)
                 
