@@ -19,4 +19,12 @@ source venv/bin/activate
 # (libwhisper.so.1, libggml*.so), que viven junto al binario en build/bin.
 export LD_LIBRARY_PATH="$BASE_DIR/whisper.cpp/build/bin:${LD_LIBRARY_PATH:-}"
 
+# Guarda la salida de cada ejecución en logs/ (ignorado por git: contiene lo que dices),
+# además de mostrarla en la terminal.
+mkdir -p logs
+LOG="logs/bmo-$(date +%Y%m%d-%H%M%S).log"
+export PYTHONUNBUFFERED=1
+echo "[LOG] Guardando la salida en $LOG"
+exec > >(tee -a "$LOG") 2>&1
+
 exec python agent.py
