@@ -88,6 +88,7 @@ from audio.endpointing import EnergyEndpointer, cargar_endpointer_vad, FRAME_MS
 from audio.vad import SileroVAD
 from audio.barge_in import BargeInWatcher
 from core.turnos import BargeInDecider, elegir_disparador, preroll_para, texto_para_memoria
+from core.text_split import dividir_para_tts
 import math
 import audio.fast_recorder as recorder
 import audio.fast_tts as fast_tts
@@ -113,6 +114,9 @@ DEFAULT_CONFIG = {
     # Hablante dentro de un modelo multi-hablante de Piper (int). None = el único hablante,
     # o el por defecto del modelo. Ej.: es_ES-sharvard-medium tiene 1 = F (femenina).
     "voice_speaker": None,
+    # El primer fragmento de una respuesta puede cortarse en una coma si ya tiene estas palabras,
+    # para que BMO empiece a hablar antes. 0 = solo oraciones completas.
+    "tts_first_chunk_words": 6,
     "chat_memory": True,
     "chat_memory_turns": 2,
     "no_speech_timeout": 4.5,
@@ -1260,19 +1264,8 @@ class BotGUI:
 
     @staticmethod
     def _split_complete_sentences(buf):
-        """Extrae oraciones completas terminadas en [.!?\\n] seguidos de espacio, sin partir decimales ni abreviaturas."""
-        sentences = []
-        last_end = 0
-        for m in re.finditer(r"(?<!\d)(?:[.!?]+(?=\s)|(?<=\n))", buf):
-            end = m.end()
-            candidate = buf[last_end:end].strip()
-            if not candidate:
-                continue
-            if re.search(r"(?:\b(?:Sr|Sra|Dr|Dra|Prof|etc|ej|pág|núm|vs)|\d)\.$", candidate, re.IGNORECASE):
-                continue
-            sentences.append(candidate)
-            last_end = end
-        return sentences, buf[last_end:].lstrip()
+        """Extrae oraciones completas (ver core/text_split.py)."""
+        return dividir_para_tts(buf, False, 0)
 
     def _enqueue_spoken_sentence(self, sentence, img_path=None):
         clean_sentence = sentence.strip()
@@ -1319,7 +1312,8 @@ class BotGUI:
 
             # Si hay tools activas, esperamos al menos a cerrar la primera oración antes de hablar
             # para no emitir texto accidental si el modelo decide llamar una tool.
-            complete, sentence_buffer = self._split_complete_sentences(sentence_buffer)
+            complete, sentence_buffer = dividir_para_tts(
+                sentence_buffer, not started_speaking, int(CURRENT_CONFIG.get("tts_first_chunk_words", 6) or 0))
             if complete:
                 self.thinking_sound_active.clear()
                 if not started_speaking:
