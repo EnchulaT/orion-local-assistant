@@ -141,3 +141,23 @@ class BuzonAvisos:
         for msg in pendientes:
             self._decir(msg)
         return len(pendientes)
+
+
+_PALABRAS_SI = {"si", "dale", "confirmo", "hazlo", "claro", "ok", "okay", "listo", "yes", "sure", "afirmativo"}
+_PALABRAS_NO = {"no", "cancela", "cancelar", "cancelalo", "negativo", "nada", "olvidalo", "espera", "para"}
+
+
+def respuesta_confirmacion(texto):
+    """«si», «no» o None (no está claro) para la respuesta a «¿Seguro que quieres…?».
+
+    Solo cuenta si la respuesta trae palabras de un solo lado; con None se le pregunta a whisper
+    con el prompt de sí/no. «de una» cuenta como sí.
+    """
+    from core.alucinaciones import normalizar
+    plano = normalizar(texto or "")
+    palabras = set(plano.split())
+    hay_si = bool(palabras & _PALABRAS_SI) or "de una" in plano
+    hay_no = bool(palabras & _PALABRAS_NO)
+    if hay_si == hay_no:
+        return None
+    return "si" if hay_si else "no"

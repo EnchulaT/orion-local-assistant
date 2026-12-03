@@ -90,7 +90,7 @@ from audio.endpointing import EnergyEndpointer, cargar_endpointer_vad, FRAME_MS
 from audio.vad import SileroVAD
 from audio.barge_in import BargeInWatcher
 from core.turnos import (BargeInDecider, BuzonAvisos, elegir_disparador, elegir_frase_puente, preroll_para,
-                         pico, respaldo_permitido, texto_para_memoria)
+                         pico, respaldo_permitido, respuesta_confirmacion, texto_para_memoria)
 from audio.frases_cache import FRASES_PUENTE
 from core.text_split import dividir_para_tts
 import math
@@ -1378,8 +1378,14 @@ class BotGUI:
         """
         oyente, self._oyente_stt = self._oyente_stt, None
         if prompt_override:
+            # Confirmación (sí/no): si Nemotron ya entendió una respuesta clara, no se espera a
+            # whisper (tardó 8,4 s en un «no» el 2026-12-03). Si no está claro, whisper con el prompt.
             if oyente is not None:
-                oyente.descartar()
+                with step_timer("Transcripción, Nemotron (en vivo)"):
+                    texto = oyente.terminar()
+                if texto and respuesta_confirmacion(texto) is not None:
+                    print(f"Heard (Nemotron): '{texto}'", flush=True)
+                    return texto
             return self.stt.transcribe(filename, prompt_override=prompt_override)
         texto, motor = None, None
         if oyente is not None:
@@ -1767,7 +1773,7 @@ class BotGUI:
             self.pending_confirmation = None
             if time.time() > self.pending_confirmation_expiry:
                 fallback_text = "Se venció el tiempo para confirmar, así que no hice nada."
-            elif self._is_affirmative(text):
+            elif (respuesta_confirmacion(text) or ("si" if self._is_affirmative(text) else "no")) == "si":
                 fallback_text = self._execute_system_action(action_name)
             else:
                 fallback_text = "Listo, cancelado."

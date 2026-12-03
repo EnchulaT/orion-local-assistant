@@ -99,3 +99,22 @@ def test_aviso_en_turno_espera_al_final():
     assert b.terminar_turno() == 0
     b.avisar("tres")
     assert dichos == ["uno", "dos", "tres"]
+
+
+# --- Confirmaciones con el texto de Nemotron (log 2026-12-03: whisper tardó 8,4 s en un «no») ---
+from core.turnos import respuesta_confirmacion
+
+
+def test_confirmacion_clara():
+    assert respuesta_confirmacion("No, no, no quiero que apagues el computador") == "no"
+    assert respuesta_confirmacion("Sí, apágalo") == "si"
+    assert respuesta_confirmacion("dale") == "si"
+    assert respuesta_confirmacion("Cancela") == "no"
+    assert respuesta_confirmacion("mejor no") == "no"
+
+
+def test_confirmacion_dudosa_va_a_whisper():
+    assert respuesta_confirmacion("") is None
+    assert respuesta_confirmacion("sí, no sé") is None           # mezcla
+    assert respuesta_confirmacion("sinceramente prefiero esperar") is None
+    assert respuesta_confirmacion("C.") is None
