@@ -126,6 +126,12 @@ DEFAULT_CONFIG = {
     # sigue arrancando como respaldo y para los turnos de confirmación (usan prompt).
     "stt_engine": "whisper",
     "parakeet_dir": "models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+    # Cancelación de eco con PipeWire (config/pipewire/bmo-echo-cancel.conf, ver README): el
+    # micrófono lee de bmo_ec_source y el audio de BMO sale por bmo_ec_sink. Para barge-in
+    # con parlantes. No cancela el audio de la TV.
+    "aec_enabled": False,
+    # Dispositivo de salida de sounddevice (None = el por defecto; "pulse" con aec_enabled).
+    "output_device": None,
     "chat_memory": True,
     "chat_memory_turns": 2,
     "no_speech_timeout": 4.5,
@@ -361,6 +367,16 @@ def load_config():
     return config
 
 CURRENT_CONFIG = load_config()
+
+# Cancelación de eco: hay que fijar el origen y el destino de PulseAudio ANTES de abrir
+# cualquier stream (el plugin «pulse» de ALSA los lee al abrir).
+if CURRENT_CONFIG.get("aec_enabled"):
+    os.environ["PULSE_SOURCE"] = "bmo_ec_source"
+    os.environ["PULSE_SINK"] = "bmo_ec_sink"
+    if not CURRENT_CONFIG.get("input_device"):
+        CURRENT_CONFIG["input_device"] = "pulse"
+    if not CURRENT_CONFIG.get("output_device"):
+        CURRENT_CONFIG["output_device"] = "pulse"
 TEXT_MODEL = CURRENT_CONFIG["text_model"]
 VISION_MODEL = CURRENT_CONFIG["vision_model"]
 

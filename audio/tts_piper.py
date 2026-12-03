@@ -138,21 +138,24 @@ def play_sound(ctx, file_path):
             data = wf.readframes(wf.getnframes())
             audio = np.frombuffer(data, dtype=np.int16)
 
+        # Misma salida que el TTS (output_device), para que la cancelación de eco también cubra
+        # los sonidos de «pensando».
+        device = (getattr(ctx, 'config', None) or {}).get('output_device')
         try:
-            device_info = sd.query_devices(kind='output')
+            device_info = sd.query_devices(kind='output') if device is None else sd.query_devices(device)
             native_rate = int(device_info['default_samplerate'])
         except:
             native_rate = 48000 
 
         playback_rate = file_sr
         try:
-            sd.check_output_settings(device=None, samplerate=file_sr)
+            sd.check_output_settings(device=device, samplerate=file_sr)
         except:
             playback_rate = native_rate
             num_samples = int(len(audio) * (native_rate / file_sr))
             audio = scipy.signal.resample(audio, num_samples).astype(np.int16)
 
-        sd.play(audio, playback_rate)
+        sd.play(audio, playback_rate, device=device)
         sd.wait() 
     except: pass
 

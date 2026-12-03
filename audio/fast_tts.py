@@ -25,7 +25,8 @@ _PIPER_TMPDIR = None
 _MODEL_RATE_CACHE = {}
 # Frases pre-sintetizadas: clave_cache(texto) -> (audio_int16, sample_rate).
 _AUDIO_CACHE = {}
-_OUTPUT_CFG_CACHE = None
+# Por dispositivo de salida (None = el por defecto): {"native_rate": int, "supported": {tasa: bool}}.
+_OUTPUT_CFG_CACHE = {}
 
 _URL_RE = re.compile(r"https?://\S+")
 _MARKDOWN_RE = re.compile(r"[`*_~#]+")
@@ -66,28 +67,34 @@ def _get_model_sample_rate(voice_model):
     return rate
 
 
-def _get_output_rate_for(source_rate):
-    """Devuelve (playback_rate, needs_resample) cacheando la consulta a PortAudio."""
-    global _OUTPUT_CFG_CACHE
-    if _OUTPUT_CFG_CACHE is None:
+def dispositivo_salida(ctx_o_config):
+    """`output_device` de la configuración (None = salida por defecto). Acepta la GUI o el dict."""
+    config = ctx_o_config if isinstance(ctx_o_config, dict) else (getattr(ctx_o_config, "config", None) or {})
+    return config.get("output_device")
+
+
+def _get_output_rate_for(source_rate, device=None):
+    """Devuelve (playback_rate, needs_resample) cacheando la consulta a PortAudio por dispositivo."""
+    cfg = _OUTPUT_CFG_CACHE.get(device)
+    if cfg is None:
         try:
-            info = sd.query_devices(kind="output")
+            info = sd.query_devices(kind="output") if device is None else sd.query_devices(device)
             native_rate = int(info["default_samplerate"])
         except Exception:
             native_rate = 48000
-        _OUTPUT_CFG_CACHE = {"native_rate": native_rate, "supported": {}}
+        cfg = _OUTPUT_CFG_CACHE[device] = {"native_rate": native_rate, "supported": {}}
 
-    supported = _OUTPUT_CFG_CACHE["supported"]
+    supported = cfg["supported"]
     if source_rate not in supported:
         try:
-            sd.check_output_settings(device=None, samplerate=source_rate)
+            sd.check_output_settings(device=device, samplerate=source_rate)
             supported[source_rate] = True
         except Exception:
             supported[source_rate] = False
 
     if supported[source_rate]:
         return source_rate, False
-    return _OUTPUT_CFG_CACHE["native_rate"], (_OUTPUT_CFG_CACHE["native_rate"] != source_rate)
+    return cfg["native_rate"], (cfg["native_rate"] != source_rate)
 
 
 def _resample_int16(audio_int16, src_rate, dst_rate):
@@ -187,7 +194,7 @@ def warm_up(config):
                     wav_path = proc.stdout.readline().strip()
                     if wav_path and os.path.exists(wav_path):
                         os.remove(wav_path)
-            _get_output_rate_for(_get_model_sample_rate(voice_model))
+            _get_output_rate_for(_get_model_sample_rate(voice_model), dispositivo_salida(config or {}))
     except Exception as e:
         print(f"[TTS] Warmup Piper falló (usará fallback): {e}", flush=True)
         return
@@ -300,7 +307,8 @@ def speak(ctx, config, text):
             if len(audio_int16) == 0 or ctx.interrupted.is_set():
                 return
 
-            playback_rate, needs_resample = _get_output_rate_for(src_rate)
+            device = dispositivo_salida(config)
+            playback_rate, needs_resample = _get_output_rate_for(src_rate, device)
             if needs_resample:
                 audio_int16 = _resample_int16(audio_int16, src_rate, playback_rate)
 
@@ -317,7 +325,7 @@ def speak(ctx, config, text):
                 samplerate=playback_rate,
                 channels=1,
                 dtype="int16",
-                device=None,
+                device=device,
                 latency="low",
                 blocksize=block_samples,
             ) as stream:
@@ -348,10 +356,11 @@ def play_sound(ctx, file_path):
         audio = np.frombuffer(data, dtype=np.int16)
         if len(audio) == 0:
             return
-        playback_rate, needs_resample = _get_output_rate_for(file_sr)
+        device = dispositivo_salida(ctx)
+        playback_rate, needs_resample = _get_output_rate_for(file_sr, device)
         if needs_resample:
             audio = _resample_int16(audio, file_sr, playback_rate)
-        sd.play(audio, playback_rate)
+        sd.play(audio, playback_rate, device=device)
         sd.wait()
     except Exception:
         pass

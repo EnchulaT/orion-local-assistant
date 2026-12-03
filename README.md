@@ -217,6 +217,27 @@ ollama serve &          # si no está corriendo ya
 
 `generic_tools_enabled` es el interruptor maestro del sistema de tools descrito en "➕ Cómo añadir un tool" — en `false` vuelve al comportamiento anterior sin tocar código.
 
+### 🔇 Cancelación de eco (parlantes)
+
+Para interrumpir a BMO con la voz mientras habla por los **parlantes** (`"barge_in": "parlantes"`), el micrófono no debe oír la propia voz de BMO. PipeWire trae un cancelador de eco (WebRTC) que se activa así:
+
+```bash
+mkdir -p ~/.config/pipewire/pipewire.conf.d
+cp config/pipewire/bmo-echo-cancel.conf ~/.config/pipewire/pipewire.conf.d/
+systemctl --user restart pipewire pipewire-pulse
+pactl list short sources | grep bmo_ec_source   # debe aparecer
+```
+
+Luego, en `config.json`:
+
+```json
+{ "aec_enabled": true, "barge_in": "parlantes" }
+```
+
+Con `aec_enabled`, el agente lee el micrófono de `bmo_ec_source` y saca todo su audio (voz, efectos y sonidos de «pensando») por `bmo_ec_sink`, a través del dispositivo `pulse`.
+
+⚠️ El cancelador solo quita **el audio de BMO**. La TV, la radio o la gente hablando en la casa no se cancelan: los modos de barge-in por voz (`audifonos`, `parlantes`) los toman como si fueras tú. Con audífonos no hace falta nada de esto.
+
 ---
 
 ## 📊 Benchmarks
