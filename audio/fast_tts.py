@@ -22,6 +22,15 @@ _PIPER_PROC = None
 _PIPER_MODEL = None
 _PIPER_TMPDIR = None
 
+# Piper como librería (paquete piper-tts, proyecto piper1-gpl): corre dentro del proceso, sin
+# subproceso ni archivos temporales, y lee las voces nuevas (fonemas de varios caracteres) que el
+# binario 1.2.0 de piper/ no soporta. Si no está instalada, se usa el binario como antes.
+try:
+    from piper import PiperVoice as _PiperVoice, SynthesisConfig as _SynthesisConfig
+except Exception:
+    _PiperVoice = None
+_VOCES_LIB = {}
+
 _MODEL_RATE_CACHE = {}
 # Frases pre-sintetizadas: clave_cache(texto) -> (audio_int16, sample_rate).
 _AUDIO_CACHE = {}
@@ -185,15 +194,8 @@ def warm_up(config):
     voice_model = (config or {}).get("voice_model", "piper/en_GB-semaine-medium.onnx")
     try:
         with step_timer(f"Warmup TTS (Piper, {os.path.basename(voice_model)})"):
-            with _PIPER_LOCK:
-                proc = _ensure_piper_locked(voice_model)
-                if proc is not None:
-                    # Sintetizar un pulso mínimo fuerza la carga real de ONNX y espeak-ng
-                    proc.stdin.write(json.dumps({"text": "."}) + "\n")
-                    proc.stdin.flush()
-                    wav_path = proc.stdout.readline().strip()
-                    if wav_path and os.path.exists(wav_path):
-                        os.remove(wav_path)
+            # Sintetizar algo mínimo fuerza la carga real de ONNX y espeak-ng.
+            _synthesize_persistent(voice_model, "Hola.", (config or {}).get("voice_speaker"))
             _get_output_rate_for(_get_model_sample_rate(voice_model), dispositivo_salida(config or {}))
     except Exception as e:
         print(f"[TTS] Warmup Piper falló (usará fallback): {e}", flush=True)
@@ -210,11 +212,29 @@ def shutdown():
     """Detiene limpiamente el proceso persistente de Piper y borra temporales."""
     with _PIPER_LOCK:
         _stop_piper_locked()
+        _VOCES_LIB.clear()
+
+
+def _sintetizar_libreria_locked(voice_model, clean_text, speaker):
+    """Sintetiza con la librería piper-tts (llamar con _PIPER_LOCK tomado)."""
+    voz = _VOCES_LIB.get(voice_model)
+    if voz is None:
+        voz = _VOCES_LIB[voice_model] = _PiperVoice.load(voice_model)
+    chunks = list(voz.synthesize(clean_text, _SynthesisConfig(
+        speaker_id=int(speaker) if speaker is not None else None)))
+    if not chunks:
+        return np.zeros(0, np.int16), int(voz.config.sample_rate)
+    return np.concatenate([c.audio_int16_array for c in chunks]), int(chunks[0].sample_rate)
 
 
 def _synthesize_persistent(voice_model, clean_text, speaker=None):
-    """Sintetiza usando el proceso Piper persistente; devuelve (audio_int16, sample_rate) o None."""
+    """Sintetiza con Piper (librería; si no, el proceso persistente). Devuelve (audio_int16, sr) o None."""
     with _PIPER_LOCK:
+        if _PiperVoice is not None and os.path.exists(voice_model):
+            try:
+                return _sintetizar_libreria_locked(voice_model, clean_text, speaker)
+            except Exception as e:
+                print(f"[TTS] Piper (librería) falló ({e}); uso el binario.", flush=True)
         for attempt in range(2):
             proc = _ensure_piper_locked(voice_model)
             if proc is None:

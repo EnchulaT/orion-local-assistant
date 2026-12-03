@@ -12,3 +12,4 @@ trafilatura
 flask
 samsungtvws
 sherpa-onnx
+piper-tts

@@ -27,3 +27,15 @@ def test_precalentar_cache_guarda_todas(monkeypatch):
 def test_clave_cache_ignora_espacios_y_mayusculas():
     from audio.fast_tts import clave_cache
     assert clave_cache("  Listo. ") == clave_cache("listo.")
+
+
+def test_libreria_piper_lee_voces_nuevas():
+    """Las voces medium en español piden Piper >= 1.5; el binario 1.2.0 de piper/ no las lee."""
+    import os
+    import pytest
+    from audio import fast_tts
+    voz = "piper/es_ES-sharvard-medium.onnx"
+    if fast_tts._PiperVoice is None or not os.path.exists(voz):
+        pytest.skip("falta piper-tts o la voz")
+    audio, sr = fast_tts._synthesize_persistent(voz, "Hola.", 1)
+    assert sr == 22050 and len(audio) > 1000 and audio.dtype == np.int16
