@@ -25,7 +25,7 @@ python benchmarks/benchmark_llm_ttft.py --etiqueta cpu   # TTFT del LLM con el p
 bash scripts/descargar_modelos.sh      # Silero VAD, Smart Turn y Parakeet a models/ (idempotente)
 ```
 
-Tests con pytest en `tests/` (los que necesitan un modelo de `models/` se saltan si falta). No hay linter. `check_tools.py` es la verificación rápida para cambios en `tools/`. Los cambios de audio/GUI se validan además corriendo el agente: `start_agent.sh` deja un log por ejecución en `logs/`. El test de latencia de Smart Turn (`tests/test_turn.py`, < 100 ms) puede fallar si la CPU está ocupada (por ejemplo, con BMO corriendo).
+Tests con pytest en `tests/` (los que necesitan un modelo de `models/` se saltan si falta). No hay linter. `check_tools.py` es la verificación rápida para cambios en `tools/`. Los cambios de audio/GUI se validan además corriendo el agente: `start_agent.sh` deja un log por ejecución en `logs/`. El test de latencia de Smart Turn (`tests/test_turn.py`) usa la llamada más rápida de 10 (< 100 ms), así que aguanta una CPU ocupada.
 
 `setup.sh` es legado de Raspberry Pi y no refleja la instalación actual. `whisper.cpp/`, `piper/`, `venv/` no están versionados.
 

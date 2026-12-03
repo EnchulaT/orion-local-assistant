@@ -21,8 +21,11 @@ def test_latencia_con_8_segundos():
     st = SmartTurn(MODELO)
     audio = (np.random.default_rng(1).standard_normal(8 * 16000) * 0.1).astype(np.float32)
     st.prob_completo(audio)  # calentamiento
-    t0 = time.perf_counter()
+    # El mínimo (no la media) aguanta una CPU ocupada (por ejemplo, con BMO corriendo): basta una
+    # llamada rápida para descartar un modelo equivocado, que nunca bajaría de 100 ms.
+    tiempos_ms = []
     for _ in range(10):
+        t0 = time.perf_counter()
         st.prob_completo(audio)
-    media_ms = (time.perf_counter() - t0) / 10 * 1000
-    assert media_ms < 100, f"{media_ms:.1f} ms por llamada"
+        tiempos_ms.append((time.perf_counter() - t0) * 1000)
+    assert min(tiempos_ms) < 100, f"{min(tiempos_ms):.1f} ms en la llamada más rápida"
