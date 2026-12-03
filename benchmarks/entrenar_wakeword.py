@@ -15,6 +15,7 @@ Pasos (receta de benchmarks/results/wakeword_cabeza_personal.md):
     ./venv/bin/python benchmarks/entrenar_wakeword.py --solo-evaluar
     ./venv/bin/python benchmarks/entrenar_wakeword.py --umbral 0.9 --frames 3
     ./venv/bin/python benchmarks/entrenar_wakeword.py --revisar       # escuchar clips dudosos (tu terminal)
+    ./venv/bin/python benchmarks/entrenar_wakeword.py --revisar-activaciones  # separar las activaciones de BMO
 
 Requiere scikit-learn (solo para entrenar; el agente no lo necesita) y whisper.cpp compilado
 (para el paso 1, con LD_LIBRARY_PATH como en start_agent.sh; este script lo ajusta solo).
@@ -56,7 +57,8 @@ PLIEGUES = 5
 def etiquetar(positivos):
     """{clave: transcripción} de cada clip positivo; transcribe solo los que falten."""
     etiquetas = json.loads(ETIQUETAS.read_text(encoding="utf-8")) if ETIQUETAS.exists() else {}
-    faltan = [(k, c) for k, c in positivos if k not in etiquetas]
+    manual = leer_manual()  # los que ya oíste a mano no necesitan Whisper
+    faltan = [(k, c) for k, c in positivos if k not in etiquetas and k not in manual]
     if faltan:
         print(f"Transcribiendo {len(faltan)} clips con Whisper...", flush=True)
         bin_dir = str(RAIZ / "whisper.cpp" / "build" / "bin")
@@ -140,6 +142,63 @@ def revisar():
         manual[k] = r == "s"
         MANUAL.write_text(json.dumps(manual, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"Guardado en {MANUAL}.")
+
+
+TECLAS_FRASE = {"b": "bmo", "h": "hey_bmo", "o": "oye_bmo"}
+
+
+def destino_activacion(respuesta, nombre):
+    """Carpeta (relativa a DIR_WAKE) y nombre al que se mueve una activación según tu respuesta.
+
+    b/h/o = dijiste «bmo»/«hey bmo»/«oye bmo» (positivo); n = falsa (negativo al entrenar);
+    d = dudosa (a `dudosas/`, que no se usa para entrenar). None = respuesta no válida.
+    """
+    if respuesta in TECLAS_FRASE:
+        return Path("positivos") / TECLAS_FRASE[respuesta], f"act_{nombre}"
+    if respuesta == "n":
+        return Path("falsas"), nombre
+    if respuesta == "d":
+        return Path("dudosas"), nombre
+    return None
+
+
+def revisar_activaciones():
+    """Reproduce cada activación guardada por el agente y la mueve según tu veredicto."""
+    import shutil
+    import sounddevice as sd
+    carpeta = DIR_WAKE / "activaciones"
+    pendientes = clips(carpeta)
+    manual = leer_manual()
+    print(f"{len(pendientes)} activaciones por revisar (cada clip son los 2 s que hicieron disparar a BMO).\n"
+          "  b / h / o = dijiste «bmo» / «hey bmo» / «oye bmo»   n = falsa (TV, gente, teclado, ruido...)\n"
+          "  d = dudosa, no la uses   Enter = repetir   + = repetir más fuerte   q = salir\n"
+          "Lo que muevas ya no vuelve a salir; puedes parar cuando quieras y seguir después.")
+    for i, c in enumerate(pendientes, 1):
+        audio = leer_wav(c)
+        x = audio.astype(np.float32) / 32768
+        pico = float(np.max(np.abs(x - x.mean()))) if len(x) else 0.0
+        ganancia = 1.0
+        while True:
+            aviso = "  ← muy baja: ¿lejana?" if pico < 0.05 else ""
+            print(f"\n[{i}/{len(pendientes)}] {c.name}  pico {pico:.3f}{aviso}")
+            sd.play(np.clip(x * ganancia, -1, 1), SR, blocking=True)
+            r = input("   ¿Qué era? [b/h/o/n/d/Enter/+/q]: ").strip().lower()
+            if r == "+":
+                ganancia = min(0.5 / max(pico, 1e-4), 50.0)
+                continue
+            if r == "q" or destino_activacion(r, c.name):
+                break
+        if r == "q":
+            break
+        sub, nombre = destino_activacion(r, c.name)
+        (DIR_WAKE / sub).mkdir(parents=True, exist_ok=True)
+        shutil.move(str(c), str(DIR_WAKE / sub / nombre))
+        if sub.parts[0] == "positivos":
+            manual[f"{sub.name}/{nombre}"] = True  # ya lo oíste: no hace falta que Whisper lo etiquete
+            MANUAL.write_text(json.dumps(manual, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"   → {sub / nombre}")
+    quedan = len(clips(carpeta))
+    print(f"\nQuedan {quedan} por revisar. Para reentrenar: ./venv/bin/python benchmarks/entrenar_wakeword.py")
 
 
 def reunir_datos(features):
@@ -251,9 +310,13 @@ def main():
     ap.add_argument("--salida", default=str(SALIDA))
     ap.add_argument("--revisar", action="store_true",
                     help="escucha los clips que Whisper no reconoce y marca a mano si traen la frase")
+    ap.add_argument("--revisar-activaciones", action="store_true",
+                    help="escucha las activaciones guardadas por BMO y sepáralas en positivos/falsas")
     args = ap.parse_args()
     if args.revisar:
         return revisar() or 0
+    if args.revisar_activaciones:
+        return revisar_activaciones() or 0
     warnings.filterwarnings("ignore")
 
     features = crear_features()
