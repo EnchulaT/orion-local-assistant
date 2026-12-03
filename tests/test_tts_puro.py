@@ -14,3 +14,16 @@ def test_ganancia_menor_atenua():
 
 def test_ganancia_mayor_recorta():
     assert aplicar_ganancia(np.array([30000], np.int16), 2.0).tolist() == [32767]
+
+
+def test_precalentar_cache_guarda_todas(monkeypatch):
+    import audio.fast_tts as fast_tts
+    from audio.frases_cache import FRASES_CACHE
+    monkeypatch.setattr(fast_tts, "_synthesize_persistent", lambda *a, **k: (np.ones(10, np.int16), 22050))
+    monkeypatch.setattr(fast_tts, "_AUDIO_CACHE", {})
+    assert fast_tts.precalentar_cache({"voice_model": "x.onnx"}) == len(FRASES_CACHE)
+
+
+def test_clave_cache_ignora_espacios_y_mayusculas():
+    from audio.fast_tts import clave_cache
+    assert clave_cache("  Listo. ") == clave_cache("listo.")

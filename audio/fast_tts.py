@@ -23,6 +23,8 @@ _PIPER_MODEL = None
 _PIPER_TMPDIR = None
 
 _MODEL_RATE_CACHE = {}
+# Frases pre-sintetizadas: clave_cache(texto) -> (audio_int16, sample_rate).
+_AUDIO_CACHE = {}
 _OUTPUT_CFG_CACHE = None
 
 _URL_RE = re.compile(r"https?://\S+")
@@ -148,6 +150,29 @@ def _ensure_piper_locked(voice_model):
     return _PIPER_PROC
 
 
+def clave_cache(texto):
+    """Clave de la caché de frases: el texto tal como se habla, sin espacios extra ni mayúsculas."""
+    return normalize_for_speech(texto).strip().lower()
+
+
+def precalentar_cache(config):
+    """Sintetiza las frases fijas (audio/frases_cache.py) y devuelve cuántas guardó."""
+    from audio.frases_cache import FRASES_CACHE
+    config = config or {}
+    voice_model = config.get("voice_model", "piper/en_GB-semaine-medium.onnx")
+    speaker = config.get("voice_speaker")
+    guardadas = 0
+    for frase in FRASES_CACHE:
+        clave = clave_cache(frase)
+        if not clave:
+            continue
+        synth = _synthesize_persistent(voice_model, normalize_for_speech(frase), speaker)
+        if synth is not None and len(synth[0]) > 0:
+            _AUDIO_CACHE[clave] = synth
+            guardadas += 1
+    return guardadas
+
+
 def warm_up(config):
     """Pre-carga el modelo Piper en memoria durante el warmup."""
     voice_model = (config or {}).get("voice_model", "piper/en_GB-semaine-medium.onnx")
@@ -165,6 +190,13 @@ def warm_up(config):
             _get_output_rate_for(_get_model_sample_rate(voice_model))
     except Exception as e:
         print(f"[TTS] Warmup Piper falló (usará fallback): {e}", flush=True)
+        return
+    try:
+        with step_timer("Warmup caché de frases"):
+            n = precalentar_cache(config)
+        print(f"[TTS] {n} frases pre-sintetizadas.", flush=True)
+    except Exception as e:
+        print(f"[TTS] No se pudo pre-sintetizar las frases: {e}", flush=True)
 
 
 def shutdown():
@@ -259,7 +291,9 @@ def speak(ctx, config, text):
 
     try:
         with step_timer("TTS (Piper, síntesis + reproducción)"):
-            synth = _synthesize_persistent(voice_model, clean, speaker)
+            synth = _AUDIO_CACHE.get(clave_cache(text))
+            if synth is None:
+                synth = _synthesize_persistent(voice_model, clean, speaker)
             if synth is None:
                 synth = _synthesize_oneshot(ctx, voice_model, clean, speaker)
             audio_int16, src_rate = synth
