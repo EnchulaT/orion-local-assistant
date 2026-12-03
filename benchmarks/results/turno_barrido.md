@@ -13,5 +13,5 @@ de retraso sin prematuros = 448 ms (p90 1056 ms). Criterio del spec: ≤ 10 % pr
 | 450 | 0.5 | 6 % (3) | 480 | 480 | −32 ms | 3/10 |
 | 350 | 0.3 | 12 % (6) | 352 | 352 | 96 ms | — |
 
-Energía en la misma referencia: 34 % prematuros (17 de 50 contando sin FIN), mediana sin prematuros 448 ms.
+Energía en la misma referencia: 34 % prematuros (17 de 50) y 7 sin FIN; mediana sin prematuros 448 ms.
 Nota: con 50 frases, cada caso son 2 puntos porcentuales; las diferencias entre filas son de 1–2 casos.
