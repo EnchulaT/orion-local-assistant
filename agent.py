@@ -127,10 +127,17 @@ DEFAULT_CONFIG = {
     # Apagado por defecto: el LLM casi siempre tarda más de 600 ms, así que sonaba en cada
     # turno y se mezclaba con los sonidos de «pensando» (al usuario le resultó fastidioso).
     "bridge_after_ms": 0,
-    # Motor de STT: "whisper" o "parakeet" (sherpa-onnx, CPU). Con Parakeet, whisper-server
-    # sigue arrancando como respaldo y para los turnos de confirmación (usan prompt).
+    # Motor de STT: "whisper", "parakeet" o "nemotron" (sherpa-onnx, CPU). Con los dos últimos,
+    # whisper-server sigue arrancando como respaldo y para los turnos de confirmación (usan prompt).
+    # Nemotron es streaming: transcribe mientras se graba (ver benchmarks/results/stt_corpus.md).
     "stt_engine": "whisper",
     "parakeet_dir": "models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+    "nemotron_dir": "models/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11",
+    "nemotron_idioma": "es",
+    # Nemotron empieza a oír este tiempo antes de la voz que confirma Silero (que la confirma tarde).
+    # Medido con el endpointer real: 640 ms da WER 0,158 (whisper 0,151 en los mismos turnos);
+    # 256 ms, 0,236; 1 s, 0,224.
+    "nemotron_margen_ms": 640,
     # Cancelación de eco con PipeWire (config/pipewire/bmo-echo-cancel.conf, ver README): el
     # micrófono lee de bmo_ec_source y el audio de BMO sale por bmo_ec_sink. Para barge-in
     # con parlantes. No cancela el audio de la TV.
@@ -635,8 +642,11 @@ class BotGUI:
         # cae a whisper-cli por turno mientras tanto.
         self.config = CURRENT_CONFIG
         self.stt = FastWhisperSTT(CURRENT_CONFIG)
-        # Parakeet (opcional, stt_engine="parakeet"): se carga en warm_up_logic, fuera del hilo de la GUI.
+        # Parakeet o Nemotron (opcional, stt_engine): se cargan en warm_up_logic, fuera del hilo de la GUI.
         self.stt_parakeet = None
+        self.stt_nemotron = None
+        # Transcriptor en vivo del último turno grabado (Nemotron), pendiente de transcribe_audio().
+        self._oyente_stt = None
         # Bus de audio compartido (None = camino anterior). Lo crea warm_up_logic().
         self.audio_bus = None
         self.wake_feeder = None
@@ -1171,7 +1181,7 @@ class BotGUI:
         piper_thread.join()
         self._iniciar_bus_audio()
         self._iniciar_barge_in()
-        self._cargar_parakeet()
+        self._cargar_stt_alterno()
         # Precarga Smart Turn y deja el aviso de fallback (si falta un modelo) al arrancar.
         self._crear_endpointer(float(CURRENT_CONFIG.get("no_speech_timeout", 4.5)))
         self.play_sound(self.get_random_sound(greeting_sounds_dir))
@@ -1279,8 +1289,20 @@ class BotGUI:
         if self.audio_bus is not None:
             nst = float(no_speech_timeout if no_speech_timeout is not None
                         else CURRENT_CONFIG.get("no_speech_timeout", 4.5))
-            return recorder.record_from_bus(self, self.audio_bus, self._crear_endpointer(nst),
-                                            CURRENT_CONFIG, filename, preroll_s=preroll_s)
+            self._descartar_oyente()
+            oyente = None
+            if self.stt_nemotron is not None:
+                from audio.stt_nemotron import TranscriptorEnVivo
+                oyente = TranscriptorEnVivo(self.stt_nemotron)
+            ruta = recorder.record_from_bus(self, self.audio_bus, self._crear_endpointer(nst),
+                                            CURRENT_CONFIG, filename, preroll_s=preroll_s,
+                                            oyente=oyente, oyente_margen_frames=round(
+                                                float(CURRENT_CONFIG.get("nemotron_margen_ms", 640)) / 32))
+            if ruta and oyente is not None:
+                self._oyente_stt = oyente
+            elif oyente is not None:
+                oyente.descartar()
+            return ruta
         return recorder.record_voice_adaptive(
             self,
             INPUT_DEVICE_NAME,
@@ -1294,31 +1316,59 @@ class BotGUI:
             return recorder.record_voice_ptt_bus(self, self.audio_bus, filename)
         return recorder.record_voice_ptt(self, INPUT_DEVICE_NAME, CURRENT_CONFIG, filename)
 
-    def _cargar_parakeet(self):
-        """Carga Parakeet si stt_engine lo pide; si falta el modelo o falla, se queda con whisper."""
-        if CURRENT_CONFIG.get("stt_engine") != "parakeet":
+    def _cargar_stt_alterno(self):
+        """Carga Parakeet o Nemotron si stt_engine lo pide; si falta el modelo o falla, queda whisper."""
+        motor = CURRENT_CONFIG.get("stt_engine")
+        if motor not in ("parakeet", "nemotron"):
             return
-        ruta = CURRENT_CONFIG.get("parakeet_dir") or ""
+        ruta = CURRENT_CONFIG.get(f"{motor}_dir") or ""
         if not os.path.isdir(ruta):
             print(f"[STT] Falta {ruta}; usando whisper.", flush=True)
             return
         try:
-            from audio.stt_parakeet import ParakeetSTT
-            with step_timer("Carga de Parakeet"):
-                self.stt_parakeet = ParakeetSTT(ruta)
-            print("[STT] Parakeet activo (whisper queda de respaldo).", flush=True)
+            with step_timer(f"Carga de {motor}"):
+                if motor == "parakeet":
+                    from audio.stt_parakeet import ParakeetSTT
+                    self.stt_parakeet = ParakeetSTT(ruta)
+                else:
+                    from audio.stt_nemotron import NemotronSTT
+                    self.stt_nemotron = NemotronSTT(ruta, idioma=CURRENT_CONFIG.get("nemotron_idioma") or None)
+            print(f"[STT] {motor} activo (whisper queda de respaldo).", flush=True)
         except Exception as e:
-            print(f"[STT] No se pudo cargar Parakeet ({e}); usando whisper.", flush=True)
-            self.stt_parakeet = None
+            print(f"[STT] No se pudo cargar {motor} ({e}); usando whisper.", flush=True)
+            self.stt_parakeet = self.stt_nemotron = None
+
+    def _descartar_oyente(self):
+        oyente, self._oyente_stt = self._oyente_stt, None
+        if oyente is not None:
+            oyente.descartar()
 
     def transcribe_audio(self, filename, prompt_override=None):
-        """Transcribe con Parakeet si está activo; whisper para confirmaciones (prompt) y de respaldo."""
-        if self.stt_parakeet is not None and not prompt_override:
+        """Transcribe con el motor alterno si está activo; whisper para confirmaciones (prompt) y de respaldo.
+
+        Con Nemotron y el bus de audio, el texto ya se fue calculando durante la grabación
+        (`_oyente_stt`); aquí solo se cierra. En PTT se transcribe el archivo.
+        """
+        oyente, self._oyente_stt = self._oyente_stt, None
+        if prompt_override:
+            if oyente is not None:
+                oyente.descartar()
+            return self.stt.transcribe(filename, prompt_override=prompt_override)
+        texto, motor = None, None
+        if oyente is not None:
+            motor = "Nemotron"
+            with step_timer("Transcripción, Nemotron (en vivo)"):
+                texto = oyente.terminar()
+        elif self.stt_nemotron is not None:
+            motor = "Nemotron"
+            texto = self.stt_nemotron.transcribe(filename)
+        elif self.stt_parakeet is not None:
+            motor = "Parakeet"
             texto = self.stt_parakeet.transcribe(filename)
-            if texto:
-                return texto
-            print("[STT] Parakeet no devolvió texto; reintento con whisper.", flush=True)
-        return self.stt.transcribe(filename, prompt_override=prompt_override)
+        if texto or motor is None:
+            return texto or self.stt.transcribe(filename)
+        print(f"[STT] {motor} no devolvió texto; reintento con whisper.", flush=True)
+        return self.stt.transcribe(filename)
 
 
     def _grab_camera_frame(self):

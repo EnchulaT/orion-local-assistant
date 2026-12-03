@@ -18,5 +18,8 @@
   "vad_min_silence_ms": 350,
   "turn_threshold": 0.7,
   "aec_enabled": true,
-  "barge_in": "solo_wakeword"
+  "barge_in": "solo_wakeword",
+  "stt_engine": "nemotron",
+  "prompt_compacto": true,
+  "memoria_larga": true
 }

@@ -38,3 +38,12 @@ def test_silencio_da_none(stt, tmp_path):
         wf.setframerate(16000)
         wf.writeframes(np.zeros(16000, np.int16).tobytes())
     assert stt.transcribe(ruta) is None
+
+
+def test_transcriptor_en_vivo_da_lo_mismo_que_el_archivo(stt):
+    from audio.stt_nemotron import TranscriptorEnVivo, leer_wav_mono
+    muestras, sr = leer_wav_mono(WAV)
+    t = TranscriptorEnVivo(stt, sr)
+    for i in range(0, len(muestras), 512):
+        t.alimentar(muestras[i:i + 512])
+    assert t.terminar() == stt.transcribe(WAV)

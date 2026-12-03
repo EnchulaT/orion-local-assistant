@@ -9,7 +9,7 @@ import scipy.signal
 import sounddevice as sd
 
 from audio.device_utils import choose_input_samplerate
-from audio.endpointing import FIN, FRAME_S, SIN_VOZ
+from audio.endpointing import ESPERANDO, FIN, FRAME_S, SIN_VOZ
 from audio.fast_tts import play_sound_async
 from core.latency import marcar
 from core.timing import step_timer
@@ -206,8 +206,14 @@ def save_audio_buffer(ctx, buffer, filename, samplerate=16000):
     return filename
 
 
-def record_from_bus(ctx, bus, endpointer, config, filename="input.wav", preroll_s=0.3):
+def record_from_bus(ctx, bus, endpointer, config, filename="input.wav", preroll_s=0.3, oyente=None,
+                    oyente_margen_frames=20):
     """Graba desde el `AudioBus` hasta el fin de turno que decida `endpointer`.
+
+    `oyente` (opcional, p. ej. `stt_nemotron.TranscriptorEnVivo`) recibe los frames con
+    `alimentar(frame)` para transcribir mientras se graba. Empieza a recibirlos cuando el
+    endpointer confirma la voz, desde `oyente_margen_frames` antes de la primera voz: con audio
+    previo (silencio o ruido), Nemotron se equivoca el doble (ver stt_corpus.md).
 
     Corta en FIN (silencio tras la voz), SIN_VOZ, `ctx.exiting` o `max_record_time`.
     Devuelve la ruta del WAV, o None si no hubo voz.
@@ -215,6 +221,7 @@ def record_from_bus(ctx, bus, endpointer, config, filename="input.wav", preroll_
     max_frames = max(1, int(float(config.get("max_record_time", 15.0)) / FRAME_S))
     frames = []
     estado = None
+    alimentado = False  # ¿el oyente ya está recibiendo frames?
     q = bus.subscribe(preroll_s=preroll_s)
     try:
         with step_timer("Grabación (bus)"):
@@ -225,6 +232,13 @@ def record_from_bus(ctx, bus, endpointer, config, filename="input.wav", preroll_
                     continue
                 frames.append(frame)
                 estado = endpointer.feed(frame)
+                if oyente is not None:
+                    if alimentado:
+                        oyente.alimentar(frame)
+                    elif estado not in (ESPERANDO, SIN_VOZ) and endpointer.primer_voz is not None:
+                        alimentado = True
+                        for previo in frames[max(0, endpointer.primer_voz - oyente_margen_frames):]:
+                            oyente.alimentar(previo)
                 if estado in (FIN, SIN_VOZ):
                     break
     finally:

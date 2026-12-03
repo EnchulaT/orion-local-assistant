@@ -6,6 +6,8 @@ Es un reconocedor *online*: puede recibir el audio mientras se graba (`iniciar` 
 intercambiarlos. No usa prompt: `prompt_override` se ignora. `idioma` ("es", "en"…) se fija por
 stream con `set_option("language", …)`; None = detección automática.
 """
+import queue
+import threading
 import wave
 from pathlib import Path
 
@@ -79,3 +81,53 @@ class NemotronSTT:
             print(f"[STT] Nemotron falló: {e}", flush=True)
             return None
         return texto or None
+
+
+class TranscriptorEnVivo:
+    """Transcribe un turno mientras se graba, en un hilo propio.
+
+    `alimentar(frame)` solo encola (no frena el bucle de grabación); el hilo va decodificando.
+    Al acabar el turno, `terminar()` espera lo que falte y devuelve el texto (None si quedó vacío
+    o falló). `descartar()` lo abandona sin esperar (turno sin voz, o confirmación con whisper).
+    """
+
+    def __init__(self, stt, sr=FRECUENCIA):
+        self._stt = stt
+        self._sr = sr
+        self._stream = stt.iniciar()
+        self._cola = queue.Queue()
+        self._error = None
+        self._hilo = threading.Thread(target=self._trabajar, name="nemotron-en-vivo", daemon=True)
+        self._hilo.start()
+
+    def alimentar(self, frame):
+        self._cola.put(np.asarray(frame, dtype=np.float32).reshape(-1))
+
+    def _trabajar(self):
+        while True:
+            muestras = self._cola.get()
+            if muestras is None:
+                return
+            if self._error is None:
+                try:
+                    self._stt.alimentar(self._stream, muestras, self._sr)
+                except Exception as e:
+                    self._error = e
+
+    def terminar(self, timeout=10.0):
+        self._cola.put(None)
+        self._hilo.join(timeout)
+        if self._hilo.is_alive():
+            print("[STT] Nemotron en vivo no terminó a tiempo.", flush=True)
+            return None
+        if self._error is not None:
+            print(f"[STT] Nemotron en vivo falló: {self._error}", flush=True)
+            return None
+        try:
+            return self._stt.terminar(self._stream, self._sr) or None
+        except Exception as e:
+            print(f"[STT] Nemotron en vivo falló al cerrar: {e}", flush=True)
+            return None
+
+    def descartar(self):
+        self._cola.put(None)
