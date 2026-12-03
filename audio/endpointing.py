@@ -167,10 +167,10 @@ def cargar_endpointer_vad(config, no_speech_timeout):
             return None
     from audio.vad import SileroVAD
     return VadTurnEndpointer(
-        SileroVAD(ruta_vad),          # con estado: uno nuevo por turno
+        SileroVAD(ruta_vad, threshold=config.get("vad_threshold", 0.5)),  # con estado: uno por turno
         _turno_cacheado(ruta_turno),
         min_silence_ms=config.get("vad_min_silence_ms", 250),
-        max_silence_ms=config.get("vad_max_silence_ms", 1200),
+        max_silence_ms=config.get("turn_max_silence_ms", 1200),
         turn_threshold=config.get("turn_threshold", 0.5),
         no_speech_timeout=no_speech_timeout,
     )

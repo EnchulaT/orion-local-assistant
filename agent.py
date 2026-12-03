@@ -84,7 +84,7 @@ import audio.fast_wakeword as wakeword
 from audio.fast_wakeword import WakeWordFeeder
 from audio.wakeword_head import DetectorCabeza
 from audio.bus import AudioBus
-from audio.endpointing import EnergyEndpointer
+from audio.endpointing import EnergyEndpointer, cargar_endpointer_vad
 import audio.fast_recorder as recorder
 import audio.fast_tts as fast_tts
 import audio.tts_piper as tts_piper
@@ -175,6 +175,19 @@ DEFAULT_CONFIG = {
     # Un solo flujo de micrófono (audio/bus.py) para wake word, grabación y PTT.
     # false = camino anterior, en el que cada etapa abre su propio stream.
     "audio_bus": True,
+    # Fin de turno: "vad" = Silero VAD + Smart Turn (audio/endpointing.py, solo con audio_bus);
+    # cualquier otro valor = energía (EnergyEndpointer). Si falta un modelo, cae a energía.
+    "endpointing": "vad",
+    "vad_model": "models/silero_vad.onnx",
+    "turn_model": "models/smart-turn-v3.onnx",
+    # Umbral de voz de Silero: probabilidad por encima de la cual un frame cuenta como voz.
+    "vad_threshold": 0.5,
+    # Silencio mínimo tras la voz para consultar a Smart Turn (ms).
+    "vad_min_silence_ms": 250,
+    # Umbral de Smart Turn: probabilidad de turno completo para cerrar la grabación.
+    "turn_threshold": 0.5,
+    # Silencio máximo tras la voz: cierra aunque Smart Turn diga que el turno sigue abierto (ms).
+    "turn_max_silence_ms": 1200,
     # Guarda los ~2 s de audio de cada activación en esta carpeta (ignorada
     # por git). Las falsas se mueven a benchmarks/wakeword/falsas/ y se
     # reentrena: así aprende de sus errores. "" = no guardar.
@@ -974,6 +987,8 @@ class BotGUI:
         whisper_thread.join()
         piper_thread.join()
         self._iniciar_bus_audio()
+        # Precarga Smart Turn y deja el aviso de fallback (si falta un modelo) al arrancar.
+        self._crear_endpointer(float(CURRENT_CONFIG.get("no_speech_timeout", 4.5)))
         self.play_sound(self.get_random_sound(greeting_sounds_dir))
         print("Models loaded.", flush=True)
 
@@ -991,6 +1006,11 @@ class BotGUI:
         print("[AUDIO] Bus de audio activo.", flush=True)
 
     def _crear_endpointer(self, no_speech_timeout):
+        """Endpointer del turno: VAD + Smart Turn si está activado y hay modelos; si no, energía."""
+        if CURRENT_CONFIG.get("endpointing") == "vad":
+            endpointer = cargar_endpointer_vad(CURRENT_CONFIG, no_speech_timeout)
+            if endpointer is not None:
+                return endpointer
         return EnergyEndpointer(CURRENT_CONFIG, no_speech_timeout)
 
     def _start_whisper_server(self):
