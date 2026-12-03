@@ -16,5 +16,7 @@
   "stt_initial_prompt": "BMO, Cali, Valle del Cauca, Universidad del Valle, Raspberry Pi, iPod, WhatsApp, Netflix, YouTube, Jellyfin, televisor, tele. Abre Spotify. Abre WhatsApp. Prende la tele. Apaga la tele. Sube el volumen de la tele. Dime la hora. ¿Cuánta batería queda? Pon Bad Bunny en YouTube.",
   "max_record_time": 15.0,
   "vad_min_silence_ms": 350,
-  "turn_threshold": 0.7
+  "turn_threshold": 0.7,
+  "aec_enabled": true,
+  "barge_in": "solo_wakeword"
 }
