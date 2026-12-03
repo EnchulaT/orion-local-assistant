@@ -39,3 +39,16 @@ def test_libreria_piper_lee_voces_nuevas():
         pytest.skip("falta piper-tts o la voz")
     audio, sr = fast_tts._synthesize_persistent(voz, "Hola.", 1)
     assert sr == 22050 and len(audio) > 1000 and audio.dtype == np.int16
+
+
+def test_voice_espeak_fuerza_fonemas_en_espanol():
+    """La voz original de BMO es inglesa: con "es-419" lee el texto con fonemas del español."""
+    import os
+    import pytest
+    from audio import fast_tts
+    voz = "piper/bmo.onnx"
+    if fast_tts._PiperVoice is None or not os.path.exists(voz):
+        pytest.skip("falta piper-tts o la voz de BMO")
+    audio, sr = fast_tts._synthesize_persistent(voz, "Hola.", None, "es-419")
+    assert len(audio) > 1000
+    assert fast_tts._VOCES_LIB[voz].config.espeak_voice == "es-419"

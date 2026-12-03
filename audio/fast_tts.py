@@ -182,7 +182,8 @@ def precalentar_cache(config):
         clave = clave_cache(frase)
         if not clave:
             continue
-        synth = _synthesize_persistent(voice_model, normalize_for_speech(frase), speaker)
+        synth = _synthesize_persistent(voice_model, normalize_for_speech(frase), speaker,
+                                       config.get("voice_espeak"))
         if synth is not None and len(synth[0]) > 0:
             _AUDIO_CACHE[clave] = synth
             guardadas += 1
@@ -195,7 +196,8 @@ def warm_up(config):
     try:
         with step_timer(f"Warmup TTS (Piper, {os.path.basename(voice_model)})"):
             # Sintetizar algo mínimo fuerza la carga real de ONNX y espeak-ng.
-            _synthesize_persistent(voice_model, "Hola.", (config or {}).get("voice_speaker"))
+            _synthesize_persistent(voice_model, "Hola.", (config or {}).get("voice_speaker"),
+                                   (config or {}).get("voice_espeak"))
             _get_output_rate_for(_get_model_sample_rate(voice_model), dispositivo_salida(config or {}))
     except Exception as e:
         print(f"[TTS] Warmup Piper falló (usará fallback): {e}", flush=True)
@@ -215,11 +217,17 @@ def shutdown():
         _VOCES_LIB.clear()
 
 
-def _sintetizar_libreria_locked(voice_model, clean_text, speaker):
-    """Sintetiza con la librería piper-tts (llamar con _PIPER_LOCK tomado)."""
+def _sintetizar_libreria_locked(voice_model, clean_text, speaker, espeak=None):
+    """Sintetiza con la librería piper-tts (llamar con _PIPER_LOCK tomado).
+
+    `espeak` fuerza el idioma de los fonemas (ej. "es-419" para que la voz inglesa de BMO lea
+    español); None = el que dice el .onnx.json de la voz.
+    """
     voz = _VOCES_LIB.get(voice_model)
     if voz is None:
         voz = _VOCES_LIB[voice_model] = _PiperVoice.load(voice_model)
+    if espeak and voz.config.espeak_voice != espeak:
+        voz.config.espeak_voice = espeak
     chunks = list(voz.synthesize(clean_text, _SynthesisConfig(
         speaker_id=int(speaker) if speaker is not None else None)))
     if not chunks:
@@ -227,12 +235,12 @@ def _sintetizar_libreria_locked(voice_model, clean_text, speaker):
     return np.concatenate([c.audio_int16_array for c in chunks]), int(chunks[0].sample_rate)
 
 
-def _synthesize_persistent(voice_model, clean_text, speaker=None):
+def _synthesize_persistent(voice_model, clean_text, speaker=None, espeak=None):
     """Sintetiza con Piper (librería; si no, el proceso persistente). Devuelve (audio_int16, sr) o None."""
     with _PIPER_LOCK:
         if _PiperVoice is not None and os.path.exists(voice_model):
             try:
-                return _sintetizar_libreria_locked(voice_model, clean_text, speaker)
+                return _sintetizar_libreria_locked(voice_model, clean_text, speaker, espeak)
             except Exception as e:
                 print(f"[TTS] Piper (librería) falló ({e}); uso el binario.", flush=True)
         for attempt in range(2):
@@ -320,7 +328,7 @@ def speak(ctx, config, text):
         with step_timer("TTS (Piper, síntesis + reproducción)"):
             synth = _AUDIO_CACHE.get(clave_cache(text))
             if synth is None:
-                synth = _synthesize_persistent(voice_model, clean, speaker)
+                synth = _synthesize_persistent(voice_model, clean, speaker, config.get("voice_espeak"))
             if synth is None:
                 synth = _synthesize_oneshot(ctx, voice_model, clean, speaker)
             audio_int16, src_rate = synth

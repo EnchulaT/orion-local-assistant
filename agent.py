@@ -116,6 +116,9 @@ DEFAULT_CONFIG = {
     # Hablante dentro de un modelo multi-hablante de Piper (int). None = el único hablante,
     # o el por defecto del modelo. Ej.: es_ES-sharvard-medium tiene 1 = F (femenina).
     "voice_speaker": None,
+    # Idioma de los fonemas de Piper (ej. "es-419"). None = el del .onnx.json de la voz. Sirve para
+    # que una voz entrenada en inglés (la de BMO original, piper/bmo.onnx) lea español.
+    "voice_espeak": None,
     # El primer fragmento de una respuesta puede cortarse en una coma si ya tiene estas palabras,
     # para que BMO empiece a hablar antes. 0 = solo oraciones completas.
     "tts_first_chunk_words": 6,
