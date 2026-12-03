@@ -1,0 +1,69 @@
+"""Reglas puras de turnos: qué dispara la escucha, qué se guarda en memoria y el barge-in.
+
+Sin audio, sin GUI y sin hilos: todo se prueba con valores directos.
+"""
+
+
+def elegir_disparador(confirmacion_pendiente, hubo_barge_in, follow_up_s, hubo_respuesta):
+    """Decide por qué empieza la siguiente escucha. Devuelve "CONFIRM", "BARGE", "FOLLOW" o None.
+
+    Prioridad: confirmación pendiente (apagar/reiniciar) > barge-in > conversación continua.
+    None significa que hay que esperar el wake word.
+    """
+    if confirmacion_pendiente:
+        return "CONFIRM"
+    if hubo_barge_in:
+        return "BARGE"
+    if follow_up_s > 0 and hubo_respuesta:
+        return "FOLLOW"
+    return None
+
+
+def texto_para_memoria(texto_completo, dicho, interrumpido):
+    """Texto de la respuesta que se guarda en memoria.
+
+    Si BMO fue interrumpido, solo guarda lo que llegó a decir, marcado como interrumpido.
+    """
+    if not interrumpido:
+        return texto_completo
+    if dicho:
+        return " ".join(dicho) + " [interrumpido]"
+    return "[interrumpido]"
+
+
+class BargeInDecider:
+    """Decide cuándo bajar el volumen de BMO, confirmar que el usuario habla o restaurarlo.
+
+    - `duck_frames` frames de voz seguidos → "bajar" (una vez).
+    - `confirm_frames` frames de voz seguidos → "confirmar" (una vez; luego se reinicia todo).
+    - Si tras "bajar" pasan `restore_frames` frames sin confirmar → "restaurar" (y se reinicia).
+    - Un frame sin voz corta la racha, pero no el reloj de restauración.
+    """
+
+    def __init__(self, duck_frames, confirm_frames, restore_frames):
+        self.duck_frames = int(duck_frames)
+        self.confirm_frames = int(confirm_frames)
+        self.restore_frames = int(restore_frames)
+        self.reset()
+
+    def reset(self):
+        self._racha = 0
+        self._reloj = 0
+        self._bajado = False
+
+    def feed(self, hay_voz):
+        self._racha = self._racha + 1 if hay_voz else 0
+        if self._bajado:
+            self._reloj += 1
+
+        if self._racha >= self.confirm_frames:
+            self.reset()
+            return "confirmar"
+        if not self._bajado and self._racha >= self.duck_frames:
+            self._bajado = True
+            self._reloj = 0
+            return "bajar"
+        if self._bajado and self._reloj >= self.restore_frames:
+            self.reset()
+            return "restaurar"
+        return "nada"

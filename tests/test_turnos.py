@@ -1,0 +1,33 @@
+from core.turnos import elegir_disparador, texto_para_memoria, BargeInDecider
+
+
+def test_confirmacion_tiene_prioridad():
+    assert elegir_disparador(True, True, 6, True) == "CONFIRM"
+
+
+def test_barge_in_antes_que_follow():
+    assert elegir_disparador(False, True, 6, True) == "BARGE"
+
+
+def test_follow_solo_si_hubo_respuesta():
+    assert elegir_disparador(False, False, 6, True) == "FOLLOW"
+    assert elegir_disparador(False, False, 6, False) is None
+    assert elegir_disparador(False, False, 0, True) is None
+
+
+def test_memoria_interrumpida():
+    assert texto_para_memoria("A. B. C.", ["A.", "B."], True) == "A. B. [interrumpido]"
+    assert texto_para_memoria("A. B.", [], True) == "[interrumpido]"
+    assert texto_para_memoria("A. B.", ["A."], False) == "A. B."
+
+
+def test_decider_baja_y_confirma():
+    d = BargeInDecider(duck_frames=5, confirm_frames=11, restore_frames=25)
+    salidas = [d.feed(True) for _ in range(11)]
+    assert salidas[4] == "bajar" and salidas[10] == "confirmar" and salidas.count("nada") == 9
+
+
+def test_decider_restaura_si_no_confirma():
+    d = BargeInDecider(duck_frames=5, confirm_frames=11, restore_frames=25)
+    salidas = [d.feed(True) for _ in range(5)] + [d.feed(False) for _ in range(30)]
+    assert "restaurar" in salidas and "confirmar" not in salidas
