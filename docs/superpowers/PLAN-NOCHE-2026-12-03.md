@@ -34,6 +34,23 @@ Antes de empezar, leer: `CLAUDE.md`, `docs/superpowers/ESTADO-2026-12-02.md` (en
 - Comprobar `ollama list` y que `granite4.1:3b` responda. Si Ollama no corre, saltar los bloques que
   lo necesitan (1b, 1c, 4) y anotarlo.
 
+## Bloque R: investigación de tecnologías más nuevas (1–2 h, antes de todo lo demás)
+
+Pedido del usuario: buscar qué partes del proyecto podrían actualizarse a tecnologías más nuevas, que
+no existían o no se tuvieron en cuenta cuando se armó. **No juzgar ni descartar nada**: el objetivo es
+un catálogo amplio. El usuario decide después qué le interesa.
+
+- Hacer primero un inventario de las piezas (wake word, VAD y fin de turno, STT, LLM y su servidor,
+  tool calling, TTS, voz, GUI, cancelación de eco, memoria, cámara/visión, búsqueda web, control de la
+  TV, arranque y empaquetado) con lo que usa hoy cada una (leer el código y `CLAUDE.md`).
+- Buscar alternativas por pieza (skill `anthropic-skills:deep-research`, o búsquedas web si no hay
+  subagentes). Incluir también ideas nuevas que no reemplazan nada (ej. modelos de voz a voz,
+  verificación de hablante, agentes que crean tools).
+- Por cada hallazgo: qué es, qué parte del proyecto toca, enlace, fecha o versión, si corre local en
+  CPU/iGPU Intel, y qué podría mejorar. **Sin recomendaciones ni filtros**: si hay dudas, se incluye.
+- Salida: `docs/investigacion/tecnologias-2026-12-03.md`. **No instalar ni cambiar nada** a partir de
+  la investigación esta noche: solo el documento.
+
 ## Bloque 1: las mediciones pendientes (1–2 h)
 
 a. **STT, whisper frente a Parakeet**:
@@ -115,3 +132,17 @@ c. **Automejora como reporte**: `analizar_logs.py` (bloque 3) produce una lista 
 - **Qué tiene que decidir o probar el usuario**, en una lista corta y en orden, con el comando exacto.
 - Qué no se pudo hacer y por qué.
 - Actualizar `ESTADO-2026-12-02.md` con un resumen y el enlace al reporte.
+
+## Para mañana, con el usuario despierto (NO tocar esta noche)
+
+**Rediseño visual de BMO** (conversación de diseño iniciada el 2026-12-03, sin terminar):
+- Problema: la ventana de 800×480 ocupa mucho espacio y está siempre abierta; las caras ayudan a saber
+  qué pasa, pero sin animación se ven feas (hoy son 1–4 imágenes fijas por estado).
+- Lo que quiere: que BMO aparezca **solo cuando lo llama**, desde que dice «bmo» hasta que termina de
+  responder, en una ventanita abajo a la izquierda, con una animación de entrada y caras animadas de
+  verdad (motion graphics).
+- Ya identificado: en Hyprland/Wayland la ubicación y el «siempre encima» se logran con reglas de
+  Hyprland (fuera del repo); tkinter se queda corto para animación suave; la GUI está mezclada con la
+  lógica en `agent.py`.
+- Siguiente paso: seguir la conversación de diseño (skill `superpowers:brainstorming`) con el usuario.
+  La investigación del bloque R puede aportar opciones de tecnología para la GUI.
