@@ -242,7 +242,7 @@ Claves del modo «tiempo real» (todas con comentario en `DEFAULT_CONFIG`):
 | `audio_bus` | `true` | Un solo flujo de micrófono para wake word, grabación y barge-in |
 | `endpointing` | `"vad"` | Fin de turno con Silero VAD + Smart Turn (`"energia"` = método anterior) |
 | `vad_min_silence_ms`, `turn_threshold` | 350, 0.7 (en `config.json`) | Silencio para consultar a Smart Turn y su umbral |
-| `barge_in` | `"solo_wakeword"` | Interrumpir a BMO diciendo «bmo» (`off`, `audifonos`, `parlantes`) |
+| `barge_in` | `"off"` | Interrumpir a BMO mientras habla (`solo_wakeword`, `audifonos`, `parlantes`). Con parlantes necesita `aec_enabled`: si no, BMO se oye y se interrumpe solo |
 | `follow_up_seconds` | `0` | Escuchar sin wake word tras responder. Apagado: con TV o gente en casa, BMO les responde |
 | `tts_first_chunk_words` | `6` | El primer fragmento puede cortarse en una coma para hablar antes |
 | `bridge_after_ms` | `600` | Frase de espera («A ver…») si el LLM tarda |

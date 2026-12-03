@@ -51,7 +51,9 @@ Flujo de una petición: `_try_tool_shortcuts` primero intenta `tools.match_short
 
 - Rutas relativas (`config.json`, `./wakeword.onnx`, `./whisper.cpp/...`, `sounds/`, `faces/`): el agente asume que el CWD es la raíz del repo (lo garantiza `start_agent.sh`).
 - `config.json` sí está versionado; `memory.json`, `tv_token.txt` (credencial de la TV Samsung) y `config.json.save*` están en `.gitignore`.
-- **No escuchar sin wake word en esta casa:** Silero detecta «voz» (TV, gente) 4–10 veces por minuto en el ambiente. Por eso `follow_up_seconds` está en 0 y el barge-in por defecto es `solo_wakeword`. Tampoco poner pre-roll tras el wake word: el audio previo es «bmo» y el endpointer cierra el turno con él.
+- **No escuchar sin wake word en esta casa:** Silero detecta «voz» (TV, gente) 4–10 veces por minuto en el ambiente. Por eso `follow_up_seconds` está en 0. Tampoco poner pre-roll tras el wake word: el audio previo es «bmo» y el endpointer cierra el turno con él.
+- **Barge-in apagado por defecto:** con parlantes y sin `aec_enabled`, el vigilante oye a BMO (voz y sonidos de «pensando») y lo interrumpe solo. El vigilante guarda sus activaciones en `<wake_word_save_activations>/barge`.
+- **No poner marcas en la memoria del LLM** (como «[interrumpido]»): el modelo de 3B las copia como respuesta.
 - `models/` y `logs/` no están versionados (los logs contienen lo que dice el usuario).
 - `check_whatsapp`/`send_whatsapp` son stubs y el servidor de teléfono (`phone_server_*`, `_start_phone_server`) no está implementado.
 - `tools/mis_tools/control_tv.py` controla una TV Samsung por red local (WebSocket `samsungtvws`, Wake-on-LAN, DIAL en :8080); IP/MAC fijas al inicio del archivo.
