@@ -19,6 +19,18 @@ DEFAULT_WHISPER_NUM_THREAD = max(4, min(8, _CPU_COUNT))
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_WHISPER_SERVER_BIN = str(REPO_ROOT / "whisper.cpp/build/bin/whisper-server")
 DEFAULT_WHISPER_CLI_BIN = str(REPO_ROOT / "whisper.cpp/build/bin/whisper-cli")
+
+
+def entorno_whisper(binario):
+    """Entorno para lanzar un binario de whisper.cpp: agrega su carpeta (donde están libwhisper.so
+    y libggml*.so) a LD_LIBRARY_PATH. Sin esto, fuera de start_agent.sh (benchmarks, scripts)
+    whisper no arranca y la transcripción sale vacía."""
+    env = dict(os.environ)
+    carpeta = str(Path(binario).resolve().parent)
+    actual = env.get("LD_LIBRARY_PATH", "")
+    if carpeta not in actual.split(":"):
+        env["LD_LIBRARY_PATH"] = carpeta + (":" + actual if actual else "")
+    return env
 DEFAULT_WHISPER_SERVER_PUBLIC_DIR = str(REPO_ROOT / "whisper.cpp/examples/server/public")
 DEFAULT_WHISPER_SERVER_HOST = "127.0.0.1"
 DEFAULT_WHISPER_SERVER_PORT = 8178
@@ -102,6 +114,7 @@ class WhisperSTT:
             with _step_timer(f"Arranque whisper-server ({os.path.basename(stt_model)})"):
                 self.server_proc = subprocess.Popen(
                     cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    env=entorno_whisper(self.server_bin),
                 )
                 health_url = f"http://{self.host}:{self.port}/health"
                 deadline = time.time() + self.startup_timeout
@@ -177,7 +190,7 @@ class WhisperSTT:
             if stt_initial_prompt:
                 cmd.extend(["--prompt", stt_initial_prompt])
             with _step_timer(f"Transcripción, whisper-cli ({os.path.basename(stt_model)})"):
-                result = subprocess.run(cmd, capture_output=True, text=True)
+                result = subprocess.run(cmd, capture_output=True, text=True, env=entorno_whisper(self.cli_bin))
             transcription_lines = result.stdout.strip().split('\n')
             if transcription_lines and transcription_lines[-1].strip():
                 last_line = transcription_lines[-1].strip()

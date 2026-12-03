@@ -9,7 +9,7 @@ try:
 except ImportError:
     requests = None
 
-from audio.stt_whisper import WhisperSTT, REPO_ROOT, _step_timer
+from audio.stt_whisper import WhisperSTT, REPO_ROOT, _step_timer, entorno_whisper
 
 
 class FastWhisperSTT(WhisperSTT):
@@ -78,6 +78,7 @@ class FastWhisperSTT(WhisperSTT):
             with _step_timer(f"Arranque whisper-server ({os.path.basename(stt_model)})"):
                 self.server_proc = subprocess.Popen(
                     cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    env=entorno_whisper(self.server_bin),
                 )
                 health_url = f"http://{self.host}:{self.port}/health"
                 deadline = time.time() + self.startup_timeout
@@ -160,7 +161,7 @@ class FastWhisperSTT(WhisperSTT):
             if stt_initial_prompt:
                 cmd.extend(["--prompt", stt_initial_prompt])
             with _step_timer(f"Transcripción, whisper-cli ({os.path.basename(stt_model)})"):
-                result = subprocess.run(cmd, capture_output=True, text=True)
+                result = subprocess.run(cmd, capture_output=True, text=True, env=entorno_whisper(self.cli_bin))
 
             segments = []
             for raw_line in result.stdout.splitlines():
