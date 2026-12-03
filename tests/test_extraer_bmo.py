@@ -44,3 +44,16 @@ def test_quitar_solapados():
 
 def test_tramo_sin_bmo():
     assert pedazos_de_bmo([0.2, 0.3, 0.1], 0.25, 1.0) == []
+
+
+from voz_bmo.extraer_bmo import motivo_descarte
+
+
+def test_filtro_automatico():
+    for t, m in (("¡Gracias!", "alucinación de whisper"), ("¡Suscríbete al canal!", "alucinación de whisper"),
+                 ("¡Ah! ¡Ah! ¡Ah! ¡Ah!", "repetición"), ("Oh, oh, oh.", "repetición"), ("Wow.", "interjección"),
+                 ("So, baby.", "inglés")):
+        assert motivo_descarte(t) == m, t
+    for t in ("De verdad lo extraño mucho. Extraño a Finn. Extraño a Jake.", "Burbujita.",
+              "No, no, no quiero que te vayas", "Conozco dos héroes que te ayudarán."):
+        assert motivo_descarte(t) is None, t

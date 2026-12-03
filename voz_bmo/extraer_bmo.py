@@ -13,9 +13,10 @@ Pasos:
 Uso:
     voz_bmo/.venv-separar/bin/python voz_bmo/separar_voz.py --entrada voz_bmo/episodios \\
         --salida voz_bmo/datos/episodios_limpio --solo "Temporada 5 - 17"
-    ./venv/bin/python voz_bmo/extraer_bmo.py --solo "Temporada 5 - 17" --informe   # solo cuenta minutos
-    ./venv/bin/python voz_bmo/extraer_bmo.py --solo "Temporada 5 - 17"             # guarda candidatas
-    ./venv/bin/python voz_bmo/revisar.py --orden similitud
+    ./venv/bin/python voz_bmo/extraer_bmo.py --solo "Temporada 7 - 14"            # una pasada por ventanas
+    ./venv/bin/python voz_bmo/revisar.py --solo ep_                                # revisar a oído
+    ./venv/bin/python voz_bmo/extraer_bmo.py --solo "Temporada 7 - 14" --refinar   # opcional: 2.ª pasada
+    ./venv/bin/python voz_bmo/extraer_bmo.py --solo "..." --por-frase --informe    # método anterior
 
 Los episodios y todo lo que sale de ellos son audio con derechos: viven en voz_bmo/episodios/ y
 voz_bmo/datos/, ambos fuera de git.
@@ -69,12 +70,13 @@ def similitud_frase(audio16, huella, centroide, mitades_desde_s=MITADES_DESDE_S)
     return min(sims)
 
 
-def centroide_bmo(huella):
-    """Centroide (unitario) de las frases aceptadas en revision.json que NO salieron de episodios."""
+def centroide_bmo(huella, con_episodios=False):
+    """Centroide (unitario) de las frases aceptadas en revision.json (por defecto sin las de episodios)."""
     from voz_bmo.preparar import leer_audio as _leer
     revision = json.loads(REVISION.read_text(encoding="utf-8"))
     trans = json.loads(TRANSCRIPCIONES.read_text(encoding="utf-8"))
-    refs = [c for c, r in revision.items() if r["estado"] == "ok" and trans.get(c, {}).get("fuente") != "episodio"]
+    refs = [c for c, r in revision.items() if r["estado"] == "ok" and c in trans
+            and (con_episodios or trans[c].get("fuente") != "episodio")]
     if not refs:
         sys.exit("No hay frases aceptadas en revision.json para usar como referencia de BMO.")
     E = np.stack([huella(_leer(CLIPS16 / f"{c}.wav", SR_VAD)) for c in refs])
@@ -126,28 +128,60 @@ def refinar(ep, huella, trans, revision, umbral_ventana):
     centroide = E.sum(0) / np.linalg.norm(E.sum(0))
     refinadas_antes = [c for c, v in trans.items() if v.get("origen") == ep.name and "inicio" in v]
     ocupados = [rango(c) for c in aprobadas + refinadas_antes]
+    nuevos = quitar_solapados(pedazos_por_ventanas(a16, huella, centroide, umbral_ventana), ocupados)
+    return [t for t in nuevos if not any(iou(t, rango(c)) > 0.8 for c in descartadas)], len(aprobadas), a16
+
+
+def pedazos_por_ventanas(a16, huella, centroide, umbral):
+    """[(t0, t1)] de un episodio donde habla BMO: tramos con pausas de 0,15 s y, dentro de cada uno,
+    solo las ventanas de 1 s parecidas a BMO (cortes ajustados al punto más silencioso)."""
     probs = probs_vad(a16)
     W, H = int(VENTANA_S * SR_VAD), int(PASO_S * SR_VAD)
     nuevos = []
     for t0, t1 in tramos_de(probs, len(a16) / SR_VAD, min_silencio_s=SILENCIO_FINO_S):
         a = a16[int(t0 * SR_VAD):int(t1 * SR_VAD)]
         if len(a) < W:
-            puntajes = [float(huella(a) @ centroide)]
-            pedazos = [(0.0, len(a) / SR_VAD)] if puntajes[0] >= umbral_ventana and len(a) >= SR_VAD else []
+            pedazos = [(0.0, len(a) / SR_VAD)] if len(a) >= SR_VAD and float(huella(a) @ centroide) >= umbral else []
         else:
             puntajes = [float(huella(a[i:i + W]) @ centroide) for i in range(0, len(a) - W + 1, H)]
-            pedazos = pedazos_de_bmo(puntajes, PASO_S, VENTANA_S, umbral_ventana)
+            pedazos = pedazos_de_bmo(puntajes, PASO_S, VENTANA_S, umbral)
         for pa, pb in pedazos:
             x0 = t0 if pa == 0.0 else ajustar_a_silencio(t0 + pa, probs)
             x1 = t1 if abs(pb - (t1 - t0)) < 1e-6 else ajustar_a_silencio(t0 + pb, probs)
             if x1 - x0 >= 1.0:
                 nuevos.append((round(x0, 2), round(x1, 2)))
-    nuevos = quitar_solapados(nuevos, ocupados)
-    return [t for t in nuevos if not any(iou(t, rango(c)) > 0.8 for c in descartadas)], len(aprobadas), a16
+    return nuevos
+
+
+# Filtro automático de candidatas (medido sobre 100 clips revisados de T5·17: quita 18, todos
+# descartados por el usuario, y ninguno aprobado).
+INTERJECCIONES = {"ah", "oh", "uh", "eh", "wow", "uy", "ay", "hmm", "mm", "un", "ja", "je", "jo"}
+PALABRAS_INGLES = {"the", "you", "my", "i", "so", "baby", "with", "and", "is", "it", "fight", "request",
+                   "cookie", "wow", "oh"}
+
+
+def motivo_descarte(texto):
+    """Por qué una candidata no sirve sin tener que oírla, o None si hay que oírla."""
+    from core.alucinaciones import FRAGMENTOS, FRASES_EXACTAS, normalizar
+    p = normalizar(texto or "").split()
+    plano = " ".join(p)
+    if not p:
+        return "sin texto"
+    if plano in FRASES_EXACTAS or any(f in plano for f in FRAGMENTOS) or "suscrib" in plano:
+        return "alucinación de whisper"
+    mas = max(p.count(w) for w in set(p))
+    if mas >= 3 and mas / len(p) >= 0.5:
+        return "repetición"
+    if all(w in INTERJECCIONES for w in p):
+        return "interjección"
+    if sum(w in PALABRAS_INGLES for w in p) / len(p) >= 0.5:
+        return "inglés"
+    return None
 
 
 VENTANA_S, PASO_S = 1.0, 0.25      # ventanas para ubicar dónde habla BMO dentro de un tramo
-UMBRAL_VENTANA = 0.70              # con la huella del mismo actor: BMO p10 0,78; otros p90 0,62
+UMBRAL_VENTANA = 0.70              # --refinar, huella del mismo actor: BMO p10 0,78; otros p90 0,62
+UMBRAL_VENTANA_GENERAL = 0.68      # pasada normal, huella de todo lo aprobado: BMO ~90-96 %, otros ~5-9 %
 SILENCIO_FINO_S = 0.15             # pausa mínima para cortar en --refinar (0,35 en la pasada normal)
 
 
@@ -202,24 +236,55 @@ def minutos_por_umbral(puntos, umbrales=UMBRALES_INFORME):
     return {u: (sum(1 for s, _ in puntos if s >= u), sum(d for s, d in puntos if s >= u) / 60) for u in umbrales}
 
 
+def guardar_candidatas(tramos, ep, sufijo, a16, stt, trans, revision, extra=None):
+    """Guarda y transcribe cada tramo como candidata; las que el filtro descarta quedan en
+    revision.json con "auto" (para auditarlas con revisar.py --todo). Devuelve cuántas quedan por oír."""
+    a22 = leer_audio(ep, SR_VOZ)
+    CLIPS.mkdir(parents=True, exist_ok=True)
+    CLIPS16.mkdir(parents=True, exist_ok=True)
+    origen = "ep_" + nombre_seguro(ep.stem)
+    previos = sum(1 for c in trans if c.startswith(f"{origen}_{sufijo}"))
+    por_oir = 0
+    for k, (t0, t1) in enumerate(tramos, start=previos):
+        clip_id = f"{origen}_{sufijo}{k:04d}"
+        guardar_wav(CLIPS / f"{clip_id}.wav", a22[int(t0 * SR_VOZ):int(t1 * SR_VOZ)], SR_VOZ)
+        ruta16 = CLIPS16 / f"{clip_id}.wav"
+        guardar_wav(ruta16, a16[int(t0 * SR_VAD):int(t1 * SR_VAD)], SR_VAD)
+        with contextlib.redirect_stdout(sys.stderr):
+            texto = stt.transcribe(str(ruta16), prompt_override=PROMPT_WHISPER) or ""
+        trans[clip_id] = {"texto": texto, "duracion": round(t1 - t0, 2), "origen": ep.name,
+                          "fuente": "episodio", "inicio": t0, "fin": t1, **((extra or {}).get(k - previos, {}))}
+        motivo = motivo_descarte(texto)
+        if motivo:
+            revision[clip_id] = {"estado": "descartado", "texto": texto, "auto": motivo}
+        else:
+            por_oir += 1
+        print(f"  {clip_id} ({t1 - t0:.1f} s): {texto}" + (f"   [auto: {motivo}]" if motivo else ""), flush=True)
+    TRANSCRIPCIONES.write_text(json.dumps(trans, ensure_ascii=False, indent=1), encoding="utf-8")
+    REVISION.write_text(json.dumps(revision, ensure_ascii=False, indent=1), encoding="utf-8")
+    return por_oir
+
+
 def main():
     ap = argparse.ArgumentParser(description="Saca frases de BMO de episodios (voz ya separada).")
     ap.add_argument("--solo", help="procesar solo los episodios cuyo nombre contenga este texto")
-    ap.add_argument("--umbral", type=float, default=UMBRAL, help=f"similitud mínima con BMO (por defecto {UMBRAL})")
-    ap.add_argument("--informe", action="store_true", help="solo cuenta minutos por umbral; no guarda nada")
     ap.add_argument("--refinar", action="store_true",
-                    help="segunda pasada sobre episodios ya revisados: corta donde habla otro personaje")
-    ap.add_argument("--umbral-ventana", type=float, default=UMBRAL_VENTANA,
-                    help=f"similitud mínima por ventana de 1 s en --refinar (por defecto {UMBRAL_VENTANA})")
+                    help="segunda pasada sobre un episodio ya revisado, con la huella de SUS frases aprobadas")
+    ap.add_argument("--por-frase", action="store_true",
+                    help="método anterior: frase entera contra la huella (con --umbral)")
+    ap.add_argument("--umbral", type=float, default=UMBRAL, help=f"--por-frase: similitud mínima ({UMBRAL})")
+    ap.add_argument("--informe", action="store_true", help="--por-frase: solo cuenta minutos por umbral")
+    ap.add_argument("--umbral-ventana", type=float, default=None,
+                    help=f"similitud mínima por ventana de 1 s (por defecto {UMBRAL_VENTANA_GENERAL}; "
+                         f"{UMBRAL_VENTANA} con --refinar)")
     args = ap.parse_args()
 
     episodios = sorted(p for p in EPISODIOS_LIMPIO.glob("*.wav") if not args.solo or args.solo in p.name)
     if not episodios:
         sys.exit(f"No hay episodios separados en {EPISODIOS_LIMPIO} (corre antes separar_voz.py).")
     huella = Huella()
-    centroide, n_refs = centroide_bmo(huella)
-    print(f"Huella de BMO: centroide de {n_refs} frases aceptadas.", flush=True)
     trans = json.loads(TRANSCRIPCIONES.read_text(encoding="utf-8")) if TRANSCRIPCIONES.exists() else {}
+    revision = json.loads(REVISION.read_text(encoding="utf-8")) if REVISION.exists() else {}
 
     stt = None
     if not args.informe:
@@ -231,67 +296,48 @@ def main():
             stt.start_server()
     try:
         if args.refinar:
-            revision = json.loads(REVISION.read_text(encoding="utf-8")) if REVISION.exists() else {}
+            umbral = args.umbral_ventana or UMBRAL_VENTANA
             for ep in episodios:
-                nuevos, n_ok, a16 = refinar(ep, huella, trans, revision, args.umbral_ventana)
+                nuevos, n_ok, a16 = refinar(ep, huella, trans, revision, umbral)
                 print(f"\n[{ep.name}] huella de {n_ok} frases aprobadas de este episodio; "
-                      f"{len(nuevos)} pedazos nuevos de BMO ({sum(b - a for a, b in nuevos) / 60:.1f} min).", flush=True)
-                a22 = leer_audio(ep, SR_VOZ)
-                origen = "ep_" + nombre_seguro(ep.stem)
-                previos = [c for c in trans if c.startswith(f"{origen}_r")]
-                for k, (t0, t1) in enumerate(nuevos, start=len(previos)):
-                    clip_id = f"{origen}_r{k:04d}"
-                    guardar_wav(CLIPS / f"{clip_id}.wav", a22[int(t0 * SR_VOZ):int(t1 * SR_VOZ)], SR_VOZ)
-                    ruta16 = CLIPS16 / f"{clip_id}.wav"
-                    guardar_wav(ruta16, a16[int(t0 * SR_VAD):int(t1 * SR_VAD)], SR_VAD)
-                    with contextlib.redirect_stdout(sys.stderr):
-                        texto = stt.transcribe(str(ruta16), prompt_override=PROMPT_WHISPER) or ""
-                    trans[clip_id] = {"texto": texto, "duracion": round(t1 - t0, 2), "origen": ep.name,
-                                      "fuente": "episodio", "inicio": t0, "fin": t1}
-                    print(f"  {clip_id} ({t1 - t0:.1f} s): {texto}", flush=True)
-                TRANSCRIPCIONES.write_text(json.dumps(trans, ensure_ascii=False, indent=1), encoding="utf-8")
-            episodios = []
-        for ep in episodios:
-            if not args.informe and any(v.get("origen") == ep.name for v in trans.values()):
-                print(f"[OK] {ep.name} ya procesado.")
-                continue
-            tramos, a16 = frases_del_episodio(ep)
-            puntos = []
-            for t0, t1 in tramos:
-                puntos.append((similitud_frase(a16[int(t0 * SR_VAD):int(t1 * SR_VAD)], huella, centroide), t1 - t0))
-            print(f"\n[{ep.name}] {len(a16) / SR_VAD / 60:.1f} min de audio, {len(tramos)} frases "
-                  f"({sum(d for _, d in puntos) / 60:.1f} min con voz).")
-            print("  similitud >= | frases | minutos")
-            for u, (n, m) in minutos_por_umbral(puntos).items():
-                print(f"     {u:.2f}     | {n:5d} | {m:5.1f}" + ("   <- umbral" if abs(u - args.umbral) < 1e-9 else ""))
-            if args.informe:
-                continue
-            a22 = leer_audio(ep, SR_VOZ)
-            CLIPS.mkdir(parents=True, exist_ok=True)
-            CLIPS16.mkdir(parents=True, exist_ok=True)
-            origen = "ep_" + nombre_seguro(ep.stem)
-            guardadas = 0
-            for n, ((t0, t1), (sim, dur)) in enumerate(zip(tramos, puntos)):
-                if sim < args.umbral:
+                      f"{len(nuevos)} pedazos nuevos ({sum(b - a for a, b in nuevos) / 60:.1f} min).", flush=True)
+                n = guardar_candidatas(nuevos, ep, "r", a16, stt, trans, revision)
+                print(f"  -> {n} para oír (el resto lo descartó el filtro).")
+        elif args.por_frase:
+            centroide, n_refs = centroide_bmo(huella)
+            print(f"Huella de BMO: centroide de {n_refs} frases aceptadas.", flush=True)
+            for ep in episodios:
+                tramos, a16 = frases_del_episodio(ep)
+                puntos = [(similitud_frase(a16[int(t0 * SR_VAD):int(t1 * SR_VAD)], huella, centroide), t1 - t0)
+                          for t0, t1 in tramos]
+                print(f"\n[{ep.name}] {len(a16) / SR_VAD / 60:.1f} min, {len(tramos)} frases.")
+                for u, (n, m) in minutos_por_umbral(puntos).items():
+                    print(f"     {u:.2f}     | {n:5d} | {m:5.1f}" + ("   <- umbral" if abs(u - args.umbral) < 1e-9 else ""))
+                if not args.informe:
+                    elegidos = [t for t, (sim, _) in zip(tramos, puntos) if sim >= args.umbral]
+                    sims = {k: {"similitud": round(sim, 3)} for k, (sim, _) in
+                            enumerate(p for p in puntos if p[0] >= args.umbral)}
+                    guardar_candidatas(elegidos, ep, "f", a16, stt, trans, revision, sims)
+        else:
+            umbral = args.umbral_ventana or UMBRAL_VENTANA_GENERAL
+            centroide, n_refs = centroide_bmo(huella, con_episodios=True)
+            print(f"Huella de BMO: centroide de {n_refs} frases aprobadas (dataset + episodios).", flush=True)
+            for ep in episodios:
+                if any(v.get("origen") == ep.name for v in trans.values()):
+                    print(f"[OK] {ep.name} ya procesado (para otra pasada: --refinar).")
                     continue
-                clip_id = f"{origen}_{n:04d}"
-                guardar_wav(CLIPS / f"{clip_id}.wav", a22[int(t0 * SR_VOZ):int(t1 * SR_VOZ)], SR_VOZ)
-                ruta16 = CLIPS16 / f"{clip_id}.wav"
-                guardar_wav(ruta16, a16[int(t0 * SR_VAD):int(t1 * SR_VAD)], SR_VAD)
-                with contextlib.redirect_stdout(sys.stderr):
-                    texto = stt.transcribe(str(ruta16), prompt_override=PROMPT_WHISPER) or ""
-                trans[clip_id] = {"texto": texto, "duracion": round(dur, 2), "origen": ep.name,
-                                  "similitud": round(sim, 3), "fuente": "episodio"}
-                guardadas += 1
-                print(f"  {clip_id} ({dur:.1f} s, sim {sim:.2f}): {texto}", flush=True)
-            TRANSCRIPCIONES.write_text(json.dumps(trans, ensure_ascii=False, indent=1), encoding="utf-8")
-            print(f"  -> {guardadas} candidatas guardadas.")
+                a16 = leer_audio(ep, SR_VAD)
+                tramos = pedazos_por_ventanas(a16, huella, centroide, umbral)
+                print(f"\n[{ep.name}] {len(a16) / SR_VAD / 60:.1f} min de audio -> {len(tramos)} pedazos de BMO "
+                      f"({sum(b - a for a, b in tramos) / 60:.1f} min).", flush=True)
+                n = guardar_candidatas(tramos, ep, "v", a16, stt, trans, revision)
+                print(f"  -> {n} para oír (el resto lo descartó el filtro).")
     finally:
         if stt is not None:
             with contextlib.redirect_stdout(sys.stderr):
                 stt.stop_server()
     if not args.informe:
-        print("\nSiguiente: ./venv/bin/python voz_bmo/revisar.py --orden similitud")
+        print("\nSiguiente: ./venv/bin/python voz_bmo/revisar.py --solo ep_")
 
 
 if __name__ == "__main__":
