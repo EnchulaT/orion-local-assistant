@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Descarga los modelos de fin de turno a models/ (fuera de git). Idempotente: si el archivo ya
+# existe no lo vuelve a bajar.
+#
+# Fuentes (verificadas el 2026-12-02):
+#   - Silero VAD (ONNX, ~2 MB):
+#     https://raw.githubusercontent.com/snakers4/silero-vad/master/src/silero_vad/data/silero_vad.onnx
+#   - Smart Turn v3.2, variante CPU int8 (ONNX, ~8 MB), repo pipecat-ai/smart-turn-v3:
+#     https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/main/smart-turn-v3.2-cpu.onnx
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+DESTINO="models"
+mkdir -p "$DESTINO"
+
+descargar() {
+    local url="$1" archivo="$2"
+    if [[ -s "$DESTINO/$archivo" ]]; then
+        echo "[OK] $DESTINO/$archivo ya existe; no se descarga."
+        return
+    fi
+    echo "[DESCARGA] $archivo"
+    curl -fsSL --retry 3 -o "$DESTINO/$archivo.parcial" "$url"
+    mv "$DESTINO/$archivo.parcial" "$DESTINO/$archivo"
+}
+
+descargar "https://raw.githubusercontent.com/snakers4/silero-vad/master/src/silero_vad/data/silero_vad.onnx" \
+    "silero_vad.onnx"
+descargar "https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/main/smart-turn-v3.2-cpu.onnx" \
+    "smart-turn-v3.onnx"
