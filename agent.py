@@ -81,7 +81,10 @@ import tools
 from tools.web_search import extract_deep_research_query, extract_youtube_query
 from audio.fast_stt import FastWhisperSTT
 import audio.fast_wakeword as wakeword
+from audio.fast_wakeword import WakeWordFeeder
 from audio.wakeword_head import DetectorCabeza
+from audio.bus import AudioBus
+from audio.endpointing import EnergyEndpointer
 import audio.fast_recorder as recorder
 import audio.fast_tts as fast_tts
 import audio.tts_piper as tts_piper
@@ -169,6 +172,9 @@ DEFAULT_CONFIG = {
     # null = los que se guardaron al entrenar (umbral 0.9, 3 fragmentos de 80 ms).
     "wake_word_threshold": None,
     "wake_word_frames": None,
+    # Un solo flujo de micrófono (audio/bus.py) para wake word, grabación y PTT.
+    # false = camino anterior, en el que cada etapa abre su propio stream.
+    "audio_bus": True,
     # Guarda los ~2 s de audio de cada activación en esta carpeta (ignorada
     # por git). Las falsas se mueven a benchmarks/wakeword/falsas/ y se
     # reentrena: así aprende de sus errores. "" = no guardar.
@@ -490,6 +496,9 @@ class BotGUI:
         # cae a whisper-cli por turno mientras tanto.
         self.config = CURRENT_CONFIG
         self.stt = FastWhisperSTT(CURRENT_CONFIG)
+        # Bus de audio compartido (None = camino anterior). Lo crea warm_up_logic().
+        self.audio_bus = None
+        self.wake_feeder = None
         self.whisper_server_proc = None
         self.whisper_server_ready = False
 
@@ -588,6 +597,8 @@ class BotGUI:
         # hilo mientras el otro está bloqueado en stream.read() causa un segfault
         # (condición de carrera a nivel de PortAudio/C). El sd.stop() de abajo queda
         # solo como red de seguridad.
+        if self.audio_bus is not None:
+            self.audio_bus.stop()
         time.sleep(0.2)
 
         if self.current_audio_process:
@@ -962,8 +973,25 @@ class BotGUI:
 
         whisper_thread.join()
         piper_thread.join()
+        self._iniciar_bus_audio()
         self.play_sound(self.get_random_sound(greeting_sounds_dir))
         print("Models loaded.", flush=True)
+
+    def _iniciar_bus_audio(self):
+        """Abre el AudioBus si `audio_bus` está activo; si falla, se queda con el camino anterior."""
+        if not CURRENT_CONFIG.get("audio_bus", True):
+            return
+        bus = AudioBus(device=INPUT_DEVICE_NAME, preferred_rate=CURRENT_CONFIG.get("input_sample_rate"))
+        if not bus.start():
+            print(f"[AUDIO] Bus no disponible ({bus.error}); usando camino anterior", flush=True)
+            return
+        self.audio_bus = bus
+        if self.oww_model is not None:
+            self.wake_feeder = WakeWordFeeder(self.oww_model, self.wake_threshold)
+        print("[AUDIO] Bus de audio activo.", flush=True)
+
+    def _crear_endpointer(self, no_speech_timeout):
+        return EnergyEndpointer(CURRENT_CONFIG, no_speech_timeout)
 
     def _start_whisper_server(self):
         """Levanta whisper-server a través del módulo WhisperSTT."""
@@ -979,10 +1007,19 @@ class BotGUI:
 
 
     def detect_wake_word_or_ptt(self):
+        if self.audio_bus is not None and self.wake_feeder is not None:
+            return wakeword.detect_wake_word_or_ptt_bus(
+                self, self.audio_bus, self.wake_feeder,
+                carpeta_activaciones=CURRENT_CONFIG.get("wake_word_save_activations") or "")
         return wakeword.detect_wake_word_or_ptt(self, INPUT_DEVICE_NAME, CURRENT_CONFIG, self.wake_threshold)
 
 
     def record_voice_adaptive(self, filename="input.wav", no_speech_timeout=None):
+        if self.audio_bus is not None:
+            nst = float(no_speech_timeout if no_speech_timeout is not None
+                        else CURRENT_CONFIG.get("no_speech_timeout", 4.5))
+            return recorder.record_from_bus(self, self.audio_bus, self._crear_endpointer(nst),
+                                            CURRENT_CONFIG, filename)
         return recorder.record_voice_adaptive(
             self,
             INPUT_DEVICE_NAME,
@@ -992,6 +1029,8 @@ class BotGUI:
         )
 
     def record_voice_ptt(self, filename="input.wav"):
+        if self.audio_bus is not None:
+            return recorder.record_voice_ptt_bus(self, self.audio_bus, filename)
         return recorder.record_voice_ptt(self, INPUT_DEVICE_NAME, CURRENT_CONFIG, filename)
 
     def transcribe_audio(self, filename, prompt_override=None):
