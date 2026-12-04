@@ -66,3 +66,34 @@ def test_sin_upnp_usa_teclas(tele):
     tele.teclas.clear()
     tv.tv_fijar_volumen(nivel="2")
     assert tele.teclas == ["KEY_VOLDOWN"] * 100 + ["KEY_VOLUP"] * 2
+
+
+def test_visible_por_rest_cuenta_aunque_dial_diga_stopped(monkeypatch):
+    monkeypatch.setattr(tv, "_app_visible", lambda i: True)
+    monkeypatch.setattr(tv, "_estado_dial", lambda n: "stopped")
+    monkeypatch.setattr(tv.time, "sleep", lambda s: None)
+    assert tv._esperar_corriendo("YouTube", 5, tizen_id="111299001912") is True
+
+
+def test_en_segundo_plano_no_cuenta(monkeypatch):
+    monkeypatch.setattr(tv, "_app_visible", lambda i: False)
+    monkeypatch.setattr(tv, "_estado_dial", lambda n: "running")
+    monkeypatch.setattr(tv.time, "sleep", lambda s: None)
+    assert tv._esperar_corriendo("YouTube", 0.05, tizen_id="111299001912") is False
+
+
+def test_sin_rest_usa_dial(monkeypatch):
+    monkeypatch.setattr(tv, "_app_visible", lambda i: None)
+    monkeypatch.setattr(tv, "_estado_dial", lambda n: "running")
+    monkeypatch.setattr(tv.time, "sleep", lambda s: None)
+    assert tv._esperar_corriendo("Netflix", 5, tizen_id="3201907018807") is True
+
+
+def test_app_visible_sin_red_da_none(monkeypatch):
+    import requests
+
+    def falla(*a, **k):
+        raise requests.ConnectionError()
+    monkeypatch.setattr(tv, "_ip", lambda: "10.0.0.2")
+    monkeypatch.setattr(tv.requests, "get", falla)
+    assert tv._app_visible("111299001912") is None

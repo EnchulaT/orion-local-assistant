@@ -63,9 +63,11 @@ def _dial_url():
 # dial: nombre en DIAL | origin: cabecera que exige la app | ws_id: ID de app
 # Tizen (solo respaldo) | espera: segundos que BMO espera a que arranque.
 APPS = {
-    "netflix": {"dial": "Netflix", "espera": 8},
-    "youtube": {"dial": "YouTube", "origin": "package:com.google.android.youtube", "espera": 10},
-    "jellyfin": {"dial": "Jellyfin", "ws_id": "AprZAARz4r.Jellyfin", "espera": 8},
+    "netflix": {"dial": "Netflix", "tizen_id": "3201907018807", "espera": 8},
+    "youtube": {"dial": "YouTube", "origin": "package:com.google.android.youtube",
+                "tizen_id": "111299001912", "espera": 10},
+    "jellyfin": {"dial": "Jellyfin", "ws_id": "AprZAARz4r.Jellyfin", "tizen_id": "AprZAARz4r.Jellyfin",
+                 "espera": 8},
 }
 
 
@@ -190,16 +192,35 @@ def _estado_dial(nombre):
         return None
 
 
-def _esperar_corriendo(nombre, segundos):
-    """True si la app queda 'running' en 2 lecturas seguidas.
+def _app_visible(tizen_id):
+    """True/False según la API REST de Tizen; None si no responde o no sabe.
 
-    Al arrancar, DIAL parpadea (running/stopped/running), por eso no basta
-    una sola lectura.
+    En esta TV DIAL dice 'stopped' con YouTube abierto, así que la API REST
+    es la fuente buena. 'visible' distingue app en pantalla de app en segundo plano.
+    """
+    try:
+        r = requests.get(f"http://{_ip()}:8001/api/v2/applications/{tizen_id}", timeout=2)
+        if r.status_code != 200:
+            return None
+        visible = r.json().get("visible")
+        return visible if isinstance(visible, bool) else None
+    except (requests.RequestException, ValueError, AttributeError):
+        return None
+
+
+def _esperar_corriendo(nombre, segundos, tizen_id=None):
+    """True si la app queda visible en 2 lecturas seguidas.
+
+    Cada lectura usa la API REST si puede (visible), y DIAL solo si la REST
+    no responde. Al arrancar parpadea, por eso no basta una sola lectura.
     """
     limite = time.time() + segundos
     seguidas = 0
     while time.time() < limite:
-        seguidas = seguidas + 1 if _estado_dial(nombre) == "running" else 0
+        visible = _app_visible(tizen_id) if tizen_id else None
+        if visible is None:
+            visible = _estado_dial(nombre) == "running"
+        seguidas = seguidas + 1 if visible else 0
         if seguidas >= 2:
             return True
         time.sleep(1)
@@ -215,14 +236,14 @@ def _abrir_app(clave):
         requests.post(f"{_dial_url()}/{app['dial']}", data="", headers=cabeceras, timeout=6)
     except requests.RequestException:
         pass
-    if _esperar_corriendo(app["dial"], app["espera"]):
+    if _esperar_corriendo(app["dial"], app["espera"], app.get("tizen_id")):
         return True
     if app.get("ws_id"):  # respaldo: en esta TV no suele funcionar, pero no cuesta nada
         try:
             _tv().run_app(app["ws_id"], app_type="NATIVE_LAUNCH")
         except Exception:
             return False
-        return _esperar_corriendo(app["dial"], app["espera"])
+        return _esperar_corriendo(app["dial"], app["espera"], app.get("tizen_id"))
     return False
 
 
@@ -284,7 +305,7 @@ def tv_abrir_app(app):
     nombre = APPS[clave]["dial"]
     if _abrir_app(clave):
         return f"Listo, abrí {nombre} en la tele."
-    return f"No logré abrir {nombre} en la tele."
+    return f"Mandé a abrir {nombre}, pero la tele no me confirmó que se abrió."
 
 
 @tool(
