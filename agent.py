@@ -29,8 +29,9 @@ from audio.bus import AudioBus
 from audio.endpointing import EnergyEndpointer, cargar_endpointer_vad, FRAME_MS
 from audio.vad import SileroVAD
 from audio.barge_in import BargeInWatcher
-from core.turnos import (MSG_CONFIRMACION_VENCIDA, BargeInDecider, BuzonAvisos, Confirmacion,
+from core.turnos import (MSG_CONFIRMACION_VENCIDA, BargeInDecider, BuzonAvisos, Confirmacion, PreguntaAbierta,
                          elegir_disparador, elegir_frase_puente, preroll_para, texto_para_memoria)
+from core.charla import ModoCharla
 from audio.frases_cache import FRASES_BUSQUEDA, FRASES_PUENTE
 import audio.fast_recorder as recorder
 import audio.fast_tts as fast_tts
@@ -128,6 +129,7 @@ class BotGUI:
     vista = None     # CaraBMO o VistaTk: a dónde va el estado y el texto (ver _iniciar_vista)
     control = None   # ServidorControl de los atajos de teclado
     recordatorios = None   # tools.recordatorios.Vigilante (dice los recordatorios cuando tocan)
+    cara_escondida = False   # «BMO, desaparece»: la cara solo sale mientras le hablas
 
     def __init__(self, master):
         self.master = master
@@ -184,6 +186,11 @@ class BotGUI:
 
         # Apagar / reiniciar / suspender esperan un «sí» (ver core.turnos.Confirmacion).
         self.confirmacion = Confirmacion()
+        # Una pregunta de BMO que se contesta sin wake word (tools: context.preguntar).
+        self.pregunta = PreguntaAbierta()
+        # «BMO, hablemos»: escucha sin wake word hasta «chao BMO» o charla_inactividad_s sin hablarle.
+        self.charla = ModoCharla(CURRENT_CONFIG["charla_inactividad_s"])
+        self.filtro_charla = None   # audio.hablante.FiltroCharla, se carga la primera vez
 
         # Whether TEXT_MODEL actually supports Ollama's native tools=
         # parameter. Starts True (optimistic); chat_and_respond flips it to
@@ -390,6 +397,13 @@ class BotGUI:
                     self._say(MSG_CONFIRMACION_VENCIDA, log_as_assistant=False)
                     self._cerrar_turno()
                     continue
+                if self.pregunta.vencida():
+                    self.pregunta.descartar()
+                if self.charla.vencida():
+                    self.charla.desactivar()
+                    self._say("Me quedo callado. Dime BMO cuando me necesites.", log_as_assistant=False)
+                    self._cerrar_turno()
+                    continue
 
                 motivo_barge = None
                 evento_barge = self.barge_watcher is not None and self.barge_watcher.evento.is_set()
@@ -398,12 +412,14 @@ class BotGUI:
                     evento_barge,
                     float(CURRENT_CONFIG["follow_up_seconds"] or 0),
                     self._hubo_respuesta,
+                    pregunta_pendiente=self.pregunta.pendiente(),
+                    charla=self.charla.activa,
                 )
-                if disparo == "CONFIRM":
-                    if self.exiting:
-                        break
-                    # Sin wake word: acabamos de preguntar sí/no.
-                    trigger_source = "CONFIRM"
+                if self.exiting:
+                    break
+                if disparo in ("CONFIRM", "PREGUNTA", "CHARLA"):
+                    # Sin wake word: acabamos de preguntar algo, o estamos charlando.
+                    trigger_source = disparo
                 elif disparo == "BARGE":
                     # El vigilante ya interrumpió la respuesta: escuchar de inmediato.
                     motivo_barge = self.barge_watcher.motivo
@@ -415,9 +431,13 @@ class BotGUI:
                     trigger_source = "FOLLOW"
                 else:
                     self._hubo_respuesta = False
+                    if self.cara_escondida:
+                        self.vista.esconder(True)
                     trigger_source = self.detect_wake_word_or_ptt()
                     if trigger_source == "EXIT" or self.exiting:
                         break
+                    if self.cara_escondida:
+                        self.vista.esconder(False)      # lo llamaste: sale mientras te atiende
                     if self.interrupted.is_set():
                         self.interrupted.clear()
                         self.set_state(BotStates.IDLE, "Reiniciando...")
@@ -428,7 +448,9 @@ class BotGUI:
                     self.recordatorios.usuario_hablo()
                 if trigger_source == "CONFIRM":
                     self.set_state(BotStates.LISTENING, f"¡Confirma! (~{self.confirmacion.segundos_restantes()}s)")
-                elif trigger_source == "FOLLOW":
+                elif trigger_source == "CHARLA":
+                    self.set_state(BotStates.LISTENING, "Charlando...")
+                elif trigger_source in ("FOLLOW", "PREGUNTA"):
                     self.set_state(BotStates.LISTENING, "Te sigo escuchando...")
                 else:
                     self.set_state(BotStates.LISTENING, "¡Te escucho!")
@@ -442,6 +464,10 @@ class BotGUI:
                 else:
                     if trigger_source == "CONFIRM":
                         no_speech_timeout = float(self.confirmacion.ventana_s)
+                    elif trigger_source == "PREGUNTA":
+                        no_speech_timeout = self.pregunta.ventana_s
+                    elif trigger_source == "CHARLA":
+                        no_speech_timeout = float(CURRENT_CONFIG["charla_escucha_s"])
                     elif trigger_source == "FOLLOW":
                         no_speech_timeout = float(CURRENT_CONFIG["follow_up_seconds"])  # > 0: si no, no habría FOLLOW
                     else:
@@ -455,6 +481,11 @@ class BotGUI:
                     self._esperar_tts_callado(2.0)
                     self.interrupted.clear()
                 
+                if not audio_file and trigger_source == "CHARLA":
+                    self.turn_latency = None
+                    continue            # nadie habló: se sigue escuchando hasta charla_inactividad_s
+                if not audio_file and trigger_source == "PREGUNTA":
+                    self.pregunta.descartar()
                 if not audio_file: 
                     self.set_state(BotStates.IDLE, "No escuché nada.")
                     self._hubo_respuesta = False
@@ -473,6 +504,9 @@ class BotGUI:
                 )
                 user_text = self.transcriptor.transcribir(audio_file, prompt_confirmacion=confirm_prompt)
                 marcar(self, "stt_listo")
+                if trigger_source == "CHARLA" and not self._aceptar_en_charla(audio_file, user_text):
+                    self.turn_latency = None
+                    continue
                 if not user_text or es_basura(user_text):
                     self.set_state(BotStates.IDLE, "No entendí eso.")
                     self._hubo_respuesta = False
@@ -783,6 +817,7 @@ class BotGUI:
     def chat_and_respond(self, text, img_path=None):
         manejadores = (
             ("confirmacion", self._turno_confirmacion),   # antes que nada (ni despierta al LLM)
+            ("pregunta", self._turno_pregunta),
             (None, self._turno_borrar_memoria),
             ("atajo", self._turno_atajo),
             ("llm", self._turno_llm),                     # siempre se encarga
@@ -800,6 +835,37 @@ class BotGUI:
             traceback.print_exc()
             self.thinking_sound_active.clear()
             self.set_state(BotStates.ERROR, f"¡Se colgó el cerebro! ({str(e)[:40]})")
+
+    def preguntar(self, responder, ventana_s=None):
+        """Para los tools: lo próximo que digas (sin wake word) lo contesta `responder(texto)`, que
+        devuelve lo que BMO dice (o False si no era una respuesta y el turno sigue normal)."""
+        self.pregunta.abrir(responder, ventana_s or CURRENT_CONFIG["pregunta_ventana_s"])
+
+    def _aceptar_en_charla(self, audio_file, texto):
+        """En modo charla no hubo wake word: ¿esto te lo dijeron a ti? (audio.hablante)."""
+        if self.filtro_charla is None:
+            from audio.hablante import cargar_filtro
+            self.filtro_charla = cargar_filtro(CURRENT_CONFIG)
+        ok, motivo = self.filtro_charla.aceptar(audio_file, texto)
+        print(f"[CHARLA] {'Acepto' if ok else 'Ignoro'} «{(texto or '')[:60]}»: {motivo}", flush=True)
+        if ok:
+            self.charla.turno_aceptado()
+        else:
+            self.set_state(BotStates.LISTENING, "Charlando...")
+        return ok
+
+    def _turno_pregunta(self, text, img_path):
+        """Respuesta a una pregunta de un tool («¿Qué te recuerdo?», «¿Se la paso a Claude Code?»)."""
+        responder = self.pregunta.tomar()
+        if responder is None:
+            return False
+        respuesta = responder(text)
+        if respuesta is False:
+            return False          # no era una respuesta: el turno sigue por el camino normal
+        if respuesta:
+            self._say(respuesta)
+        self._cerrar_turno()
+        return True
 
     def _cerrar_turno(self, msg="Listo"):
         self.wait_for_tts()
@@ -887,6 +953,8 @@ class BotGUI:
     def _recent_chat_context(self):
         """Los últimos turnos de session_memory (si chat_memory está activo)."""
         max_turns = max(0, int(CURRENT_CONFIG["chat_memory_turns"]))
+        if self.charla.activa:      # charlando, BMO recuerda más de la conversación
+            max_turns = max(max_turns, int(CURRENT_CONFIG["charla_memoria_turnos"]))
         if not CURRENT_CONFIG["chat_memory"] or max_turns == 0:
             return []
         return contexto_reciente(self.session_memory, max_turns)

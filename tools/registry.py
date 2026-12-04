@@ -19,6 +19,7 @@ import unicodedata
 _SCHEMAS = []
 _HANDLERS = {}
 _ALIASES = {}
+_FRASE_ENTERA = set()   # tools que no se parten en match_varios (ver register_tool)
 _SHORTCUTS = []   # [{"tool", "regex", "source", "text_arg", "flag", "folded"}]
 
 # Placeholders de frases: "pon {consulta} en spotify" -> grupo `consulta`.
@@ -80,7 +81,7 @@ def phrase_to_regex(phrase):
 # API pública
 # ---------------------------------------------------------------------------
 def register_tool(name, schema, handler=None, aliases=None,
-                  phrases=None, patterns=None, text_arg=None, config_flag=None):
+                  phrases=None, patterns=None, text_arg=None, config_flag=None, frase_entera=False):
     """Registra una herramienta.
 
     name, schema, handler, aliases: igual que siempre (compatible hacia atrás).
@@ -91,6 +92,8 @@ def register_tool(name, schema, handler=None, aliases=None,
         con IGNORECASE. Los grupos con nombre pasan como argumentos; si no
         hay grupos y se indica ``text_arg``, se pasa la frase completa ahí.
     text_arg: nombre del argumento que recibe la frase completa.
+    frase_entera: el tool responde a TODA la frase (ver_pantalla: «mira mi pantalla y ayúdame a
+        buscar el chat con mi mamá» es una sola pregunta): match_varios no la parte.
     config_flag: si se indica, el atajo solo está activo mientras esa llave de
         config.json sea verdadera (p. ej. "deep_research_enabled").
     """
@@ -104,6 +107,10 @@ def register_tool(name, schema, handler=None, aliases=None,
             break
     else:
         _SCHEMAS.append(schema)
+    if frase_entera:
+        _FRASE_ENTERA.add(name)
+    else:
+        _FRASE_ENTERA.discard(name)
 
     if handler:
         _HANDLERS[name] = handler
@@ -161,7 +168,7 @@ def match_varios(text, config=None):
     for p in pedazos:
         # «prende la tele y abre youtube»: el segundo pedazo hereda «en la tele» si así existe un atajo.
         accion = (en_la_tele and match_shortcut(f"{p} en la tele", config)) or match_shortcut(p, config)
-        if not accion:
+        if not accion or accion[0] in _FRASE_ENTERA:
             return None
         acciones.append(accion)
         en_la_tele = en_la_tele or bool(_TELE_RE.search(p))

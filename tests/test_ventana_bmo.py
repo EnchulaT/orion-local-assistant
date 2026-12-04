@@ -23,12 +23,16 @@ def test_no_son_ordenes(texto):
     assert m is None or m[0] not in ("esconder_cara", "mostrar_cara")
 
 
-def test_llama_a_la_vista():
+def test_esconder_y_mostrar():
     llamadas = []
 
     class Ctx:
+        cara_escondida = False
+
         class vista:
             esconder = staticmethod(llamadas.append)
-    v.esconder_cara(context=Ctx())
-    v.mostrar_cara(context=Ctx())
-    assert llamadas == [True, False]
+    ctx = Ctx()
+    v.esconder_cara(context=ctx)
+    assert ctx.cara_escondida and llamadas == []      # se esconde al terminar el turno (agent.py)
+    v.mostrar_cara(context=ctx)
+    assert not ctx.cara_escondida and llamadas == [False]

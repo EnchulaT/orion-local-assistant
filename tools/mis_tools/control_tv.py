@@ -352,4 +352,4 @@ def tv_volumen_actual():
     if not _ip():
         return SIN_CONFIGURAR
     actual = _leer_volumen()
-    return f"La tele está en {actual}." if actual is not None else "No pude leer el volumen de la tele."
+    return f"La tele está en {actual}." if actual is not None else "No pude leer el volumen. ¿La tele está prendida?"

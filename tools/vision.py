@@ -52,4 +52,5 @@ register_tool(
     handle_ver_pantalla,
     aliases=["screenshot", "screen", "look_at_screen", "pantalla", "captura_pantalla", "see_screen"],
     patterns=VER_PANTALLA_PATRONES,
+    frase_entera=True,
 )

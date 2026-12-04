@@ -18,9 +18,11 @@ def _orden(*verbos):
                     r"(?:vete|qu[ií]tate|sal)\s+de\s+la\s+pantalla", r"esconde\s+(?:la|tu)\s+cara"),
 )
 def esconder_cara(context=None):
+    # La cara se va al terminar el turno (agent: antes de esperar el wake word) y sale cada vez que
+    # lo llamas, hasta «BMO, aparece».
     if context is not None:
-        context.vista.esconder(True)
-    return "Me escondo. Llámame cuando me necesites."
+        context.cara_escondida = True
+    return "Me escondo. Cuando me llames, salgo un momento."
 
 
 @tool(
@@ -30,5 +32,6 @@ def esconder_cara(context=None):
 )
 def mostrar_cara(context=None):
     if context is not None:
+        context.cara_escondida = False
         context.vista.esconder(False)
     return "¡Aquí estoy!"
