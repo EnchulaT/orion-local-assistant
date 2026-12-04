@@ -65,6 +65,7 @@ def test_filtro(tmp_path, amplitud, voz, texto, acepta):
 @pytest.mark.parametrize("texto, tool", [
     ("BMO, hablemos", "activar_charla"), ("charlemos un rato", "activar_charla"),
     ("chao BMO", "terminar_charla"), ("ya no", "terminar_charla"),
+    ("Dejemos de hablar", "terminar_charla"), ("BMO, deja de hablar", "terminar_charla"),
 ])
 def test_atajos(texto, tool):
     assert tools.match_shortcut(texto, CONFIG)[0] == tool

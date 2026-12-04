@@ -2,7 +2,8 @@
 import pytest
 
 import tools
-from tools.system_tools import safe_eval_math
+from tools.registry import _corregir_stt
+from tools.system_tools import _etiqueta_util, safe_eval_math
 
 
 @pytest.mark.parametrize("expr, valor", [
@@ -30,3 +31,19 @@ def test_resultado_para_decir():
 def test_atajos(frase, nombre):
     match = tools.match_shortcut(frase)
     assert match and match[0] == nombre
+
+
+def test_abro_es_abre():
+    assert _corregir_stt("Abro YouTube en el televisor") == "Abre YouTube en el televisor"
+    assert _corregir_stt("abro youtube") == "abre youtube"
+    assert tools.match_shortcut("Abro YouTube")[0] == "open_youtube"
+
+
+def test_abro_en_medio_no_se_toca():
+    assert _corregir_stt("cuando abro spotify recuérdame algo") == "cuando abro spotify recuérdame algo"
+
+
+@pytest.mark.parametrize("label, esperado", [("diez minutos", None), ("10 minutos", None),
+                                             ("media hora", None), ("la pasta", "la pasta")])
+def test_etiqueta_util(label, esperado):
+    assert _etiqueta_util(label) == esperado

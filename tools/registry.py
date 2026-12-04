@@ -175,6 +175,14 @@ def match_varios(text, config=None):
     return acciones
 
 
+_ABRO_INICIAL = re.compile(r"^(\W*)([Aa]bro)\b")
+
+
+def _corregir_stt(text):
+    """Nemotron transcribe «abre» como «Abro» al empezar la frase. Solo al principio (misma longitud)."""
+    return _ABRO_INICIAL.sub(lambda m: m.group(1) + ("Abre" if m.group(2)[0] == "A" else "abre"), text, count=1)
+
+
 def match_shortcut(text, config=None):
     """Busca si `text` dispara el atajo de algún tool registrado.
 
@@ -186,6 +194,7 @@ def match_shortcut(text, config=None):
     if not text or not text.strip():
         return None
     config = config or {}
+    text = _corregir_stt(text)
     folded_text = _fold(text)
 
     best = None  # (clave_de_especificidad, tool, args)

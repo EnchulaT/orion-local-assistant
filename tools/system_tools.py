@@ -274,6 +274,21 @@ def format_duration(seconds):
         return parts[0]
     return " y ".join([", ".join(parts[:-1]), parts[-1]])
 
+_RUIDO_TIMER = {"segundo", "segundos", "minuto", "minutos", "hora", "horas", "min", "de", "y", "un", "una",
+                "media", "para"}
+
+
+def _etiqueta_util(label):
+    """La etiqueta del timer, o None si solo repite la duración («diez minutos», «10 minutos»)."""
+    from core.recordatorios import _numero, plegar
+    if not label:
+        return None
+    palabras = re.findall(r"[a-z]+", plegar(label))
+    if any(_numero(w) is None and w not in _RUIDO_TIMER for w in palabras):
+        return label
+    return None
+
+
 def handle_set_timer(args=None, context=None):
     args = args or {}
     seconds = args.get("seconds")
@@ -287,7 +302,7 @@ def handle_set_timer(args=None, context=None):
     if seconds > 6 * 3600:
         return "TIMER_ERROR::Ese timer es demasiado largo (máximo 6 horas)."
 
-    label = (label or "").strip() or None
+    label = _etiqueta_util((label or "").strip() or None)
 
     def _fire():
         msg = f"¡Se acabó el timer{f' de {label}' if label else ''}!"

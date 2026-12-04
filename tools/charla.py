@@ -27,7 +27,8 @@ def activar_charla(context=None):
     descripcion="Ends conversation mode: BMO waits for the wake word again",
     patrones=_orden(r"chao", r"chau", r"adi[oó]s", r"hasta\s+luego", r"nos\s+vemos", r"ya\s+no(?:\s+m[aá]s)?",
                     r"(?:termina|terminemos|acaba|para)\s+(?:la\s+)?charla", r"modo\s+normal",
-                    r"deja\s+de\s+escuchar(?:me)?", r"ya\s+terminamos", r"eso\s+es\s+todo"),
+                    r"deja\s+de\s+escuchar(?:me)?", r"(?:dejemos|deja)\s+de\s+hablar", r"no\s+hablemos\s+m[aá]s",
+                    r"ya\s+terminamos", r"eso\s+es\s+todo"),
 )
 def terminar_charla(context=None):
     if context is not None:
