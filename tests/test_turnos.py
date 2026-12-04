@@ -154,3 +154,18 @@ def test_confirmacion_ambigua_o_rara_cancela():
         assert c.resolver(texto)[0] == "no", texto
     c.pedir("system_shutdown")
     assert c.resolver("yeah")[0] == "si"
+
+
+import pytest as _pytest
+
+from core.turnos import frase_incompleta
+
+
+@_pytest.mark.parametrize("texto, a_medias", [
+    ("Por favor, recuérdame que el viernes de dos a cuatro de la tarde", True),
+    ("recuérdame", True), ("abre", True), ("busca quién es el", True), ("Abre YouTube en el", True),
+    ("¿qué hora es?", False), ("Prende el televisor", False), ("Recuérdame que tengo pendiente", False),
+    ("Recuérdame que el viernes a las nueve de la mañana tengo una reunión", False), ("", False),
+])
+def test_frase_incompleta(texto, a_medias):
+    assert frase_incompleta(texto) is a_medias

@@ -139,3 +139,19 @@ def test_resumen_del_dia_una_vez(almacen):
     v.revisar()
     v.revisar()
     assert dichos == ["Buenos días. Hoy tienes: llamar a Juan, a las 5 de la tarde. Y de pendientes: comprar pilas."]
+
+
+MADRUGADA = dt.datetime(2026, 12, 4, 0, 30)       # viernes 00:30: para quien habla aún es jueves
+
+
+@pytest.mark.parametrize("texto, cuando, que", [
+    ("Recuérdame que el viernes de dos a cuatro de la tarde tengo el parcial número cuatro de cálculo",
+     dt.datetime(2026, 12, 4, 14, 0), "tengo el parcial número cuatro de cálculo"),
+    ("Recuérdame también, por favor, que debo pagar el internet", None, "debo pagar el internet"),
+    ("Recuérdame que De avanzar en el proyecto de vida universitaria, por favor", None,
+     "avanzar en el proyecto de vida universitaria"),
+    ("recuérdame mañana a las 3 llamar a Juan", dt.datetime(2026, 12, 4, 15, 0), "llamar a Juan"),
+])
+def test_madrugada_rangos_y_relleno(texto, cuando, que):
+    r = interpretar(texto, MADRUGADA)
+    assert (r.cuando, r.texto) == (cuando, que)

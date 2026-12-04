@@ -63,3 +63,29 @@ def test_ruido_corto_no_es_voz():
 
 def test_sin_modelos_devuelve_none(tmp_path):
     assert cargar_endpointer_vad({"vad_model": str(tmp_path / "no.onnx")}, 4.5) is None
+
+
+def correr_con_texto(patron, prob, texto):
+    turno = TurnoFalso(prob)
+    e = VadTurnEndpointer(VadFalso(patron), turno, max_silence_incompleta_ms=2500)
+    e.texto_parcial = lambda: texto
+    return [e.feed(np.zeros(512, np.float32)) for _ in patron]
+
+
+def test_frase_a_medias_no_corta_en_la_pausa():
+    # Smart Turn dice «completo», pero el texto termina en «de la»: se espera hasta 2,5 s.
+    est = correr_con_texto([True] * 10 + [False] * 90, 0.9, "recuérdame que el viernes de la")
+    assert est.index(FIN) == 10 + 79 - 1
+
+
+def test_frase_completa_corta_igual_que_antes():
+    est = correr_con_texto([True] * 10 + [False] * 20, 0.9, "prende el televisor")
+    assert est.index(FIN) == 10 + 8 - 1
+
+
+def test_texto_parcial_que_falla_no_rompe():
+    turno = TurnoFalso(0.9)
+    e = VadTurnEndpointer(VadFalso([True] * 10 + [False] * 20), turno)
+    e.texto_parcial = lambda: 1 / 0
+    est = [e.feed(np.zeros(512, np.float32)) for _ in range(30)]
+    assert est.index(FIN) == 10 + 8 - 1

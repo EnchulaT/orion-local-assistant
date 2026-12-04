@@ -205,3 +205,40 @@ class Confirmacion:
         if self._reloj() > self._vence:
             return "vencida", accion
         return (respuesta_confirmacion(texto) or "no"), accion
+
+
+# --- ¿La frase quedó a medias? (para no cortar el turno en una pausa) ------------------------------
+# Smart Turn se entrenó sobre todo en inglés: una pausa tras «recuérdame que el viernes de dos a
+# cuatro de la tarde» le parece el final. El texto que Nemotron ya transcribió lo desmiente.
+# Solo palabras con las que nadie termina una frase (no «es», «cómo», «sí»: «¿qué hora es?»).
+CONECTORES_FINALES = {
+    "que", "de", "del", "la", "el", "los", "las", "a", "al", "en", "y", "e", "o", "u", "ni",
+    "para", "por", "con", "sin", "sobre", "hasta", "desde", "entre", "hacia", "mi", "mis", "tu", "tus",
+    "su", "sus", "un", "una", "unos", "unas", "pero", "porque", "muy", "eh", "em", "osea", "entonces",
+}
+_RELLENO_INICIAL = {"por", "favor", "porfa", "bmo", "oye", "hey", "bueno", "tambien"}
+# Órdenes que solas no dicen nada: «recuérdame…», «abre…», «busca…».
+ORDENES_SOLAS = {
+    "recuerdame", "recuerda", "abre", "abreme", "pon", "ponme", "busca", "buscame", "dime", "cuentame",
+    "muestrame", "anota", "anotame", "apunta", "agrega", "sube", "baja", "explicame", "oye", "mira",
+}
+
+
+def frase_incompleta(texto):
+    """True si lo transcrito hasta ahora termina claramente a medias (hay que seguir escuchando)."""
+    from core.alucinaciones import normalizar
+    palabras = normalizar(texto or "").split()
+    while palabras and palabras[0] in _RELLENO_INICIAL:
+        palabras.pop(0)
+    plano = " ".join(palabras)
+    if not palabras:
+        return False
+    if palabras[-1] in CONECTORES_FINALES:
+        return True
+    if all(p in ORDENES_SOLAS or p in _RELLENO_INICIAL for p in palabras):
+        return True
+    # «recuérdame que el viernes a las 2»: dijo el cuándo pero todavía no el qué.
+    if palabras[0] in ("recuerdame", "anota", "anotame", "apunta") or plano.startswith("no me dejes olvidar"):
+        from core.recordatorios import interpretar
+        return not interpretar(texto).texto
+    return False

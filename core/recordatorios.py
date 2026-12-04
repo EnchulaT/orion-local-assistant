@@ -54,6 +54,14 @@ _HORA = re.compile(
     rf"(?:(?::|\s+y\s+)(?P<m>media|cuarto|{_NUM})|\s+menos\s+(?P<menos>cuarto|{_NUM}))?"
     r"(?:\s+(?P<p>de\s+la\s+manana|de\s+la\s+tarde|de\s+la\s+noche|del\s+mediodia|de\s+la\s+madrugada"
     r"|am|pm|a\.\s*m\.?|p\.\s*m\.?))?")
+# «de dos a cuatro de la tarde», «desde las 3 hasta las 5»: cuenta la hora de inicio, con el periodo
+# del final si el inicio no lo trae.
+_RANGO = re.compile(
+    rf"\b(?:de|desde)\s+(?:las?\s+)?(?P<h>{_NUM})(?:(?::|\s+y\s+)(?P<m>media|cuarto|{_NUM}))?(?P<menos>(?!))?"
+    rf"\s+(?:a|hasta)\s+(?:las?\s+)?(?:{_NUM})(?:(?::|\s+y\s+)(?:media|cuarto|{_NUM}))?"
+    r"(?:\s+(?P<p>de\s+la\s+manana|de\s+la\s+tarde|de\s+la\s+noche|am|pm))?")
+# Relleno que no es parte de lo que hay que recordar.
+_RELLENO = re.compile(r"\b(?:por\s+favor|porfa(?:vor)?|porfis)\b|(?<=recuerdame)\s+tambien\b|^\W*tambien\b")
 _MEDIODIA = re.compile(r"\b(?:al|a)\s+(?P<x>mediodia|medianoche)\b")
 _FRANJA = re.compile(r"\besta\s+(?P<franja>noche|tarde|manana)\b")
 _DIA_RELATIVO = re.compile(r"\b(?P<d>pasado\s+manana|hoy|(?<!de la )manana)\b")
@@ -116,6 +124,11 @@ def interpretar(texto, ahora=None):
         quitar.append(m.span())
         return m
 
+    for m in _RELLENO.finditer(plano):
+        usar(m)
+    # De madrugada (antes de las 5) todavía es «ayer» para quien habla: a las 00:30 del viernes,
+    # «mañana» y «el viernes» son este viernes, no el sábado ni el de la otra semana.
+    base = ahora.date() - dt.timedelta(days=1) if ahora.hour < 5 else ahora.date()
     cuando = None
     m = _RELATIVO.search(plano)
     if m and _numero(m["n"]) is not None:
@@ -134,7 +147,7 @@ def interpretar(texto, ahora=None):
         dia, hora = None, None
         if m := _DIA_RELATIVO.search(plano):
             usar(m)
-            dia = ahora.date() + dt.timedelta(days={"hoy": 0, "manana": 1}.get(m["d"], 2))
+            dia = ahora.date() if m["d"] == "hoy" else base + dt.timedelta(days=1 if m["d"] == "manana" else 2)
         elif m := _FECHA.search(plano):
             d = _numero(m["d"])
             if d:
@@ -147,8 +160,8 @@ def interpretar(texto, ahora=None):
                     dia = None
         elif m := _DIA_SEMANA.search(plano):
             usar(m)
-            dias = (DIAS.index(m["dia"]) - ahora.weekday()) % 7
-            dia = ahora.date() + dt.timedelta(days=dias or 7)      # «el lunes» dicho un lunes = el otro
+            dias = (DIAS.index(m["dia"]) - base.weekday()) % 7
+            dia = base + dt.timedelta(days=dias or 7)      # «el lunes» dicho un lunes = el otro
         elif m := _SEMANA.search(plano):
             usar(m)
             dia = ahora.date() + dt.timedelta(days=7 - ahora.weekday())
@@ -156,7 +169,7 @@ def interpretar(texto, ahora=None):
             usar(m)
             dia = dia or ahora.date()
             hora = {"noche": (20, 0), "tarde": (16, 0), "manana": (9, 0)}[m["franja"]]
-        if m := _HORA.search(plano):
+        if m := (_RANGO.search(plano) or _HORA.search(plano)):
             h = _hora_de(m)
             if h:
                 usar(m)

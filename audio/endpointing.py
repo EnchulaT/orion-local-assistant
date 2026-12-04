@@ -8,6 +8,8 @@ import os
 
 import numpy as np
 
+from core.turnos import frase_incompleta
+
 ESPERANDO = "esperando"   # aún calibrando o sin voz confirmada
 HABLANDO = "hablando"     # voz confirmada, esperando el silencio final
 FIN = "fin"               # silencio suficiente tras la voz: cerrar el turno
@@ -89,11 +91,16 @@ class VadTurnEndpointer:
     """
 
     def __init__(self, vad, turn, *, min_silence_ms=250, max_silence_ms=1200, turn_threshold=0.5,
-                 no_speech_timeout=4.5, min_speech_frames=3):
+                 no_speech_timeout=4.5, min_speech_frames=3, max_silence_incompleta_ms=2500):
         self.vad = vad
         self.turn = turn
         self.min_silencio = max(1, math.ceil(min_silence_ms / FRAME_MS))
         self.max_silencio = max(self.min_silencio, math.ceil(max_silence_ms / FRAME_MS))
+        self.max_silencio_incompleta = max(self.max_silencio, math.ceil(max_silence_incompleta_ms / FRAME_MS))
+        # Opcional: función que da el texto transcrito hasta ahora (Nemotron en vivo). Si termina a
+        # medias (core.turnos.frase_incompleta), ni Smart Turn ni el silencio máximo cortan: se
+        # espera hasta max_silencio_incompleta.
+        self.texto_parcial = None
         self.umbral_turno = float(turn_threshold)
         self.max_sin_voz = max(1, math.ceil(float(no_speech_timeout) / FRAME_S))
         self.min_voz = max(1, int(min_speech_frames))
@@ -135,15 +142,31 @@ class VadTurnEndpointer:
             return HABLANDO
 
         self._silencio += 1
-        if self._silencio >= self.max_silencio:
+        if self._silencio >= self.max_silencio_incompleta:
             return FIN
+        if self._silencio == self.max_silencio:
+            return HABLANDO if self._a_medias() else FIN
+        if self._silencio > self.max_silencio:
+            return HABLANDO          # ya se vio que la frase quedó a medias
         if self._silencio >= self.min_silencio and not self._consultado:
             self._consultado = True
             self.consultas_turno += 1
             audio = np.concatenate(self._frames[self.primer_voz:])
-            if self.turn.prob_completo(audio) >= self.umbral_turno:
+            if self.turn.prob_completo(audio) >= self.umbral_turno and not self._a_medias():
                 return FIN
         return HABLANDO
+
+    def _a_medias(self):
+        if self.texto_parcial is None:
+            return False
+        try:
+            texto = self.texto_parcial()
+        except Exception:
+            return False
+        if frase_incompleta(texto):
+            print(f"[TURNO] La frase va a medias («…{texto[-40:]}»): sigo escuchando.", flush=True)
+            return True
+        return False
 
 
 _TURNO_CACHE = {}
@@ -173,4 +196,5 @@ def cargar_endpointer_vad(config, no_speech_timeout):
         max_silence_ms=config.get("turn_max_silence_ms", 1200),
         turn_threshold=config.get("turn_threshold", 0.5),
         no_speech_timeout=no_speech_timeout,
+        max_silence_incompleta_ms=config.get("turn_max_silence_incompleta_ms", 2500),
     )

@@ -123,6 +123,10 @@ class TranscriptorEnVivo:
                 except Exception as e:
                     self._error = e
 
+    def parcial(self):
+        """Lo transcrito hasta ahora (puede ir un poco atrás del audio)."""
+        return self._stt.parcial(self._stream)
+
     def terminar(self, timeout=10.0):
         self._cola.put(None)
         self._hilo.join(timeout)

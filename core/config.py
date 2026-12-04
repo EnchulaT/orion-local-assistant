@@ -170,6 +170,10 @@ DEFAULT_CONFIG = {
     "turn_threshold": 0.5,
     # Silencio máximo tras la voz: cierra aunque Smart Turn diga que el turno sigue abierto (ms).
     "turn_max_silence_ms": 1200,
+    # Si lo que Nemotron ya transcribió termina a medias («…recuérdame que el viernes», «…y», «…de
+    # la»), no se cierra el turno en la pausa: se espera hasta turn_max_silence_incompleta_ms.
+    "turno_texto_incompleto": True,
+    "turn_max_silence_incompleta_ms": 2500,
     # Interrupción mientras BMO habla: "off", "solo_wakeword" (decir «bmo» corta),
     # "audifonos" (además, voz sostenida) o "parlantes" (voz sostenida, más exigente).
     # "off" por defecto: con parlantes y sin cancelación de eco (aec_enabled), el vigilante oía a

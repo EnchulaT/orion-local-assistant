@@ -56,3 +56,9 @@ def test_es_basura():
         assert es_basura(basura), basura
     for valida in ("Sí.", "no", "OK", "¿Qué hora es?", "Pon música"):
         assert not es_basura(valida), valida
+
+
+def test_frase_larga_con_muchos_de_no_es_basura():
+    from core.alucinaciones import es_basura
+    assert not es_basura("Recuérdame que el viernes de dos a cuatro de la tarde tengo el parcial "
+                         "número cuatro de cálculo monovariable")

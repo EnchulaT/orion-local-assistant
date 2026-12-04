@@ -25,8 +25,12 @@ def es_alucinacion(texto):
     plano = normalizar(texto)
     if plano in FRASES_EXACTAS or any(f in plano for f in FRAGMENTOS):
         return True
+    # Una palabra corta («de», «la», «que») se repite 3+ veces en una frase normal («el viernes de
+    # dos a cuatro de la tarde… parcial de cálculo» se descartaba como basura): solo cuenta si es
+    # la mitad del texto («¿qué? ¿qué? ¿qué?»).
     palabras = [p for p in plano.split() if p not in REPETIBLES]
-    return any(palabras.count(p) >= 3 for p in set(palabras))
+    return any(palabras.count(p) >= 3 and (len(p) > 3 or 2 * palabras.count(p) >= len(palabras))
+               for p in set(palabras))
 
 
 # Respaldo: Nemotron no oyó nada y whisper devolvió algo. En los logs reales casi siempre fue ruido

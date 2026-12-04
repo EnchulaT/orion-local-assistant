@@ -641,7 +641,10 @@ class BotGUI:
     def record_voice_adaptive(self, filename="input.wav", no_speech_timeout=None, preroll_s=0.3):
         nst = float(no_speech_timeout if no_speech_timeout is not None else CURRENT_CONFIG["no_speech_timeout"])
         oyente = self.transcriptor.nuevo_oyente()
-        ruta = recorder.record_from_bus(self, self.audio_bus, self._crear_endpointer(nst), CURRENT_CONFIG,
+        endpointer = self._crear_endpointer(nst)
+        if oyente is not None and CURRENT_CONFIG["turno_texto_incompleto"] and hasattr(endpointer, "texto_parcial"):
+            endpointer.texto_parcial = oyente.parcial
+        ruta = recorder.record_from_bus(self, self.audio_bus, endpointer, CURRENT_CONFIG,
                                         filename, preroll_s=preroll_s, oyente=oyente,
                                         oyente_margen_frames=round(float(CURRENT_CONFIG["nemotron_margen_ms"]) / 32))
         self.transcriptor.guardar_oyente(oyente, bool(ruta))
