@@ -144,6 +144,9 @@ class CaraBMO:
     def alternar_escondida(self):
         self.enviar({"esconder": "alternar"})
 
+    def esconder(self, si=True):
+        self.enviar({"esconder": bool(si)})
+
     def cerrar(self):
         proc, self.proc = self.proc, None
         if proc is None:

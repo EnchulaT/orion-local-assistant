@@ -91,7 +91,8 @@ def build_schema(name, descripcion, params, frases=None):
     }
 
 
-def tool(descripcion, frases=None, parametros=None, nombre=None, aliases=None, config_flag=None):
+def tool(descripcion, frases=None, parametros=None, nombre=None, aliases=None, config_flag=None,
+         patrones=None):
     """Registra la función decorada como tool de BMO.
 
     descripcion: qué hace (lo lee el LLM; inglés o español).
@@ -101,6 +102,8 @@ def tool(descripcion, frases=None, parametros=None, nombre=None, aliases=None, c
     nombre: nombre del tool (por defecto, el de la función).
     aliases: nombres alternativos que el LLM podría inventar.
     config_flag: llave de config.json que activa/desactiva el atajo.
+    patrones: regex crudos (avanzado), p. ej. anclados con ^...$ para órdenes que deben ser la
+        frase completa. Los grupos con nombre pasan como argumentos.
     """
     def decorator(func):
         tool_name = nombre or func.__name__
@@ -154,7 +157,8 @@ def tool(descripcion, frases=None, parametros=None, nombre=None, aliases=None, c
                 return "SAY::Algo falló al hacer eso."
 
         schema = build_schema(tool_name, descripcion, params, frases)
-        register_tool(tool_name, schema, handler, aliases=aliases, phrases=frases, config_flag=config_flag)
+        register_tool(tool_name, schema, handler, aliases=aliases, phrases=frases, patterns=patrones,
+                      config_flag=config_flag)
         func.tool_name = tool_name
         return func
 

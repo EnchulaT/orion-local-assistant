@@ -103,6 +103,9 @@ class VistaTk:
             self.texto_hud.config(state=tk.DISABLED)
         self.master.after(0, _dibujar)
 
+    def esconder(self, si=True):
+        self.master.after(0, self.master.withdraw if si else self.master.deiconify)
+
     def alternar_hud(self, event=None):
         try:
             if self.texto_hud.winfo_ismapped():

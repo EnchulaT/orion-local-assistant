@@ -1,0 +1,34 @@
+"""«BMO, desaparece / aparece»: solo como orden completa."""
+import pytest
+
+import tools
+import tools.ventana_bmo as v
+
+CONFIG = {"generic_tools_enabled": True}
+
+
+@pytest.mark.parametrize("texto, tool", [
+    ("BMO, desaparece", "esconder_cara"), ("Escóndete, por favor.", "esconder_cara"),
+    ("quítate de la pantalla", "esconder_cara"), ("Vimo, muéstrate", "mostrar_cara"),
+    ("Aparece.", "mostrar_cara"), ("déjate ver", "mostrar_cara"),
+])
+def test_ordenes(texto, tool):
+    assert tools.match_shortcut(texto, CONFIG)[0] == tool
+
+
+@pytest.mark.parametrize("texto", ["¿cómo desaparece un agujero negro?", "aparece la tele",
+                                   "cuando aparece el cometa"])
+def test_no_son_ordenes(texto):
+    m = tools.match_shortcut(texto, CONFIG)
+    assert m is None or m[0] not in ("esconder_cara", "mostrar_cara")
+
+
+def test_llama_a_la_vista():
+    llamadas = []
+
+    class Ctx:
+        class vista:
+            esconder = staticmethod(llamadas.append)
+    v.esconder_cara(context=Ctx())
+    v.mostrar_cara(context=Ctx())
+    assert llamadas == [True, False]
