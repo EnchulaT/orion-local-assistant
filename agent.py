@@ -125,6 +125,7 @@ def preparar():
 class BotGUI:
     vista = None     # CaraBMO o VistaTk: a dónde va el estado y el texto (ver _iniciar_vista)
     control = None   # ServidorControl de los atajos de teclado
+    recordatorios = None   # tools.recordatorios.Vigilante (dice los recordatorios cuando tocan)
 
     def __init__(self, master):
         self.master = master
@@ -197,6 +198,8 @@ class BotGUI:
         self.control = None
         self._iniciar_vista()
         self._latido()
+        if CURRENT_CONFIG["recordatorios"]:
+            self.recordatorios = tools.recordatorios.iniciar(self)
 
         threading.Thread(target=self.safe_main_execution, daemon=True).start()
 
@@ -419,6 +422,8 @@ class BotGUI:
                         continue
 
                 self.avisos.empezar_turno()
+                if self.recordatorios:
+                    self.recordatorios.usuario_hablo()
                 if trigger_source == "CONFIRM":
                     self.set_state(BotStates.LISTENING, f"¡Confirma! (~{self.confirmacion.segundos_restantes()}s)")
                 elif trigger_source == "FOLLOW":

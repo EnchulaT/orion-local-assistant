@@ -1,0 +1,141 @@
+"""Recordatorios: entender fechas en español, guardar, tachar y avisar solo si estás presente."""
+import datetime as dt
+
+import pytest
+
+from core.recordatorios import Almacen, a_segunda_persona, describir_cuando, interpretar
+import tools.recordatorios as rec
+
+AHORA = dt.datetime(2026, 12, 4, 10, 30)          # viernes
+
+
+@pytest.mark.parametrize("texto, cuando, que", [
+    ("Recuérdame que mañana a las 3 tengo cita con el médico", dt.datetime(2026, 12, 5, 15, 0),
+     "tengo cita con el médico"),
+    ("recuérdame sacar la ropa de la lavadora en 20 minutos", dt.datetime(2026, 12, 4, 10, 50),
+     "sacar la ropa de la lavadora"),
+    ("BMO, recuérdame que el lunes tengo que entregar el informe", dt.datetime(2026, 12, 7, 9, 0),
+     "tengo que entregar el informe"),
+    ("recuérdame llamar a mi mamá esta noche", dt.datetime(2026, 12, 4, 20, 0), "llamar a mi mamá"),
+    ("Recuérdame la entrega del proyecto el 15 de diciembre a las 7:30 de la noche",
+     dt.datetime(2026, 12, 15, 19, 30), "la entrega del proyecto"),
+    ("recuérdame en media hora apagar la estufa", dt.datetime(2026, 12, 4, 11, 0), "apagar la estufa"),
+    ("recuérdame a las 9 de la mañana tomar la pastilla", dt.datetime(2026, 12, 5, 9, 0), "tomar la pastilla"),
+    ("recuérdame que el próximo martes a las 2 y media tengo reunión", dt.datetime(2026, 12, 8, 14, 30),
+     "tengo reunión"),
+    ("recuérdame el viernes pagar el arriendo", dt.datetime(2026, 12, 11, 9, 0), "pagar el arriendo"),
+    ("recuérdame a las 8 menos cuarto de la noche ver el partido", dt.datetime(2026, 12, 4, 19, 45),
+     "ver el partido"),
+])
+def test_interpretar_cuando(texto, cuando, que):
+    r = interpretar(texto, AHORA)
+    assert (r.cuando, r.texto) == (cuando, que)
+
+
+def test_disparadores_y_pendientes():
+    r = interpretar("la próxima vez que abra Spotify recuérdame poner la playlist de estudio", AHORA)
+    assert (r.app, r.texto, r.cuando) == ("spotify", "poner la playlist de estudio", None)
+    r = interpretar("cuando abra visual studio code recuérdame hacer commit", AHORA)
+    assert (r.app, r.texto) == ("visual studio code", "hacer commit")
+    assert interpretar("recuérdame cuando vuelva que revise el correo", AHORA).al_volver
+    assert interpretar("recuérdame la próxima vez que hable contigo preguntar por el clima", AHORA).al_hablar
+    r = interpretar("agrega pagar el internet a mis pendientes", AHORA)
+    assert (r.texto, r.cuando, r.app) == ("pagar el internet", None, None)
+
+
+def test_hablarlo():
+    assert a_segunda_persona("tengo que llamar a mi mamá") == "tienes que llamar a tu mamá"
+    assert describir_cuando(dt.datetime(2026, 12, 4, 10, 50), AHORA) == "en 20 minutos"
+    assert describir_cuando(dt.datetime(2026, 12, 5, 15, 0), AHORA) == "mañana a las 3 de la tarde"
+    assert describir_cuando(dt.datetime(2026, 12, 8, 13, 0), AHORA) == "el martes a la una de la tarde"
+
+
+@pytest.fixture
+def almacen(tmp_path, monkeypatch):
+    a = Almacen(str(tmp_path / "recordatorios.json"))
+    monkeypatch.setitem(rec._estado, "almacen", a)
+    return a
+
+
+def test_crear_listar_tachar(almacen):
+    assert rec.handle_crear({"texto": "Recuérdame que mañana a las 3 tengo cita con el médico"}, ahora=AHORA) \
+        == "SAY::Listo, te recuerdo mañana a las 3 de la tarde: tienes cita con el médico."
+    assert rec.handle_crear({"texto": "agrega pagar el internet a mis pendientes"}, ahora=AHORA) \
+        == "SAY::Anotado en tus pendientes: pagar el internet."
+    assert "cita con el médico, a las 3 de la tarde" in rec.handle_listar({"texto": "¿qué tengo mañana?"}, ahora=AHORA)
+    assert "pagar el internet" in rec.handle_listar({"texto": "¿qué tengo hoy?"}, ahora=AHORA)
+    assert rec.handle_completar({"texto": "borra el recordatorio del médico"}) \
+        == "SAY::Listo, taché: tienes cita con el médico."
+    assert [r.texto for r in almacen.activos()] == ["pagar el internet"]
+    assert rec.handle_completar({"texto": "borra el recordatorio del dentista"}) == "SAY::No encontré ese recordatorio."
+    # sobrevive a un reinicio
+    assert [r.texto for r in Almacen(almacen.ruta).activos()] == ["pagar el internet"]
+
+
+class _Presencia:
+    def __init__(self):
+        self.esta, self.ventana = True, ("", "")
+
+    def actualizar(self):
+        pass
+
+    def presente(self):
+        return self.esta
+
+    def marcar_actividad(self):
+        self.esta = True
+
+
+def _vigilante(almacen, reloj):
+    dichos = []
+    v = rec.Vigilante(almacen, dichos.append, _Presencia(), resumen_del_dia=False, reloj=lambda: reloj[0])
+    return v, dichos
+
+
+def test_avisa_a_tiempo_y_espera_si_no_estas(almacen):
+    reloj = [AHORA]
+    almacen.agregar(interpretar("recuérdame sacar la ropa en 20 minutos", AHORA), AHORA)
+    v, dichos = _vigilante(almacen, reloj)
+    v.revisar()
+    assert dichos == []                                   # todavía no toca
+    reloj[0] = AHORA + dt.timedelta(minutes=21)
+    v.presencia.esta = False
+    v.revisar()
+    assert dichos == []                                   # toca, pero no estás
+    reloj[0] = AHORA + dt.timedelta(hours=2)
+    v.presencia.esta = True
+    v.revisar()
+    assert dichos == ["Oye, hace 2 horas te tocaba: sacar la ropa."]
+    v.revisar()
+    assert len(dichos) == 1                               # una sola vez
+
+
+def test_app_volver_y_hablar(almacen):
+    reloj = [AHORA]
+    almacen.agregar(interpretar("la próxima vez que abra Spotify recuérdame poner la playlist", AHORA), AHORA)
+    almacen.agregar(interpretar("recuérdame cuando vuelva que revise el correo", AHORA), AHORA)
+    almacen.agregar(interpretar("recuérdame la próxima vez que hable contigo preguntar algo", AHORA), AHORA)
+    v, dichos = _vigilante(almacen, reloj)
+    v.revisar()
+    assert dichos == []
+    v.presencia.ventana = ("Spotify", "Spotify Premium")
+    v.revisar()
+    assert dichos == ["Abriste spotify. Te recuerdo: poner la playlist."]
+    v.presencia.esta = False
+    v.revisar()
+    v.presencia.esta = True
+    v.revisar()
+    assert dichos[-1] == "Ya volviste. Te recuerdo: revise el correo."
+    v.usuario_hablo()
+    assert dichos[-1] == "Me pediste que te recordara: preguntar algo."
+
+
+def test_resumen_del_dia_una_vez(almacen):
+    reloj = [AHORA]
+    almacen.agregar(interpretar("recuérdame hoy a las 5 llamar a Juan", AHORA), AHORA)
+    almacen.agregar(interpretar("agrega comprar pilas a mis pendientes", AHORA), AHORA)
+    dichos = []
+    v = rec.Vigilante(almacen, dichos.append, _Presencia(), reloj=lambda: reloj[0])
+    v.revisar()
+    v.revisar()
+    assert dichos == ["Buenos días. Hoy tienes: llamar a Juan, a las 5 de la tarde. Y de pendientes: comprar pilas."]

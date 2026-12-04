@@ -118,6 +118,14 @@ DEFAULT_CONFIG = {
     # Decir «Déjame buscar eso» (audio/frases_cache.FRASES_BUSQUEDA) al empezar search_web. Apagado
     # hasta instalar la voz de BMO entrenada.
     "aviso_busqueda": False,
+    # Recordatorios (tools/recordatorios.py): se guardan en recordatorios_archivo (fuera de git) y se
+    # dicen cuando toca si estás frente al computador (core/presencia.py: mouse o ventana activa en
+    # los últimos presencia_ausente_min minutos); si no, esperan a que vuelvas. resumen_del_dia: la
+    # primera vez que apareces cada día, BMO dice lo de hoy y los pendientes.
+    "recordatorios": True,
+    "recordatorios_archivo": "recordatorios.json",
+    "presencia_ausente_min": 5,
+    "resumen_del_dia": True,
     # Cuántos resultados pedir a DDG (search_web pide 3 fijos).
     "deep_research_search_results": 8,
     # De esos resultados, a cuántos les baja la página completa (vía

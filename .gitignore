@@ -21,6 +21,9 @@ chat_memory.json
 config.json.save*
 # Configuración de cada máquina (IP de la TV, micrófono...): encima de config.json
 config.local.json
+# Tu agenda (tools/recordatorios.py)
+recordatorios.json
+recordatorios.json.*
 
 # --- Archivos temporales generados en runtime ---
 input.wav
