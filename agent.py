@@ -49,7 +49,8 @@ from gui.ventana_tk import VistaTk
 from llm.client import ollama_chat_safe
 from llm.contexto import preparar_llm
 from llm.modelos import aviso_modelo_ausente, es_modelo_ausente, modelo_instalado
-from llm.opciones import OLLAMA_OPTIONS_CHAT, OLLAMA_OPTIONS_DEEP_RESEARCH, OLLAMA_OPTIONS_ROUTE
+from llm.opciones import (OLLAMA_OPTIONS_CHAT, OLLAMA_OPTIONS_DEEP_RESEARCH, OLLAMA_OPTIONS_ROUTE,
+                           OLLAMA_OPTIONS_VISION)
 from llm.prompts import mensajes_resumen
 from llm.stream_hablado import PuenteHablado, consumir_stream, encolar_frase
 from llm.memory import load_chat_history, save_chat_history, contexto_reciente
@@ -869,7 +870,7 @@ class BotGUI:
                     {"role": "user", "content": text, "images": [img_path]}]
         try:
             with step_timer(f"LLM visión ({VISION_MODEL})"):
-                _, full_text = self._stream_llm_to_tts(VISION_MODEL, messages, OLLAMA_OPTIONS_CHAT,
+                _, full_text = self._stream_llm_to_tts(VISION_MODEL, messages, OLLAMA_OPTIONS_VISION,
                                                        img_path=None if es_pantalla else img_path)
         except Exception as e:
             if not es_modelo_ausente(e):

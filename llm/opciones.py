@@ -19,3 +19,7 @@ OLLAMA_OPTIONS_CHAT = {**_BASE, 'temperature': 0.7, 'num_predict': 260}
 # Resumen de deep_research: el mismo modelo (no cabe un segundo en la iGPU) con más tokens, porque
 # contrasta varias fuentes en 3-6 frases.
 OLLAMA_OPTIONS_DEEP_RESEARCH = {**_BASE, 'temperature': 0.5, 'num_predict': 500}
+# Visión (cámara / pantalla): se usa de vez en cuando, así que NO se queda cargada para siempre como
+# el modelo de texto: Ollama la saca de la memoria 2 minutos después de la última pregunta (la iGPU
+# usa la RAM del sistema; gemma4:e2b ocupaba ~3 GB todo el día).
+OLLAMA_OPTIONS_VISION = {**OLLAMA_OPTIONS_CHAT, 'keep_alive': '2m'}
