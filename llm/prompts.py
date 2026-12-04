@@ -197,3 +197,18 @@ def mensajes_resumen(notas, pregunta, profundo=False):
                        else (PROMPT_RESUMEN_BUSQUEDA, "Web search notes"))
     return [{"role": "system", "content": sistema},
             {"role": "user", "content": f"{titulo}:\n{notas}\n\nQuestion: {pregunta}"}]
+
+
+# Reescribe el texto de un recordatorio como nota corta (tools/recordatorios.py, en segundo plano).
+PROMPT_RECORDATORIO = """Reescribe este recordatorio como una nota corta y clara, en primera persona, como la escribiría yo en mi agenda.
+Quita «por favor», «recuérdame», «también», muletillas y repeticiones. No pongas fecha ni hora. No inventes nada.
+Responde solo con la nota, sin comillas.
+
+Recordatorio: también, por favor, que debo buscar los modelos de la pantalla del celular de mi hermano en Aliexpress
+Nota: buscar en Aliexpress los modelos de pantalla para el celular de mi hermano
+
+Recordatorio: avanzar en el proyecto de vida universitaria, por favor
+Nota: avanzar en el proyecto de vida universitaria
+
+Recordatorio: {texto}
+Nota:"""

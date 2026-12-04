@@ -15,7 +15,7 @@ import threading
 
 from core.presencia import Presencia
 from core.recordatorios import (Almacen, a_segunda_persona, cuando_de, describir_cuando, describir_hora,
-                                describir_retraso, interpretar, plegar)
+                                describir_retraso, interpretar, plegar, sintetizar_texto)
 from tools.registry import register_tool
 
 _estado = {"almacen": None}
@@ -45,6 +45,35 @@ def _sin_punto(texto):
 _CANCELAR = re.compile(r"^\W*(?:nada|olv[ií]dalo|d[eé]jalo|no(?:\s+importa)?|cancela|ninguno)\W*$", re.IGNORECASE)
 
 
+def _llamar_llm(context):
+    """`llamar(prompt) -> str` con el modelo de texto (imports aquí para no cargar ollama al importar el tool)."""
+    from llm.client import ollama_chat_safe
+    from llm.opciones import OLLAMA_OPTIONS_ROUTE
+    cfg = getattr(context, "config", None) or {}
+
+    def llamar(prompt):
+        r = ollama_chat_safe(model=cfg.get("text_model"), messages=[{"role": "user", "content": prompt}],
+                             stream=False, options={**OLLAMA_OPTIONS_ROUTE, "temperature": 0.1,
+                                                    "num_predict": 60})
+        return r["message"]["content"]
+    return llamar
+
+
+def _sintetizar_en_fondo(ident, texto, almacen, llamar, en_hilo=True):
+    """Reescribe el recordatorio guardado como nota corta. Si falla, queda el texto de las regex."""
+    def trabajo():
+        try:
+            nuevo = sintetizar_texto(texto, llamar)
+            if nuevo and nuevo != texto:
+                almacen.marcar(ident, texto=nuevo, original=texto)
+        except Exception as e:
+            print(f"[RECORDATORIOS] No pude sintetizar: {e}")
+    if en_hilo:
+        threading.Thread(target=trabajo, daemon=True, name="sintetizar-recordatorio").start()
+    else:
+        trabajo()
+
+
 def handle_crear(args=None, context=None, ahora=None):
     texto = (args or {}).get("texto") or ""
     ahora = ahora or dt.datetime.now()
@@ -64,6 +93,8 @@ def handle_crear(args=None, context=None, ahora=None):
         preguntar(responder)
         return f"SAY::¿Qué te recuerdo{cuando}?"
     guardado = _almacen(context).agregar(r, ahora)
+    if ((getattr(context, "config", None) or {}).get("recordatorios_sintetizar")):
+        _sintetizar_en_fondo(guardado.id, guardado.texto, _almacen(context), _llamar_llm(context))
     que = _sin_punto(a_segunda_persona(guardado.texto))
     if r.cuando:
         return f"SAY::Listo, te recuerdo {describir_cuando(r.cuando, ahora)}: {que}."

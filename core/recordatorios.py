@@ -21,6 +21,8 @@ import threading
 import unicodedata
 import uuid
 
+from llm.prompts import PROMPT_RECORDATORIO
+
 DIAS = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"]
 DIAS_HABLADOS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
@@ -238,6 +240,22 @@ def _enclitico_a_te(w):
     if len(w) > 5 and f.endswith("me") and f not in _ENCLITICO_NO and _ENCLITICO_ME.search(f):
         return w[:-2] + ("T" if w[-2] == "M" else "t") + "e"
     return None
+
+
+_RESPUESTA_DE_CHAT = re.compile(r"^\W*(?:claro|aqui|recordatorio:|nota:)")
+
+
+def sintetizar_texto(texto, llamar):
+    """Nota corta del recordatorio con el LLM (`llamar(prompt) -> str`), o None si la respuesta no sirve."""
+    crudo = llamar(PROMPT_RECORDATORIO.format(texto=texto)) or ""
+    limpio = crudo.strip().strip("\"«»“”'").strip().rstrip(".").strip()
+    if not limpio or "\n" in limpio or len(limpio) > max(len(texto), 30):
+        return None
+    comparten = ({plegar(w) for w in re.findall(r"\w+", texto) if len(w) >= 4}
+                 & {plegar(w) for w in re.findall(r"\w+", limpio) if len(w) >= 4})
+    if not comparten or _RESPUESTA_DE_CHAT.match(plegar(limpio)):
+        return None
+    return limpio
 
 
 def a_segunda_persona(texto):

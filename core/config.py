@@ -140,6 +140,9 @@ DEFAULT_CONFIG = {
     # primera vez que apareces cada día, BMO dice lo de hoy y los pendientes.
     "recordatorios": True,
     "recordatorios_archivo": "recordatorios.json",
+    # Al guardar un recordatorio, el LLM lo reescribe en una nota corta en segundo plano (el texto de las
+    # regex se dice al instante y se queda si la síntesis falla).
+    "recordatorios_sintetizar": True,
     "presencia_ausente_min": 5,
     "resumen_del_dia": True,
     # Cuántos resultados pedir a DDG (search_web pide 3 fijos).

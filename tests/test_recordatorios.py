@@ -3,7 +3,7 @@ import datetime as dt
 
 import pytest
 
-from core.recordatorios import Almacen, a_segunda_persona, describir_cuando, interpretar
+from core.recordatorios import Almacen, a_segunda_persona, describir_cuando, interpretar, sintetizar_texto
 import tools.recordatorios as rec
 
 AHORA = dt.datetime(2026, 12, 4, 10, 30)          # viernes
@@ -188,3 +188,34 @@ def test_pedido_con_recordatorio_para(dicho, que):
 ])
 def test_segunda_persona_enclíticos(texto, esperado):
     assert a_segunda_persona(texto) == esperado
+
+
+def test_sintetiza():
+    r = sintetizar_texto("avanzar en el proyecto de vida universitaria, por favor",
+                         lambda p: "avanzar en el proyecto de vida universitaria.")
+    assert r == "avanzar en el proyecto de vida universitaria"
+
+
+@pytest.mark.parametrize("respuesta", ["", "uno\ndos", "¡Claro! Aquí tienes la nota", "x" * 200,
+                                       "comprar pan"])
+def test_sintesis_rara_se_descarta(respuesta):
+    assert sintetizar_texto("llamar a mi mamá por favor", lambda p: respuesta) is None
+
+
+def test_fondo_actualiza_y_guarda_original(tmp_path):
+    alm = Almacen(str(tmp_path / "r.json"))
+    g = alm.agregar(interpretar("recuérdame avanzar en el proyecto de vida, por favor también", AHORA), AHORA)
+    rec._sintetizar_en_fondo(g.id, g.texto, alm, lambda p: "avanzar en el proyecto de vida", en_hilo=False)
+    r = alm.activos()[0]
+    assert r.texto == "avanzar en el proyecto de vida" and r.original == g.texto
+
+
+def test_fondo_con_ollama_caido_no_revienta(tmp_path, capsys):
+    alm = Almacen(str(tmp_path / "r.json"))
+    g = alm.agregar(interpretar("recuérdame pagar el internet", AHORA), AHORA)
+
+    def caido(p):
+        raise ConnectionError("sin ollama")
+    rec._sintetizar_en_fondo(g.id, g.texto, alm, caido, en_hilo=False)
+    assert alm.activos()[0].texto == g.texto
+    assert "No pude sintetizar" in capsys.readouterr().out
