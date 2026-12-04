@@ -11,9 +11,9 @@ Cómo habla BMO con la TV (probado en ESTA TV):
     la app quedó corriendo. Netflix y YouTube funcionan. Jellyfin es una app
     instalada a mano (sideload): la TV la conoce por DIAL pero NO deja
     lanzarla desde red; se intenta igual y BMO avisa si no abrió.
-  - Volumen: la API local solo manda "subir un paso"/"bajar un paso" y no
-    dice el volumen actual. "Poner el volumen en X" se simula: bajar a 0 y
-    subir X pasos (tarda unos 10-15 s y puede quedar +-1-2 pasos).
+  - Volumen: por UPnP (RenderingControl en :9197), que lee y fija el volumen
+    exacto. Las teclas KEY_VOLUP/KEY_VOLDOWN quedan de respaldo: mandadas
+    seguidas, la TV se traga la mayoría (20 pulsaciones subían 3).
 
 Configuración, en config.local.json (no se versiona):
     {"tv_ip": "192.168.1.50", "tv_mac": "aa:bb:cc:dd:ee:ff"}
@@ -34,6 +34,13 @@ from tools import tool
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 TOKEN_FILE = os.path.join(RAIZ, "tv_token.txt")
 PASOS_POR_DEFECTO = 5
+_DE_LA_TELE = ("de la tele", "del televisor", "de la tv", "de la television")
+
+
+def _variantes(*plantillas):
+    """Cada plantilla con «{tele}» en sus cuatro formas: «sube el volumen {tele}» -> «... de la tele»,
+    «... del televisor», etc."""
+    return [p.replace("{tele}", t) for p in plantillas for t in _DE_LA_TELE]
 SIN_CONFIGURAR = ("No sé dónde está la tele: pon su IP y su MAC (tv_ip y tv_mac) en config.local.json "
                   "y reiníciame.")
 
@@ -106,6 +113,58 @@ def _clave_app(nombre):
         return limpio
     cerca = difflib.get_close_matches(limpio, list(APPS), n=1, cutoff=0.6)
     return cerca[0] if cerca else None
+
+
+_UPNP_VOLUMEN = "/upnp/control/RenderingControl1"
+_SOAP = ('<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
+         's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>'
+         '<u:{accion} xmlns:u="urn:schemas-upnp-org:service:RenderingControl:1"><InstanceID>0</InstanceID>'
+         '<Channel>Master</Channel>{extra}</u:{accion}></s:Body></s:Envelope>')
+RESPALDO_PAUSA_S = 0.4      # entre teclas de volumen: más rápido, la TV las pierde
+
+
+def _upnp(accion, extra=""):
+    r = requests.post(f"http://{_ip()}:9197{_UPNP_VOLUMEN}", data=_SOAP.format(accion=accion, extra=extra),
+                      headers={"Content-Type": 'text/xml; charset="utf-8"',
+                               "SOAPACTION": f'"urn:schemas-upnp-org:service:RenderingControl:1#{accion}"'},
+                      timeout=3)
+    r.raise_for_status()
+    return r.text
+
+
+def _leer_volumen():
+    """Volumen actual (0-100) o None si la TV no responde por UPnP."""
+    try:
+        m = re.search(r"<CurrentVolume>(\d+)</CurrentVolume>", _upnp("GetVolume"))
+    except requests.RequestException:
+        return None
+    return int(m.group(1)) if m else None
+
+
+def _fijar_volumen(nivel):
+    """Pone el volumen exacto. True si la TV lo aceptó por UPnP."""
+    try:
+        _upnp("SetVolume", f"<DesiredVolume>{max(0, min(100, nivel))}</DesiredVolume>")
+        return True
+    except requests.RequestException:
+        return False
+
+
+def _teclas(tecla, veces):
+    """Respaldo sin UPnP: una tecla a la vez, con pausa."""
+    tv = _tv()
+    for _ in range(veces):
+        tv.send_key(tecla)
+        time.sleep(RESPALDO_PAUSA_S)
+
+
+def _cambiar_volumen(delta):
+    """Sube (delta > 0) o baja el volumen. Devuelve el nivel final si se conoce, si no None."""
+    actual = _leer_volumen()
+    if actual is not None and _fijar_volumen(actual + delta):
+        return max(0, min(100, actual + delta))
+    _teclas("KEY_VOLUP" if delta > 0 else "KEY_VOLDOWN", abs(delta))
+    return None
 
 
 def _tv():
@@ -230,9 +289,8 @@ def tv_abrir_app(app):
 
 @tool(
     descripcion="Raises the TV volume by N steps (relative, not an absolute level)",
-    frases=["sube el volumen de la tele {cantidad}", "sube {cantidad} el volumen de la tele",
-            "sube el volumen de la tv {cantidad}", "sube el volumen de la tele",
-            "sube el volumen de la tv"],
+    frases=_variantes("sube el volumen {tele} {cantidad}", "sube {cantidad} el volumen {tele}",
+                      "sube el volumen {tele}"),
     parametros={"cantidad": "Number of volume steps to raise"},
 )
 def tv_subir_volumen(cantidad: int = PASOS_POR_DEFECTO):
@@ -241,15 +299,14 @@ def tv_subir_volumen(cantidad: int = PASOS_POR_DEFECTO):
     n = _num(cantidad)
     if n is None:
         return "No entendí cuánto subir el volumen."
-    _tv().send_key("KEY_VOLUP", times=n)
-    return f"Subí el volumen de la tele {n}."
+    final = _cambiar_volumen(n)
+    return f"Listo, la tele quedó en {final}." if final is not None else f"Subí el volumen de la tele {n}."
 
 
 @tool(
     descripcion="Lowers the TV volume by N steps (relative, not an absolute level)",
-    frases=["baja el volumen de la tele {cantidad}", "baja {cantidad} el volumen de la tele",
-            "baja el volumen de la tv {cantidad}", "baja el volumen de la tele",
-            "baja el volumen de la tv"],
+    frases=_variantes("baja el volumen {tele} {cantidad}", "baja {cantidad} el volumen {tele}",
+                      "baja el volumen {tele}"),
     parametros={"cantidad": "Number of volume steps to lower"},
 )
 def tv_bajar_volumen(cantidad: int = PASOS_POR_DEFECTO):
@@ -258,16 +315,16 @@ def tv_bajar_volumen(cantidad: int = PASOS_POR_DEFECTO):
     n = _num(cantidad)
     if n is None:
         return "No entendí cuánto bajar el volumen."
-    _tv().send_key("KEY_VOLDOWN", times=n)
-    return f"Bajé el volumen de la tele {n}."
+    final = _cambiar_volumen(-n)
+    return f"Listo, la tele quedó en {final}." if final is not None else f"Bajé el volumen de la tele {n}."
 
 
 @tool(
     descripcion="Sets the TV volume to an absolute level from 0 to 100",
-    frases=["pon el volumen de la tele en {nivel}", "pon el volumen de la tele a {nivel}",
-            "sube el volumen de la tele a {nivel}", "baja el volumen de la tele a {nivel}",
-            "pon el volumen de la tv en {nivel}", "pon el volumen de la tv a {nivel}",
-            "volumen de la tele en {nivel}"],
+    frases=_variantes("pon el volumen {tele} en {nivel}", "pon el volumen {tele} a {nivel}",
+                      "sube el volumen {tele} a {nivel}", "baja el volumen {tele} a {nivel}",
+                      "fija el volumen {tele} en {nivel}", "fija el volumen {tele} a {nivel}",
+                      "deja el volumen {tele} en {nivel}", "volumen {tele} en {nivel}"),
     parametros={"nivel": "Target volume level from 0 to 100"},
 )
 def tv_fijar_volumen(nivel: int):
@@ -276,7 +333,23 @@ def tv_fijar_volumen(nivel: int):
     n = _num(nivel)
     if n is None:
         return "No entendí a qué nivel poner el volumen."
-    tv = _tv()
-    tv.send_key("KEY_VOLDOWN", times=100)  # llevar a 0 (la TV no informa el volumen actual)
-    tv.send_key("KEY_VOLUP", times=n)
+    if not _fijar_volumen(n):
+        actual = _leer_volumen()
+        if actual is None:          # sin UPnP ni lectura: bajar a 0 y subir n
+            _teclas("KEY_VOLDOWN", 100)
+            actual = 0
+        _teclas("KEY_VOLUP" if n > actual else "KEY_VOLDOWN", abs(n - actual))
     return f"Listo, volumen de la tele en {n}."
+
+
+@tool(
+    descripcion="Tells the current TV volume level",
+    frases=(_variantes("en cuanto esta el volumen {tele}", "cual es el volumen {tele}")
+            + ["que volumen tiene la tele", "que volumen tiene el televisor",
+               "en cuanto tiene el volumen la tele"]),
+)
+def tv_volumen_actual():
+    if not _ip():
+        return SIN_CONFIGURAR
+    actual = _leer_volumen()
+    return f"La tele está en {actual}." if actual is not None else "No pude leer el volumen de la tele."
