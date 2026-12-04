@@ -1,9 +1,11 @@
 """Herramientas de búsqueda web, deep research y navegación en YouTube."""
 from concurrent.futures import ThreadPoolExecutor, as_completed, wait
+import datetime as dt
 import re
 import unicodedata
 import urllib.parse
 import webbrowser
+from tools import fuentes
 from tools.registry import register_tool
 
 try:
@@ -70,8 +72,6 @@ SEARCH_WEB_SCHEMA = {
 # (registry.match_shortcut), así que «busca X en youtube» sigue siendo de open_youtube.
 SEARCH_SHORTCUT_PATTERNS = [
     r"\bnoticias?\b",
-    r"\b(?:el\s+)?clima\b",
-    r"\bva\s+a\s+llover\b",
     r"\bqui[eé]n\s+gan[oó]\b",
     # Lo que sigue va en un lookahead: no cuenta como texto literal, así «investiga quién es…»
     # sigue siendo de deep_research.
@@ -137,30 +137,51 @@ def _buscar(tipo, consulta, region):
         return list(getattr(ddgs, tipo)(consulta, region=region, max_results=4))
 
 
+_NOTICIOSA = re.compile(r"\b(?:noticias?|[uú]ltim[oa]s?|qu[eé]\s+pas[oó]|gan[oó]|qued[oó]|resultados?|hoy|cu[aá]ndo\s+(?:sale|es|estrena|juega|empieza)"
+                       r"|actual(?:es|idad)?|news|latest|today)\b", re.IGNORECASE)
+_QUIEN = re.compile(r"\b(?:qui[eé]n(?:es)?\s+(?:es|son|fue|era)|qu[eé]\s+es|qu[eé]\s+son)\b", re.IGNORECASE)
+
+
 def _resultados(consulta, region, timeout):
-    """Texto y, si la consulta pide noticias, también noticias, a la vez y con tiempo máximo. Gana
-    noticias si llegó con resultados. Antes iban en serie (hasta ~4 s)."""
-    wants_news = any(h in consulta.lower() for h in
-                     ("news", "noticia", "latest", "today", "hoy", "actualidad", "trending", "happening"))
-    tipos = ("news", "text") if wants_news else ("text",)
-    pool = ThreadPoolExecutor(max_workers=len(tipos))
-    futuros = {t: pool.submit(_buscar, t, consulta, region) for t in tipos}
+    """Notas para el resumen, de varias fuentes a la vez y con tiempo máximo:
+      - DuckDuckGo texto, siempre (y noticias de DDG si la consulta suena a noticia);
+      - Google News (con fecha) si suena a noticia: «último…», «qué pasó…», «quién ganó…»;
+      - Wikipedia si es «quién es / qué es…».
+    Devuelve [(etiqueta, titulo, cuerpo)]: primero las fuentes más confiables para el caso."""
+    noticiosa, quien = bool(_NOTICIOSA.search(consulta)), bool(_QUIEN.search(consulta))
+    tareas = {"ddg": (lambda: _buscar("text", consulta, region))}
+    if noticiosa:
+        tareas["gnews"] = lambda: fuentes.noticias(consulta, timeout=timeout)
+        tareas["ddg_news"] = lambda: _buscar("news", consulta, region)
+    if quien:
+        tareas["wiki"] = lambda: fuentes.wikipedia(_QUIEN.sub("", consulta).strip(" ¿?"), timeout=timeout)
+    pool = ThreadPoolExecutor(max_workers=len(tareas))
+    futuros = {k: pool.submit(f) for k, f in tareas.items()}
     wait(futuros.values(), timeout=timeout)
     pool.shutdown(wait=False, cancel_futures=True)
-    for t in tipos:
-        f = futuros[t]
+    salida = {}
+    for k, f in futuros.items():
         if not f.done():
-            print(f"[BUSQUEDA] '{t}' no respondió en {timeout} s.", flush=True)
+            print(f"[BUSQUEDA] '{k}' no respondió en {timeout} s.", flush=True)
             continue
         try:
-            resultados = f.result()
+            salida[k] = f.result()
         except Exception as e:
-            print(f"[BUSQUEDA] Error en '{t}': {e}", flush=True)
-            continue
-        if resultados:
-            print(f"[BUSQUEDA] {len(resultados)} resultado(s) de '{t}'", flush=True)
-            return resultados
-    return []
+            print(f"[BUSQUEDA] Error en '{k}': {e}", flush=True)
+    notas = []
+    if salida.get("wiki"):
+        titulo, resumen = salida["wiki"]
+        notas.append(("Wikipedia", titulo, resumen))
+    for titular, fuente, fecha in salida.get("gnews") or []:
+        notas.append((f"Noticia {fecha.isoformat() if fecha else ''}".strip(), fuente, titular))
+    for r in (salida.get("ddg_news") or [])[:2] + (salida.get("ddg") or []):
+        notas.append(("Web", r.get("title", ""), r.get("body", r.get("snippet", ""))))
+    print(f"[BUSQUEDA] Fuentes: {', '.join(f'{k}={len(v) if isinstance(v, list) else 1}' for k, v in salida.items() if v)}",
+          flush=True)
+    return notas
+
+
+MAX_NOTAS = 7
 
 
 def handle_search_web(args=None, context=None):
@@ -176,20 +197,74 @@ def handle_search_web(args=None, context=None):
     cfg = getattr(context, "config", None) or {}
     print(f"Searching web for: {consulta}...", flush=True)
     try:
-        results = _resultados(consulta, _get_search_region(context), float(cfg.get("search_timeout_s", 6)))
+        notas = _resultados(consulta, _get_search_region(context), float(cfg.get("search_timeout_s", 6)))
     except Exception as e:
         print(f"[BUSQUEDA] Error de conexión o de la librería: {e}", flush=True)
         return "SEARCH_ERROR"
-    if not results:
+    if not notas:
         print("[BUSQUEDA] Sin resultados.", flush=True)
         return "SEARCH_EMPTY"
 
     blocks = []
-    for i, r in enumerate(results[:4], start=1):
-        title = _clean_text(r.get("title", "No Title"))
-        body = recortar_nota(r.get("body", r.get("snippet", "")), consulta)
-        blocks.append(f"[Source {i}] {title}: {body}")
-    return f"SEARCH RESULTS for '{consulta}':\n" + "\n".join(blocks)
+    for i, (etiqueta, titulo, cuerpo) in enumerate(notas[:MAX_NOTAS], start=1):
+        maximo = 450 if etiqueta == "Wikipedia" else 250
+        blocks.append(f"[{etiqueta}] {_clean_text(titulo)}: {recortar_nota(cuerpo, consulta, maximo)}")
+    hoy = dt.date.today().isoformat()
+    return f"SEARCH RESULTS for '{consulta}' (today is {hoy}; prefer the most recent dates):\n" + "\n".join(blocks)
+
+
+# --- Clima: datos de verdad (Open-Meteo), dichos directo sin pasar por el LLM ---
+_LUGAR = re.compile(r"\b(?:en|de)\s+(?P<l>[^\W\d][\w]*(?:\s+(?!hoy\b|ma[nñ]ana\b|ahora\b|esta\b|este\b)[^\W\d][\w]*){0,2})",
+                    re.IGNORECASE)
+_NO_LUGAR = {"hoy", "mañana", "manana", "ahora", "la", "el", "esta", "este", "semana", "tarde", "noche", "casa"}
+
+
+def lugar_del_texto(texto):
+    """«¿cómo está el clima en Santa Marta mañana?» -> «Santa Marta» (o None)."""
+    for m in _LUGAR.finditer(texto):
+        palabras = [w for w in m["l"].split() if w.lower() not in _NO_LUGAR]
+        if palabras and palabras[0].lower() not in ("el", "la"):
+            return " ".join(palabras)
+    return None
+
+
+def handle_clima(args=None, context=None):
+    texto = (args or {}).get("texto") or (args or {}).get("lugar") or ""
+    cfg = getattr(context, "config", None) or {}
+    lugar = lugar_del_texto(texto) or (args or {}).get("lugar") or cfg.get("ciudad")
+    if not lugar:
+        return "SAY::¿De qué ciudad? Dímela, o pon tu ciudad en config.local.json (clave ciudad)."
+    manana = bool(re.search(r"\bma[nñ]ana\b", texto, re.IGNORECASE)) and "de la mañana" not in texto.lower()
+    try:
+        frase = fuentes.clima(lugar, manana=manana)
+    except Exception as e:
+        print(f"[CLIMA] Error: {e}", flush=True)
+        return "SAY::No pude consultar el clima en este momento."
+    return f"SAY::{frase}" if frase else f"SAY::No encontré el lugar {lugar}."
+
+
+register_tool(
+    "clima",
+    {"type": "function", "function": {
+        "name": "clima",
+        "description": "Current weather and today's or tomorrow's forecast for a city (real data).",
+        "parameters": {"type": "object", "properties": {
+            "texto": {"type": "string", "description": "What the user said, word for word."},
+            "lugar": {"type": "string", "description": "City, if the user named one."}},
+            "required": []}}},
+    handle_clima,
+    aliases=["weather", "tiempo", "get_weather", "pronostico", "clima_actual"],
+    patterns=[
+        r"\b(?:el\s+)?clima\b.*",
+        r"\bva\s+a\s+llover\b.*",
+        r"\b(?:est[aá]|va\s+a\s+estar)\s+(?:lloviendo|haciendo\s+(?:fr[ií]o|calor))\b.*",
+        r"\btemperatura\s+(?:en|de|hace|afuera)\b.*",
+        r"\bpron[oó]stico\b.*",
+        r"\bqu[eé]\s+tiempo\s+(?:hace|va\s+a\s+hacer)\b.*",
+    ],
+    text_arg="texto",
+)
+
 
 register_tool(
     "search_web",

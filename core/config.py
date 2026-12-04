@@ -115,6 +115,8 @@ DEFAULT_CONFIG = {
     "busqueda_atajo": True,
     # Tiempo máximo de cada búsqueda en DuckDuckGo (segundos).
     "search_timeout_s": 6,
+    # Ciudad por defecto para «¿cómo está el clima?» (tool clima, Open-Meteo). Va en config.local.json.
+    "ciudad": "",
     # Decir «Déjame buscar eso» (audio/frases_cache.FRASES_BUSQUEDA) al empezar search_web. Apagado
     # hasta instalar la voz de BMO entrenada.
     "aviso_busqueda": False,

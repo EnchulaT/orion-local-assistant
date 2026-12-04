@@ -17,8 +17,6 @@ def _tool(texto, config=CONFIG):
 @pytest.mark.parametrize("texto", [
     "¿Quién ganó el partido de anoche?",
     "noticias de Cali",
-    "¿Cómo está el clima hoy?",
-    "¿Podrías buscar el clima en Cali hoy?",
     "busca recetas con maní",
     "Buscan Internet qué es el gabinete por la vida",
     "¿Quién es el Rubius?",
@@ -94,6 +92,8 @@ class _DDGSFalso:
 @pytest.fixture
 def ddgs(monkeypatch):
     monkeypatch.setattr(ws, "DDGS", _DDGSFalso)
+    monkeypatch.setattr(ws.fuentes, "noticias", lambda *a, **k: [])
+    monkeypatch.setattr(ws.fuentes, "wikipedia", lambda *a, **k: None)
     _DDGSFalso.esperas = {"news": 0.0, "text": 0.0}
     _DDGSFalso.respuestas = {"news": [], "text": []}
     return _DDGSFalso
@@ -119,3 +119,29 @@ def test_tiempo_maximo(ddgs):
     t = time.time()
     assert ws.handle_search_web({"query": "gatos"}, Ctx()) == "SEARCH_EMPTY"
     assert time.time() - t < 1.0
+
+
+@pytest.mark.parametrize("texto", ["¿Cómo está el clima hoy?", "¿Podrías buscar el clima en Cali hoy?",
+                                   "¿va a llover mañana?", "¿qué tiempo hace en Bogotá?"])
+def test_el_clima_tiene_su_tool(texto):
+    assert _tool(texto) == "clima"
+
+
+@pytest.mark.parametrize("texto, lugar", [
+    ("¿Podrías buscar el clima en Cali hoy?", "Cali"), ("¿cómo está el clima en Santa Marta mañana?", "Santa Marta"),
+    ("¿va a llover hoy?", None), ("el clima de mañana", None),
+])
+def test_lugar_del_texto(texto, lugar):
+    assert ws.lugar_del_texto(texto) == lugar
+
+
+def test_notas_juntan_fuentes(ddgs, monkeypatch):
+    import datetime as dt
+    monkeypatch.setattr(ws.fuentes, "noticias", lambda *a, **k: [("Chelsea campeón", "ESPN", dt.date(2026, 7, 13))])
+    monkeypatch.setattr(ws.fuentes, "wikipedia", lambda *a, **k: ("El Rubius", "Youtuber español."))
+    ddgs.respuestas = {"news": [], "text": [{"title": "T", "body": "texto web"}]}
+    salida = ws.handle_search_web({"query": "quién ganó el último mundial de clubes"})
+    assert "[Noticia 2026-07-13] ESPN: Chelsea campeón" in salida and "texto web" in salida
+    assert "today is" in salida
+    salida = ws.handle_search_web({"query": "quién es el Rubius"})
+    assert "[Wikipedia] El Rubius: Youtuber español." in salida
