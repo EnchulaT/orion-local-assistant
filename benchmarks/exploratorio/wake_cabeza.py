@@ -4,7 +4,7 @@
 Validación cruzada por clip (5 pliegues): ningún clip se evalúa con un modelo que lo vio."""
 import sys, json, glob, os, warnings
 warnings.filterwarnings("ignore")
-RAIZ = "/home/usuario/Proyectos/be-more-agent-personal"; S = os.path.dirname(os.path.abspath(__file__))
+RAIZ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")); S = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, RAIZ); os.chdir(RAIZ)
 import numpy as np
 from sklearn.linear_model import LogisticRegression

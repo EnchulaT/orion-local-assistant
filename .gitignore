@@ -19,6 +19,8 @@ piper/
 memory.json
 chat_memory.json
 config.json.save*
+# Configuración de cada máquina (IP de la TV, micrófono...): encima de config.json
+config.local.json
 
 # --- Archivos temporales generados en runtime ---
 input.wav
@@ -54,3 +56,7 @@ docs/diseno/inspiracion/*
 
 # Maquetas del brainstorming
 .superpowers/
+
+# Corpus de voz grabado por cada quien (benchmarks/grabar_corpus.py): es tu voz
+benchmarks/corpus/*.wav
+benchmarks/corpus/corpus.csv

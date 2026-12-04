@@ -6,8 +6,12 @@ contradecirse). Los módulos de audio/ sí usan `.get` con respaldo porque tambi
 """
 import json
 import os
+import subprocess
 
 CONFIG_FILE = "config.json"
+# Lo de cada máquina (IP de la TV, micrófono...): encima de config.json y fuera de git.
+CONFIG_LOCAL = "config.local.json"
+FUENTE_AEC = "bmo_ec_source"
 
 DEFAULT_CONFIG = {
     "text_model": "gemma3:1b",
@@ -48,6 +52,11 @@ DEFAULT_CONFIG = {
     # micrófono lee de bmo_ec_source y el audio de BMO sale por bmo_ec_sink. Para barge-in
     # con parlantes. No cancela el audio de la TV.
     "aec_enabled": False,
+    # TV Samsung (tools/mis_tools/control_tv.py), en config.local.json. tv_broadcast vacío = la IP
+    # con .255 al final (red /24), para el Wake-on-LAN.
+    "tv_ip": "",
+    "tv_mac": "",
+    "tv_broadcast": "",
     # Dispositivo de salida de sounddevice (None = el por defecto; "pulse" con aec_enabled).
     "output_device": None,
     "chat_memory": True,
@@ -194,22 +203,42 @@ DEFAULT_CONFIG = {
 }
 
 
-def load_config(ruta=CONFIG_FILE):
-    """DEFAULT_CONFIG + config.json. Si config.json no se puede leer, avisa muy visible y sigue con
-    DEFAULT_CONFIG (antes era una línea que se perdía en el log)."""
-    config = DEFAULT_CONFIG.copy()
-    if not os.path.exists(ruta):
-        return config
+def _leer_json(ruta):
+    """El dict de un JSON; si no se puede leer, avisa muy visible (antes era una línea que se perdía
+    en el log) y devuelve {}."""
     try:
         with open(ruta, "r", encoding="utf-8") as f:
-            config.update(json.load(f))
+            return json.load(f)
     except Exception as e:
         print("=" * 70, flush=True)
         print(f"[CONFIG ERROR] No se pudo leer {ruta}: {e}", flush=True)
-        print(f"[CONFIG ERROR] Sigo con DEFAULT_CONFIG (text_model='{DEFAULT_CONFIG['text_model']}', "
-              f"NO lo que diga {ruta}). Arregla el JSON (comas de más o de menos) y reinicia.", flush=True)
+        print(f"[CONFIG ERROR] Sigo SIN lo que diga {ruta} (text_model por defecto: "
+              f"'{DEFAULT_CONFIG['text_model']}'). Arregla el JSON (comas de más o de menos) y reinicia.",
+              flush=True)
         print("=" * 70, flush=True)
+        return {}
+
+
+def load_config(ruta=CONFIG_FILE, local=None):
+    """DEFAULT_CONFIG + config.json + config.local.json (por defecto, junto a `ruta`). El local es
+    para lo de cada máquina y no se versiona."""
+    if local is None:
+        local = os.path.join(os.path.dirname(os.path.abspath(ruta)), CONFIG_LOCAL)
+    config = DEFAULT_CONFIG.copy()
+    for archivo in (ruta, local):
+        if os.path.exists(archivo):
+            config.update(_leer_json(archivo))
     return config
+
+
+def existe_fuente_pulse(nombre):
+    """¿Hay una fuente de audio con ese nombre en PipeWire/PulseAudio? (False si no hay pactl)."""
+    try:
+        salida = subprocess.run(["pactl", "list", "short", "sources"], capture_output=True, text=True,
+                                timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return any(linea.split("\t")[1:2] == [nombre] for linea in salida.splitlines())
 
 
 def aplicar_aec(config):
@@ -217,7 +246,13 @@ def aplicar_aec(config):
     stream (el plugin «pulse» de ALSA los lee al abrir) y usa «pulse» como dispositivo."""
     if not config["aec_enabled"]:
         return
-    os.environ["PULSE_SOURCE"] = "bmo_ec_source"
+    if not existe_fuente_pulse(FUENTE_AEC):
+        # Sin config/pipewire/bmo-echo-cancel.conf instalado, el micrófono no abriría.
+        print(f"[AEC] No existe la fuente {FUENTE_AEC}: sigo sin cancelación de eco "
+              "(cómo activarla: «Cancelación de eco» en el README).", flush=True)
+        config["aec_enabled"] = False
+        return
+    os.environ["PULSE_SOURCE"] = FUENTE_AEC
     os.environ["PULSE_SINK"] = "bmo_ec_sink"
     config["input_device"] = config["input_device"] or "pulse"
     config["output_device"] = config["output_device"] or "pulse"

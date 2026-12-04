@@ -14,6 +14,10 @@ Cómo habla BMO con la TV (probado en ESTA TV):
   - Volumen: la API local solo manda "subir un paso"/"bajar un paso" y no
     dice el volumen actual. "Poner el volumen en X" se simula: bajar a 0 y
     subir X pasos (tarda unos 10-15 s y puede quedar +-1-2 pasos).
+
+Configuración, en config.local.json (no se versiona):
+    {"tv_ip": "192.168.1.50", "tv_mac": "aa:bb:cc:dd:ee:ff"}
+La IP y la MAC están en el menú de red de la TV. Conviene fijarle la IP en el router.
 """
 import difflib
 import os
@@ -24,16 +28,30 @@ import unicodedata
 
 import requests
 
+from core.config import load_config
 from tools import tool
 
-TV_IP = "192.168.1.50"
-TV_MAC = "aa:bb:cc:dd:ee:ff"
-TV_BROADCAST = "192.168.1.255"
-TOKEN_FILE = os.path.abspath(
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tv_token.txt")
-)
-DIAL_URL = f"http://{TV_IP}:8080/ws/apps"
+RAIZ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+TOKEN_FILE = os.path.join(RAIZ, "tv_token.txt")
 PASOS_POR_DEFECTO = 5
+SIN_CONFIGURAR = ("No sé dónde está la tele: pon su IP y su MAC (tv_ip y tv_mac) en config.local.json "
+                  "y reiníciame.")
+
+
+def _red():
+    """(ip, mac, broadcast) de la TV desde la configuración; ip vacía si no está configurada."""
+    c = load_config(os.path.join(RAIZ, "config.json"))
+    ip = (c.get("tv_ip") or "").strip()
+    broadcast = (c.get("tv_broadcast") or "").strip() or (ip.rsplit(".", 1)[0] + ".255" if ip else "")
+    return ip, (c.get("tv_mac") or "").strip(), broadcast
+
+
+def _ip():
+    return _red()[0]
+
+
+def _dial_url():
+    return f"http://{_ip()}:8080/ws/apps"
 
 # dial: nombre en DIAL | origin: cabecera que exige la app | ws_id: ID de app
 # Tizen (solo respaldo) | espera: segundos que BMO espera a que arranque.
@@ -92,13 +110,13 @@ def _clave_app(nombre):
 
 def _tv():
     from samsungtvws import SamsungTVWS
-    return SamsungTVWS(host=TV_IP, port=8002, token_file=TOKEN_FILE, name="BMO",
+    return SamsungTVWS(host=_ip(), port=8002, token_file=TOKEN_FILE, name="BMO",
                        timeout=5, key_press_delay=0.1)
 
 
 def _encendida():
     try:
-        r = requests.get(f"http://{TV_IP}:8001/api/v2/", timeout=2)
+        r = requests.get(f"http://{_ip()}:8001/api/v2/", timeout=2)
         return r.json()["device"].get("PowerState") == "on"
     except (requests.RequestException, ValueError, KeyError):
         return False
@@ -106,7 +124,7 @@ def _encendida():
 
 def _estado_dial(nombre):
     try:
-        r = requests.get(f"{DIAL_URL}/{nombre}", timeout=3)
+        r = requests.get(f"{_dial_url()}/{nombre}", timeout=3)
         m = re.search(r"<state>(.*?)</state>", r.text)
         return m.group(1) if m else None
     except requests.RequestException:
@@ -135,7 +153,7 @@ def _abrir_app(clave):
     if app.get("origin"):
         cabeceras["Origin"] = app["origin"]
     try:
-        requests.post(f"{DIAL_URL}/{app['dial']}", data="", headers=cabeceras, timeout=6)
+        requests.post(f"{_dial_url()}/{app['dial']}", data="", headers=cabeceras, timeout=6)
     except requests.RequestException:
         pass
     if _esperar_corriendo(app["dial"], app["espera"]):
@@ -158,14 +176,17 @@ def _abrir_app(clave):
             "prende la tv", "enciende la tv", "prende la television", "enciende la television"],
 )
 def tv_encender():
+    ip, tv_mac, broadcast = _red()
+    if not ip or not tv_mac:
+        return SIN_CONFIGURAR
     if _encendida():
         return "La tele ya está prendida."
-    mac = bytes.fromhex(TV_MAC.replace(":", ""))
+    mac = bytes.fromhex(tv_mac.replace(":", "").replace("-", ""))
     paquete = b"\xff" * 6 + mac * 16
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         for _ in range(3):
-            s.sendto(paquete, (TV_BROADCAST, 9))
+            s.sendto(paquete, (broadcast, 9))
             time.sleep(0.2)
     for _ in range(10):
         time.sleep(1)
@@ -179,6 +200,8 @@ def tv_encender():
     frases=["apaga la tele", "apaga el televisor", "apaga la tv", "apaga la television"],
 )
 def tv_apagar():
+    if not _ip():
+        return SIN_CONFIGURAR
     if not _encendida():
         return "La tele ya está apagada."
     _tv().send_key("KEY_POWER")
@@ -192,6 +215,8 @@ def tv_apagar():
     parametros={"app": "App to open on the TV: netflix, youtube or jellyfin"},
 )
 def tv_abrir_app(app):
+    if not _ip():
+        return SIN_CONFIGURAR
     clave = _clave_app(app)
     if not clave:
         return "No conozco esa app en la tele. Sé abrir Netflix, YouTube y Jellyfin."
@@ -211,6 +236,8 @@ def tv_abrir_app(app):
     parametros={"cantidad": "Number of volume steps to raise"},
 )
 def tv_subir_volumen(cantidad: int = PASOS_POR_DEFECTO):
+    if not _ip():
+        return SIN_CONFIGURAR
     n = _num(cantidad)
     if n is None:
         return "No entendí cuánto subir el volumen."
@@ -226,6 +253,8 @@ def tv_subir_volumen(cantidad: int = PASOS_POR_DEFECTO):
     parametros={"cantidad": "Number of volume steps to lower"},
 )
 def tv_bajar_volumen(cantidad: int = PASOS_POR_DEFECTO):
+    if not _ip():
+        return SIN_CONFIGURAR
     n = _num(cantidad)
     if n is None:
         return "No entendí cuánto bajar el volumen."
@@ -242,6 +271,8 @@ def tv_bajar_volumen(cantidad: int = PASOS_POR_DEFECTO):
     parametros={"nivel": "Target volume level from 0 to 100"},
 )
 def tv_fijar_volumen(nivel: int):
+    if not _ip():
+        return SIN_CONFIGURAR
     n = _num(nivel)
     if n is None:
         return "No entendí a qué nivel poner el volumen."

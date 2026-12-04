@@ -10,7 +10,8 @@
 #
 # Requisitos: la CLI en voz_bmo/.venv-kaggle (python3 -m venv voz_bmo/.venv-kaggle &&
 # voz_bmo/.venv-kaggle/bin/pip install kaggle six) y el token en ~/.kaggle (kaggle.com/settings → API).
-# Punto de partida: BMO_BASE=ruta.ckpt, o el last.ckpt más reciente bajo voz_bmo/datos/.
+# Punto de partida: BMO_BASE=ruta.ckpt, o el last.ckpt más reciente bajo voz_bmo/datos/; si no hay
+# ninguno, el cuaderno parte de la voz es_MX-ald-medium.
 set -euo pipefail
 cd "$(dirname "$0")"
 K=.venv-kaggle/bin/kaggle
@@ -37,11 +38,11 @@ E
 subir)
   BASE=${BMO_BASE:-$(find "$DATOS" -name last.ckpt -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -1 | cut -d' ' -f2-)}
   [ -f "$DATOS/dataset_bmo.zip" ] || { echo "Falta $DATOS/dataset_bmo.zip: corre voz_bmo/exportar.py" >&2; exit 1; }
-  [ -f "$BASE" ] || { echo "No encuentro el punto de partida ($BASE)" >&2; exit 1; }
-  echo "Dataset: $DATOS/dataset_bmo.zip  |  punto de partida: $BASE"
+  if [ -n "$BASE" ] && [ ! -f "$BASE" ]; then echo "No encuentro el punto de partida ($BASE)" >&2; exit 1; fi
+  echo "Dataset: $DATOS/dataset_bmo.zip  |  punto de partida: ${BASE:-ninguno (el cuaderno parte de es_MX-ald-medium)}"
   DIR="$DATOS/subir_kaggle_voz"; rm -rf "$DIR"; mkdir -p "$DIR"
   ln "$DATOS/dataset_bmo.zip" "$DIR/dataset_bmo.zip"      # enlaces duros: no ocupan disco
-  ln "$BASE" "$DIR/bmo_base.ckpt"
+  [ -z "$BASE" ] || ln "$BASE" "$DIR/bmo_base.ckpt"
   printf '{"id": "%s", "title": "voz-bmo", "licenses": [{"name": "other"}]}\n' "$DATASET" > "$DIR/dataset-metadata.json"
   if $K datasets status "$DATASET" >/dev/null 2>&1; then
     $K datasets version -p "$DIR" -m "dataset + punto de partida $(date +%F)"

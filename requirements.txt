@@ -11,5 +11,5 @@ requests
 trafilatura
 flask
 samsungtvws
-sherpa-onnx
-piper-tts
+sherpa-onnx>=2.0  # Nemotron 3.5 streaming
+piper-tts==1.8.0  # 1.9.0 reorganizó el paquete; la 1.8.0 es la probada

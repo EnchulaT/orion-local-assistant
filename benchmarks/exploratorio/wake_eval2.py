@@ -2,7 +2,7 @@
 # Usaba rutas del directorio temporal de la sesión (variable S); ajústalas antes de reusarlo.
 import sys, os, pickle, warnings
 warnings.filterwarnings("ignore")
-RAIZ = "/home/usuario/Proyectos/be-more-agent-personal"; S = os.path.dirname(os.path.abspath(__file__))
+RAIZ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")); S = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, RAIZ)
 import numpy as np
 from sklearn.linear_model import LogisticRegression
