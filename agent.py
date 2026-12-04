@@ -34,6 +34,7 @@ from core.turnos import (MSG_CONFIRMACION_VENCIDA, BargeInDecider, BuzonAvisos, 
 from audio.frases_cache import FRASES_BUSQUEDA, FRASES_PUENTE
 import audio.fast_recorder as recorder
 import audio.fast_tts as fast_tts
+from core import pantalla
 from core.camara import Camara
 from core.config import aplicar_aec, load_config
 
@@ -733,6 +734,13 @@ class BotGUI:
                 self.chat_and_respond(text, img_path=new_img_path)
                 return
             self._say("No pude tomar la foto.", img_path=img_path, log_as_assistant=False)
+        elif resultado.tipo == "pantalla":
+            captura = pantalla.capturar()
+            if captura:
+                self.set_state(BotStates.THINKING, "Mirando tu pantalla...")
+                self._responder_con_vision(text, captura, es_pantalla=True)
+                return
+            self._say("No pude ver la pantalla.", log_as_assistant=False)
         elif resultado.tipo == "confirmar":
             friendly = {
                 "system_shutdown": "apague el computador",
@@ -851,12 +859,18 @@ class BotGUI:
             self._responder_con_llm(text)
         return True
 
-    def _responder_con_vision(self, text, img_path):
-        messages = [{"role": "user", "content": text, "images": [img_path]}]
+    def _responder_con_vision(self, text, img_path, es_pantalla=False):
+        que_es = "a screenshot of the user's computer screen" if es_pantalla else "a photo from your camera"
+        messages = [{"role": "system", "content": (
+                         f"You are BMO, a spoken assistant. The image is {que_es}. Answer the user's "
+                         "question about it in the same language as the question (usually Spanish), in "
+                         "1-3 short spoken sentences, plain text only (no markdown, no lists). Only say "
+                         "what you can actually see.")},
+                    {"role": "user", "content": text, "images": [img_path]}]
         try:
             with step_timer(f"LLM visión ({VISION_MODEL})"):
                 _, full_text = self._stream_llm_to_tts(VISION_MODEL, messages, OLLAMA_OPTIONS_CHAT,
-                                                       img_path=img_path)
+                                                       img_path=None if es_pantalla else img_path)
         except Exception as e:
             if not es_modelo_ausente(e):
                 raise

@@ -24,3 +24,8 @@ def test_mensajes_resumen():
     m = mensajes_resumen("notas", "¿qué?", profundo=True)
     assert "deep research" in m[0]["content"] and m[1]["content"].startswith("Research notes:\nnotas")
     assert mensajes_resumen("n", "p")[1]["content"] == "Web search notes:\nn\n\nQuestion: p"
+
+
+def test_pantalla():
+    from tools.resultados import interpretar
+    assert interpretar("SCREEN_CAPTURE_TRIGGERED").tipo == "pantalla"

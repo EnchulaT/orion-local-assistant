@@ -132,3 +132,16 @@ def test_varias_ordenes_se_ejecutan_en_orden(agent, monkeypatch):
     b._turno_llm = lambda *a: pytest.fail("no debe llegar al LLM")
     b.chat_and_respond("¿qué hora es y cuánta batería me queda?")
     assert hechas == ["get_time", "battery_status"]
+
+
+def test_ver_pantalla_responde_con_vision(agent, monkeypatch):
+    monkeypatch.setattr(agent.pantalla, "capturar", lambda: "/tmp/bmo-pantalla.png")
+    vistas = []
+    b = bot(agent, session_memory=[], save_chat_history=lambda: None)
+    b.execute_action_and_get_result = lambda nombre, args=None: "SCREEN_CAPTURE_TRIGGERED"
+    b._responder_con_vision = lambda texto, ruta, es_pantalla=False: vistas.append((texto, ruta, es_pantalla))
+    b._handle_tool_result("ver_pantalla", {}, "¿qué hay en mi pantalla?")
+    assert vistas == [("¿qué hay en mi pantalla?", "/tmp/bmo-pantalla.png", True)]
+    monkeypatch.setattr(agent.pantalla, "capturar", lambda: None)
+    b._handle_tool_result("ver_pantalla", {}, "¿qué hay en mi pantalla?")
+    assert b.dichos == ["No pude ver la pantalla."]

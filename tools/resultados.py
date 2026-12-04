@@ -6,7 +6,7 @@ dicen igual que `SAY::`. Cualquier otro texto se toma como notas de búsqueda qu
 """
 from collections import namedtuple
 
-# tipo: "nada" | "decir" | "camara" | "confirmar" | "resumir" | "resumir_profundo"
+# tipo: "nada" | "decir" | "camara" | "pantalla" | "confirmar" | "resumir" | "resumir_profundo"
 Resultado = namedtuple("Resultado", "tipo valor")
 
 FRASES = {
@@ -26,6 +26,8 @@ def interpretar(resultado):
         return Resultado("nada", None)
     if resultado == "IMAGE_CAPTURE_TRIGGERED":
         return Resultado("camara", None)
+    if resultado == "SCREEN_CAPTURE_TRIGGERED":
+        return Resultado("pantalla", None)
     if resultado.startswith("CONFIRM_ACTION::"):
         return Resultado("confirmar", resultado.split("::", 1)[1])
     codigo = resultado.split("::", 1)[0]
