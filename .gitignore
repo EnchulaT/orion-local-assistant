@@ -46,3 +46,11 @@ voz_bmo/datos/
 voz_bmo/episodios/
 voz_bmo/.venv*/
 memoria_larga.json
+
+# Inspiración visual (imágenes de terceros)
+docs/diseno/inspiracion/*
+!docs/diseno/inspiracion/LEEME.md
+!docs/diseno/inspiracion/notas.md
+
+# Maquetas del brainstorming
+.superpowers/
