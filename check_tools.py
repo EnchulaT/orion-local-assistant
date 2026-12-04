@@ -17,7 +17,6 @@ DRY_RUN = "--run" not in sys.argv
 if not DRY_RUN:
     sys.argv.remove("--run")
 
-import json
 import os
 
 import tools  # dispara los register_tool() de system_tools/web_search/vision/telephony
@@ -26,12 +25,9 @@ CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.j
 
 
 def _load_config():
-    try:
-        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, json.JSONDecodeError) as e:
-        print(f"[check_tools] No pude leer config.json ({e}); sigo con defaults.")
-        return {}
+    """La misma config que el agente: DEFAULT_CONFIG + config.json (core.config)."""
+    from core.config import load_config
+    return load_config(CONFIG_PATH)
 
 
 # Frases de ejemplo: cubren atajos nativos (deep_research, youtube) y el tool

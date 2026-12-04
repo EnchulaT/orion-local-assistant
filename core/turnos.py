@@ -3,6 +3,7 @@
 Sin audio, sin GUI y sin hilos: todo se prueba con valores directos.
 """
 import random
+import time
 
 import numpy as np
 
@@ -143,7 +144,8 @@ class BuzonAvisos:
         return len(pendientes)
 
 
-_PALABRAS_SI = {"si", "dale", "confirmo", "hazlo", "claro", "ok", "okay", "listo", "yes", "sure", "afirmativo"}
+_PALABRAS_SI = {"si", "dale", "confirmo", "hazlo", "claro", "ok", "okay", "listo", "yes", "sure", "afirmativo",
+                "yeah", "yep", "confirm", "confirmed", "affirmative"}
 _PALABRAS_NO = {"no", "cancela", "cancelar", "cancelalo", "negativo", "nada", "olvidalo", "espera", "para"}
 
 
@@ -161,3 +163,45 @@ def respuesta_confirmacion(texto):
     if hay_si == hay_no:
         return None
     return "si" if hay_si else "no"
+
+
+MSG_CONFIRMACION_VENCIDA = "Se venció el tiempo para confirmar, así que no hice nada."
+
+
+class Confirmacion:
+    """Una acción peligrosa (apagar, reiniciar, suspender) esperando un «sí» dentro de una ventana.
+
+    El temporizador arranca al terminar de decir la pregunta (`pedir`), no al hacerla: el STT del
+    turno de respuesta ya se come 8-10 s. Lo que no sea un «sí» claro cancela (también lo ambiguo).
+    """
+
+    def __init__(self, ventana_s=18, reloj=time.time):
+        self.ventana_s = ventana_s
+        self._reloj = reloj
+        self.accion = None
+        self._vence = 0.0
+
+    def pedir(self, accion):
+        self.accion = accion
+        self._vence = self._reloj() + self.ventana_s
+
+    def pendiente(self):
+        """Hay una pregunta abierta y aún dentro de la ventana."""
+        return self.accion is not None and self._reloj() < self._vence
+
+    def vencida(self):
+        """Hay una pregunta que nadie contestó a tiempo (hay que avisar y descartarla)."""
+        return self.accion is not None and self._reloj() >= self._vence
+
+    def segundos_restantes(self):
+        return max(0, int(self._vence - self._reloj()))
+
+    def descartar(self):
+        self.accion = None
+
+    def resolver(self, texto):
+        """(«si» | «no» | «vencida», acción) para la respuesta del usuario; cierra la pregunta."""
+        accion, self.accion = self.accion, None
+        if self._reloj() > self._vence:
+            return "vencida", accion
+        return (respuesta_confirmacion(texto) or "no"), accion

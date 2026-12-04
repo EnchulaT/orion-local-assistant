@@ -22,10 +22,14 @@ Be More Agent corre **100% local y offline** (salvo las búsquedas web explícit
 
 ```
 be-more-agent/
-├── agent.py                  # BotGUI: interfaz tkinter + orquestación del pipeline completo
-├── config.json                # Configuración (versionada; los defaults completos están en DEFAULT_CONFIG de agent.py)
+├── agent.py                  # BotGUI: orquestación del pipeline (turnos, tools, LLM); la pantalla va a una «vista»
+├── config.json                # Configuración (versionada; los defaults completos están en DEFAULT_CONFIG de core/config.py)
 ├── start_agent.sh             # Arranque: activa venv, fija LD_LIBRARY_PATH de whisper.cpp, corre agent.py y guarda el log en logs/
+├── gui/ventana_tk.py           # VistaTk: la ventana tkinter clásica (con "interfaz": "tk" o si la cara no arranca)
+├── cara/                      # La cara pixel art de BMO (la otra vista; ventana WebKitGTK aparte + atajos)
 ├── core/                      # Utilidades centrales, sin dependencias de audio/GUI
+│   ├── config.py               #   DEFAULT_CONFIG (todas las claves) + load_config()
+│   ├── camara.py               #   Foto de la webcam (V4L2) para el modelo de visión
 │   ├── state.py                #   Máquina de estados (BotStates: IDLE, LISTENING, THINKING...)
 │   ├── timing.py               #   step_timer: logging de duración de cada paso del pipeline
 │   ├── latency.py              #   Marcas [LAT] de latencia por turno
@@ -34,23 +38,27 @@ be-more-agent/
 ├── audio/                     # Subsistema de audio, desacoplado de la GUI (recibe `ctx` como parámetro)
 │   ├── device_utils.py         #   Resolución de dispositivo de entrada y sample rate
 │   ├── bus.py                  #   AudioBus: un solo flujo de micrófono (16 kHz, frames de 32 ms) con pre-roll
-│   ├── fast_*.py               #   Variantes que usa agent.py: wake word, grabación, STT y TTS
+│   ├── fast_wakeword.py        #   Wake word sobre el bus (+ PTT)
+│   ├── fast_recorder.py        #   Grabación del turno desde el bus
+│   ├── fast_tts.py             #   Piper persistente, efectos de sonido y cola del TTS
+│   ├── transcripcion.py        #   Qué motor transcribe cada turno (Nemotron en vivo, Parakeet, whisper de respaldo)
 │   ├── wakeword_head.py        #   Cabeza personal del wake word («bmo») sobre openWakeWord
 │   ├── endpointing.py          #   Fin de turno: por energía o con Silero VAD + Smart Turn
 │   ├── vad.py, mel.py, turn.py #   Silero VAD, log-mel de Whisper en numpy y Smart Turn (ONNX, sin torch)
 │   ├── barge_in.py             #   Vigilante que interrumpe a BMO mientras habla
 │   ├── frases_cache.py         #   Frases fijas que se pre-sintetizan al arrancar
-│   ├── stt_parakeet.py         #   STT alternativo: Parakeet TDT v3 int8 (sherpa-onnx)
-│   ├── wakeword.py              #   Detección de wake word (openWakeWord) + fallback a PTT
-│   ├── recorder.py              #   Grabación adaptativa (VAD) y modo PTT
-│   ├── stt_whisper.py           #   Cliente de whisper-server (persistente) con fallback a whisper-cli
-│   └── tts_piper.py             #   Síntesis de voz (Piper) + reproducción de efectos de sonido
+│   ├── stt_parakeet.py, stt_nemotron.py  #   STT alternativos (sherpa-onnx); Nemotron transcribe mientras grabas
+│   └── stt_whisper.py           #   WhisperSTT: whisper-server persistente (decodificación rápida) con fallback a whisper-cli
 ├── llm/                       # Todo lo relacionado al modelo de lenguaje
-│   ├── prompts.py               #   System prompt base + few-shots de tool-calling
-│   ├── client.py                #   Wrapper sobre ollama.chat() (override de `think=` por modelo)
+│   ├── prompts.py               #   System prompt base, few-shots de tool-calling y prompts de resumen
+│   ├── contexto.py              #   preparar_llm(): tools + few-shots + system prompt (agente y benchmarks)
+│   ├── opciones.py              #   Opciones de Ollama (temperatura, tokens, hilos)
+│   ├── stream_hablado.py        #   Del stream del LLM a la voz, frase por frase
+│   ├── client.py                #   Wrapper sobre ollama.chat() (keep_alive y `think=` por modelo)
 │   └── memory.py                #   Carga/guardado de memory.json
 ├── tools/                     # Catálogo de herramientas (tool calling nativo de Ollama)
 │   ├── registry.py              #   Registro central: get_tools() / match_shortcut() / execute_tool()
+│   ├── resultados.py            #   Qué hace el agente con lo que devuelve un tool (SAY::, CONFIRM_ACTION::…)
 │   ├── decorator.py             #   @tool: arma schema + atajos a partir de una función (ver "Cómo añadir un tool")
 │   ├── loader.py                #   Auto-descubrimiento de tools/mis_tools/*.py y tools.yaml
 │   ├── system_tools.py          #   get_time, calculate, battery_status, set_timer, system_shutdown/reboot/suspend
@@ -77,7 +85,7 @@ be-more-agent/
 └── whisper.cpp/                # Fuente + build de whisper.cpp (no versionado — ver Instalación)
 ```
 
-**Nota de arquitectura:** los módulos de `audio/`, `llm/`, `core/` y `tools/` son funciones puras o reciben el contexto (`ctx`) como parámetro explícito — no dependen de `agent.py` ni de Tkinter. La orquestación del flujo (`chat_and_respond`) y la interfaz gráfica siguen viviendo juntas en `agent.py`: separarlas de verdad (para, por ejemplo, exponer el agente por HTTP sin abrir una ventana) requiere definir una interfaz de callbacks en vez de pasar el objeto de la GUI directamente, y queda como trabajo futuro deliberado, no como deuda accidental.
+**Nota de arquitectura:** los módulos de `audio/`, `llm/`, `core/` y `tools/` son funciones puras o reciben el contexto (`ctx`) como parámetro explícito — no dependen de `agent.py` ni de Tkinter. `agent.py` es el orquestador (turnos, tools, LLM) y lo que se muestra va a una **vista** con una interfaz chica (`estado`, `respuesta`, `buscar`, `timer`…): la cara (`cara/cliente.py`) o la ventana tkinter (`gui/ventana_tk.py`). Importar `agent.py` no tiene efectos (eso lo hace `preparar()` al arrancar), así que su turno se prueba en `tests/test_agent.py`. Tkinter sigue siendo el bucle principal (todo usa `master.after`); exponer el agente sin ventana (por HTTP, por ejemplo) pasaría por una vista nueva y por cambiar ese bucle.
 
 ---
 
@@ -210,7 +218,7 @@ ollama serve &          # si no está corriendo ya
 ./start_agent.sh
 ```
 
-> ⚠️ `wakeword.onnx` vive suelto en la raíz del repo (no en `assets/models/`) y está versionado en git — es el modelo que carga `audio/wakeword.py` vía `WAKE_WORD_MODEL` en `agent.py`. Moverlo es seguro pero no se hizo en este refactor para no tocar más de lo necesario.
+> ⚠️ `wakeword.onnx` vive suelto en la raíz del repo (no en `assets/models/`) y está versionado en git — es el modelo original que carga `audio/wakeword_head.cargar_detector` (vía `WAKE_WORD_MODEL` en `agent.py`) si no hay cabeza personal. Moverlo es seguro pero no se hizo en este refactor para no tocar más de lo necesario.
 
 > `setup.sh` es un script heredado de una versión anterior orientada a Raspberry Pi (`apt`, descarga de Piper para `aarch64`) y no refleja el flujo de instalación actual en x86_64/Vulkan descrito arriba.
 

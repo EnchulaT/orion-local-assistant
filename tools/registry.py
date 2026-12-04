@@ -12,6 +12,7 @@ agent.py ya no sabe nada de tools concretos: solo pregunta
 ``match_shortcut(texto)`` y habla lo que devuelva el handler (ver el
 prefijo ``SAY::`` en agent.py).
 """
+import json
 import re
 import unicodedata
 
@@ -223,6 +224,12 @@ def tiene_evidencia(tool_name, texto):
     return bool(vocab & _palabras(texto))
 
 
+def nombre_canonico(tool_name):
+    """Nombre registrado de una herramienta a partir de su nombre o un alias ('timer' -> 'set_timer')."""
+    crudo = (tool_name or "").lower().strip()
+    return _ALIASES.get(crudo, crudo)
+
+
 def execute_tool(tool_name, args=None, context=None):
     """Despacha una llamada a herramienta por nombre o alias.
     
@@ -241,3 +248,16 @@ def execute_tool(tool_name, args=None, context=None):
         return "INVALID_ACTION"
 
     return handler(args, context=context)
+
+
+def leer_llamada(call):
+    """(nombre, args) de un tool call de Ollama. Los argumentos pueden venir como dict o como texto
+    JSON según el modelo; si no se entienden, se ejecuta sin argumentos."""
+    fn = call.get("function") or {}
+    args = fn.get("arguments") or {}
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except ValueError:
+            args = {}
+    return fn.get("name") or "", args if isinstance(args, dict) else {}

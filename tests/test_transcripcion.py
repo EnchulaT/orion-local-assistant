@@ -1,0 +1,70 @@
+from audio.transcripcion import Transcriptor
+import audio.transcripcion as tr
+
+
+class Motor:
+    def __init__(self, texto):
+        self.texto = texto
+        self.llamadas = []
+
+    def transcribe(self, ruta, prompt_override=None):
+        self.llamadas.append(prompt_override)
+        return self.texto
+
+
+class Oyente:
+    def __init__(self, texto):
+        self.texto = texto
+        self.descartado = False
+
+    def terminar(self):
+        return self.texto
+
+    def descartar(self):
+        self.descartado = True
+
+
+def nuevo(whisper="de whisper", config=None):
+    return Transcriptor(config or {"stt_respaldo_pico_min": 0.02}, whisper=Motor(whisper))
+
+
+def test_sin_motor_alterno_usa_whisper():
+    t = nuevo()
+    assert t.transcribir("x.wav") == "de whisper"
+
+
+def test_parakeet_con_texto_no_llama_a_whisper():
+    t = nuevo()
+    t.parakeet = Motor("hola")
+    assert t.transcribir("x.wav") == "hola" and t.whisper.llamadas == []
+
+
+def test_respaldo_solo_si_hubo_nivel_y_sin_alucinaciones(monkeypatch):
+    t = nuevo()
+    t.parakeet = Motor("")
+    monkeypatch.setattr(tr, "_pico_wav", lambda ruta: 0.001)
+    assert t.transcribir("x.wav") is None and t.whisper.llamadas == []          # muy bajo: ni lo intenta
+    monkeypatch.setattr(tr, "_pico_wav", lambda ruta: 0.5)
+    assert t.transcribir("x.wav") == "de whisper"
+    t.whisper.texto = "¿Cuáles son las que se han hecho?"
+    assert t.transcribir("x.wav") is None                                        # alucinación típica
+
+
+def test_oyente_en_vivo_y_confirmacion():
+    t = nuevo()
+    t.guardar_oyente(Oyente("sí, dale"), hubo_audio=True)
+    assert t.transcribir("x.wav", prompt_confirmacion="sí, no") == "sí, dale"
+    assert t.whisper.llamadas == []                                               # claro: no espera a whisper
+    t.guardar_oyente(Oyente("mmm"), hubo_audio=True)
+    assert t.transcribir("x.wav", prompt_confirmacion="sí, no") == "de whisper"
+    assert t.whisper.llamadas == ["sí, no"]
+
+
+def test_oyente_sin_audio_o_reemplazado_se_descarta():
+    t = nuevo()
+    o = Oyente("x")
+    t.guardar_oyente(o, hubo_audio=False)
+    assert o.descartado
+    o2 = Oyente("y")
+    t.guardar_oyente(o2, hubo_audio=True)
+    assert t.nuevo_oyente() is None and o2.descartado                             # sin Nemotron: None

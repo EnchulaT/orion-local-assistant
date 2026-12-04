@@ -18,3 +18,39 @@ def test_keep_alive_explicito_manda(monkeypatch):
     client.ollama_chat_safe(model="x", messages=[], keep_alive="10m", options={"keep_alive": "-1"})
     assert vistos[0]["keep_alive"] == "10m"
 
+
+
+def test_think_false_en_razonadores_y_nada_en_los_demas(monkeypatch):
+    vistos = []
+    monkeypatch.setattr(client.ollama, "chat", lambda **kw: vistos.append(kw))
+    client.ollama_chat_safe(model="granite4.1:3b", messages=[])
+    client.ollama_chat_safe(model="llama3.2:3b", messages=[])
+    assert vistos[0]["think"] is False
+    assert "think" not in vistos[1]
+
+
+def test_think_rechazado_se_repite_sin_el_y_se_recuerda(monkeypatch):
+    vistos = []
+
+    def chat(**kw):
+        vistos.append(kw)
+        if "think" in kw:
+            raise client.ollama.ResponseError("model does not support think")
+        return "ok"
+
+    monkeypatch.setattr(client.ollama, "chat", chat)
+    monkeypatch.setattr(client, "_SIN_THINK", set())
+    assert client.ollama_chat_safe(model="qwen3:1.7b", messages=[]) == "ok"
+    assert client.ollama_chat_safe(model="qwen3:1.7b", messages=[]) == "ok"
+    assert [("think" in kw) for kw in vistos] == [True, False, False]   # la 2.ª llamada ya no lo intenta
+
+
+def test_otro_response_error_no_se_traga(monkeypatch):
+    import pytest
+
+    def chat(**kw):
+        raise client.ollama.ResponseError("model not found")
+
+    monkeypatch.setattr(client.ollama, "chat", chat)
+    with pytest.raises(client.ollama.ResponseError):
+        client.ollama_chat_safe(model="gemma4:e2b", messages=[])

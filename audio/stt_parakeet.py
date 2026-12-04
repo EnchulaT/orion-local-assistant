@@ -1,6 +1,6 @@
 """STT con Parakeet TDT 0.6B v3 (int8) vía sherpa-onnx, en CPU.
 
-Misma interfaz que `FastWhisperSTT.transcribe` para poder intercambiarlos. No usa prompt: el
+Misma interfaz que `WhisperSTT.transcribe` para poder intercambiarlos. No usa prompt: el
 `prompt_override` de los turnos de confirmación se ignora (esos turnos siguen yendo a whisper).
 """
 import wave

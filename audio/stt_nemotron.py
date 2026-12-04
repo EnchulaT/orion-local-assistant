@@ -2,7 +2,7 @@
 
 Es un reconocedor *online*: puede recibir el audio mientras se graba (`iniciar` → `alimentar` →
 `terminar`), de modo que al acabar de hablar solo queda por decodificar el último fragmento.
-`transcribe(archivo)` tiene la misma interfaz que `FastWhisperSTT.transcribe` para poder
+`transcribe(archivo)` tiene la misma interfaz que `WhisperSTT.transcribe` para poder
 intercambiarlos. No usa prompt: `prompt_override` se ignora. `idioma` ("es", "en"…) se fija por
 stream con `set_option("language", …)`; None = detección automática.
 """
@@ -76,7 +76,7 @@ class NemotronSTT:
                 self._reconocedor.decode_stream(stream)
         return self.parcial(stream)
 
-    # --- Por archivo (misma interfaz que FastWhisperSTT) ---
+    # --- Por archivo (misma interfaz que WhisperSTT) ---
     def transcribe(self, filename, prompt_override=None):
         """Transcribe un WAV mono int16. Devuelve el texto, o None si quedó vacío o falló."""
         try:

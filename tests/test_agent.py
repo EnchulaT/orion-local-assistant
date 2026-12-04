@@ -1,0 +1,82 @@
+"""agent.py se puede importar sin efectos (sin Ollama, micrófono ni GUI) y su turno se prueba con un
+BotGUI sin __init__ y partes falsas."""
+import importlib
+import sys
+
+import pytest
+
+
+@pytest.fixture(scope="module")
+def agent():
+    import ollama
+    llamadas = []
+    viejo_show, viejo_list = ollama.show, ollama.list
+    ollama.show = ollama.list = lambda *a, **k: llamadas.append(a) or (_ for _ in ()).throw(AssertionError)
+    try:
+        sys.modules.pop("agent", None)
+        modulo = importlib.import_module("agent")
+    finally:
+        ollama.show, ollama.list = viejo_show, viejo_list
+    assert llamadas == []                       # importar no habla con Ollama
+    assert modulo.TOOLS == [] and modulo.SYSTEM_PROMPT == ""   # eso lo hace preparar()
+    return modulo
+
+
+class Vista:
+    def __getattr__(self, nombre):
+        return lambda *a, **k: None
+
+
+def bot(agent, **atributos):
+    b = agent.BotGUI.__new__(agent.BotGUI)
+    b.vista = Vista()
+    b.turn_latency = None
+    b.dichos = []
+    b._say = lambda texto, img_path=None, log_as_assistant=True: b.dichos.append(texto)
+    b.wait_for_tts = lambda: None
+    b.set_state = lambda *a, **k: None
+    b.__dict__.update(atributos)
+    return b
+
+
+def test_confirmacion_va_antes_que_todo(agent, monkeypatch):
+    from core.turnos import Confirmacion
+    b = bot(agent, confirmacion=Confirmacion())
+    b.confirmacion.pedir("system_shutdown")
+    ejecutadas = []
+    monkeypatch.setattr(agent.tools.system_tools, "execute_confirmed_system_action",
+                        lambda accion: ejecutadas.append(accion) or "Apagando.")
+    b._turno_llm = lambda *a: pytest.fail("no debe llegar al LLM")
+    b.chat_and_respond("sí, borra la memoria")      # aunque diga «borra la memoria», es la respuesta
+    assert ejecutadas == ["system_shutdown"] and b.dichos == ["Apagando."]
+
+
+def test_borrar_memoria_y_atajo(agent, monkeypatch):
+    from core.turnos import Confirmacion
+    b = bot(agent, confirmacion=Confirmacion(), session_memory=[{"role": "user", "content": "x"}],
+            save_chat_history=lambda: None)
+    b.chat_and_respond("BMO, olvida todo")
+    assert b.session_memory == [] and b.dichos == ["Listo, borré la memoria."]
+
+    llamados = []
+    b._handle_tool_result = lambda nombre, args, texto, img_path=None: llamados.append((nombre, args))
+    monkeypatch.setattr(agent.tools, "match_shortcut", lambda texto, config: ("get_time", {}))
+    monkeypatch.setitem(agent.CURRENT_CONFIG, "generic_tools_enabled", True)
+    b.chat_and_respond("qué hora es")
+    assert llamados == [("get_time", {})]
+
+
+def test_guarda_de_evidencia_responde_como_charla(agent, monkeypatch):
+    from core.turnos import Confirmacion
+    b = bot(agent, confirmacion=Confirmacion(), session_memory=[], permanent_memory=[{"role": "system"}],
+            tools_supported=True, dicho_en_turno=[])
+    import threading
+    b.thinking_sound_active, b.interrupted = threading.Event(), threading.Event()
+    respuestas = iter([([{"function": {"name": "abrir_spotify", "arguments": {}}}], None), (None, "¡Hola!")])
+    b._stream_llm_to_tts = lambda *a, **k: next(respuestas)
+    b._handle_tool_result = lambda *a, **k: pytest.fail("la guarda debía frenar el tool")
+    monkeypatch.setitem(agent.CURRENT_CONFIG, "generic_tools_enabled", True)
+    monkeypatch.setattr(agent.tools, "match_shortcut", lambda texto, config: None)
+    monkeypatch.setattr(agent.tools, "tiene_evidencia", lambda nombre, texto: False)
+    b.chat_and_respond("hola bmo")
+    assert b.session_memory[-1] == {"role": "assistant", "content": "¡Hola!"}

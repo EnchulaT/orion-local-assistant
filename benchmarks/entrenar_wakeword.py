@@ -66,9 +66,9 @@ def etiquetar(positivos):
         bin_dir = str(RAIZ / "whisper.cpp" / "build" / "bin")
         os.environ["LD_LIBRARY_PATH"] = bin_dir + ":" + os.environ.get("LD_LIBRARY_PATH", "")
         os.chdir(RAIZ)
-        from audio.fast_stt import FastWhisperSTT
+        from audio.stt_whisper import WhisperSTT
         cfg = json.loads((RAIZ / "config.json").read_text(encoding="utf-8"))
-        stt = FastWhisperSTT(cfg)
+        stt = WhisperSTT(cfg)
         stt.start_server()
         try:
             for k, c in faltan:

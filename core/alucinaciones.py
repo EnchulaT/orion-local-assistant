@@ -1,5 +1,5 @@
 """Frases que whisper inventa con audio casi vacío (entrenado con YouTube) y que BMO no debe
-tratar como algo que dijo el usuario. Una sola lista para `agent.py` y `audio/stt_whisper.py`."""
+tratar como algo que dijo el usuario. Una sola lista para todo el proyecto."""
 import re
 import unicodedata
 
@@ -44,3 +44,19 @@ def es_alucinacion_de_respaldo(texto):
         return True
     palabras = plano.split()
     return len(palabras) == 1 and palabras[0] not in UNA_PALABRA_VALIDA
+
+
+# Respuestas cortas válidas pese a tener menos de 3 letras.
+CORTAS_VALIDAS = {"si", "no", "ok"}
+
+
+def es_basura(texto):
+    """Transcripción que no debe llegar al LLM: vacía, una marca de no-voz de whisper ([Música],
+    [BLANK_AUDIO], (risas)), una alucinación conocida o menos de 3 letras (salvo «sí», «no», «ok»).
+    Los modelos chicos responden a la basura repitiendo instrucciones en vez de pedir aclaración."""
+    limpio = texto.strip()
+    if not limpio or re.fullmatch(r"[\[\(].*[\]\)]?", limpio) or es_alucinacion(limpio):
+        return True
+    letras = re.sub(r"[^\w]", "", limpio)
+    sin_tildes = "".join(c for c in unicodedata.normalize("NFKD", letras.lower()) if not unicodedata.combining(c))
+    return sin_tildes not in CORTAS_VALIDAS and len(letras) < 3

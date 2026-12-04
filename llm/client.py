@@ -13,7 +13,9 @@ import ollama
 # producción. Agrega el substring aquí si detectas el mismo síntoma
 # (primer token muy lento, sin contenido de razonamiento visible) en un
 # modelo nuevo.
-THINKING_MODEL_HINTS = ("qwen3", "granite3.1-moe")
+THINKING_MODEL_HINTS = ("qwen3", "granite3.1-moe", "granite4", "gemma4", "deepseek-r1", "gpt-oss")
+# Modelos que rechazaron `think` (cliente viejo o modelo sin esa opción): no se vuelve a mandar.
+_SIN_THINK = set()
 
 
 def get_think_override(model_name):
@@ -49,19 +51,21 @@ def preparar_kwargs(kwargs):
 
 
 def ollama_chat_safe(**kwargs):
-    """Wrapper delgado sobre ollama.chat() que agrega `think=` solo cuando
-    el modelo activo lo necesita (ver THINKING_MODEL_HINTS), y se degrada
-    con gracia si el paquete `ollama` instalado es demasiado viejo para
-    aceptar ese kwarg (TypeError en vez de ignorarlo silenciosamente) —
-    mismo fallback que ya se validó en benchmark_models.py."""
+    """ollama.chat() con keep_alive bien pasado (preparar_kwargs) y `think=False` en los modelos
+    razonadores (THINKING_MODEL_HINTS). Si el cliente o el modelo no aceptan `think` (TypeError o
+    un ResponseError que lo menciona), se repite sin él y se recuerda para ese modelo."""
     kwargs = preparar_kwargs(kwargs)
-    think = get_think_override(kwargs.get("model", ""))
-    if think is None:
+    modelo = kwargs.get("model", "")
+    think = get_think_override(modelo)
+    if think is None or modelo in _SIN_THINK:
         return ollama.chat(**kwargs)
-    kwargs["think"] = think
     try:
-        return ollama.chat(**kwargs)
+        return ollama.chat(**kwargs, think=think)
     except TypeError:
-        kwargs.pop("think", None)
+        _SIN_THINK.add(modelo)
         return ollama.chat(**kwargs)
-
+    except ollama.ResponseError as e:
+        if "think" not in str(e).lower():
+            raise
+        _SIN_THINK.add(modelo)
+        return ollama.chat(**kwargs)

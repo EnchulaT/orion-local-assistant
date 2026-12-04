@@ -2,6 +2,7 @@
 import json
 import math
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -410,3 +411,30 @@ def play_sound_async(ctx, file_path):
     t = threading.Thread(target=play_sound, args=(ctx, file_path), daemon=True)
     ctx._ack_thread = t
     t.start()
+
+
+def wait_for_tts(ctx):
+    """Espera a que la cola del TTS se vacíe y termine la frase en curso (o a una interrupción)."""
+    while ctx.tts_queue or ctx.tts_active.is_set():
+        if ctx.interrupted.is_set():
+            break
+        time.sleep(0.1)
+
+
+def sonido_al_azar(directorio):
+    """Ruta de un .wav al azar de `directorio` (None si no hay)."""
+    if not os.path.isdir(directorio):
+        return None
+    archivos = [f for f in os.listdir(directorio) if f.endswith(".wav")]
+    return os.path.join(directorio, random.choice(archivos)) if archivos else None
+
+
+def bucle_sonidos_pensando(ctx, directorio="sounds/thinking_sounds"):
+    """Suena un efecto de «pensando» cada ~5 s mientras `ctx.thinking_sound_active` esté activa."""
+    time.sleep(0.5)
+    while ctx.thinking_sound_active.is_set():
+        play_sound(ctx, sonido_al_azar(directorio))
+        for _ in range(50):
+            if not ctx.thinking_sound_active.is_set():
+                return
+            time.sleep(0.1)

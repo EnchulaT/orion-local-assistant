@@ -1,0 +1,32 @@
+"""Tools del sistema: la calculadora segura y los atajos de hora y batería."""
+import pytest
+
+import tools
+from tools.system_tools import safe_eval_math
+
+
+@pytest.mark.parametrize("expr, valor", [
+    ("542*3", 1626), ("√(16)+2^3", 12), ("**sqrt(1750)", 1750 ** 0.5), ("10/4", 2.5), ("3,5*2", 7.0),
+])
+def test_calculadora(expr, valor):
+    assert safe_eval_math(expr) == pytest.approx(valor)
+
+
+@pytest.mark.parametrize("expr", ["__import__('os')", "open('x')", "", "a+1"])
+def test_calculadora_rechaza(expr):
+    with pytest.raises(Exception):
+        safe_eval_math(expr)
+
+
+def test_resultado_para_decir():
+    assert tools.execute_tool("calculate", {"expression": "10/4"}) == "CALC_RESULT::Eso es igual a 2.5."
+    assert tools.execute_tool("calculate", {"expression": "2*3.0"}) == "CALC_RESULT::Eso es igual a 6."
+
+
+@pytest.mark.parametrize("frase, nombre", [
+    ("qué hora es", "get_time"), ("oye bmo, dime la hora", "get_time"),
+    ("cuánta batería queda", "battery_status"),
+])
+def test_atajos(frase, nombre):
+    match = tools.match_shortcut(frase)
+    assert match and match[0] == nombre

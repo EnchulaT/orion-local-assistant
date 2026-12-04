@@ -12,6 +12,7 @@ puntaje que publica ya es el persistente (mínimo de los últimos `frames`).
 
 En producción solo hace falta numpy + el extractor de openWakeWord (no scikit-learn).
 """
+import os
 from collections import deque
 
 import numpy as np
@@ -178,3 +179,50 @@ def guardar_activacion(detector, directorio, puntaje, segundos=2.0):
         w.setframerate(16000)
         w.writeframes(audio.tobytes())
     return ruta
+
+
+def _modelo_original(ruta):
+    """El Model de openWakeWord (su API cambió el nombre del argumento entre versiones)."""
+    from openwakeword.model import Model
+    try:
+        return Model(wakeword_model_paths=[ruta])
+    except TypeError:
+        return Model(wakeword_models=[ruta])
+
+
+def cargar_detector(config, modelo_original, umbral_original=0.5, avisar=True):
+    """(detector, umbral) del wake word: la cabeza personal de `wake_word_head` si existe y carga;
+    si no, el modelo original de openWakeWord. (None, umbral) si no hay ninguno.
+
+    Cada llamada devuelve una instancia nueva (con su propio estado): el vigilante de barge-in
+    necesita la suya. `avisar=False` calla los mensajes de carga."""
+    def log(msg):
+        if avisar:
+            print(msg, flush=True)
+
+    cabeza = config.get("wake_word_head") or ""
+    if cabeza:
+        if not os.path.exists(cabeza):
+            log(f"[WAKE] No existe {cabeza}; uso el modelo original (entrénalo con "
+                "benchmarks/entrenar_wakeword.py).")
+        else:
+            try:
+                detector = DetectorCabeza.cargar(cabeza, frames=config.get("wake_word_frames"))
+                meta = detector.cabeza.meta
+                umbral = config.get("wake_word_threshold")
+                umbral = float(umbral if umbral is not None else meta.get("umbral", 0.9))
+                log(f"[INIT] Wake word personal cargado ({cabeza}, umbral {umbral}, "
+                    f"{detector.confirmador.n} fragmentos, frases: {meta.get('frases')}).")
+                return detector, umbral
+            except Exception as e:
+                log(f"[WAKE] No se pudo cargar la cabeza personal ({e}); uso el modelo original.")
+    try:
+        if not os.path.exists(modelo_original):
+            log(f"[CRITICAL] Model not found: {modelo_original}")
+            return None, umbral_original
+        detector = _modelo_original(modelo_original)
+        log("[INIT] Wake Word Loaded.")
+        return detector, umbral_original
+    except Exception as e:
+        log(f"[CRITICAL] Failed to load model: {e}")
+        return None, umbral_original

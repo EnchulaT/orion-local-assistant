@@ -26,23 +26,15 @@ import time
 import json
 import csv
 import argparse
-import importlib.util
 from pathlib import Path
 
-# --- Importar agent.py como módulo sin correr su GUI -----------------------
-# agent.py solo lanza tkinter bajo `if __name__ == "__main__"`, así que
-AGENT_PATH = Path(__file__).resolve().parent.parent / "agent.py"
-if not AGENT_PATH.exists():
-    print(f"[ERROR] No encontré agent.py en el repo ({AGENT_PATH}).")
-    sys.exit(1)
+# --- Lo mismo que el agente le manda al LLM, sin cargar el agente ni su GUI -----
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from benchmarks.benchmark_llm_ttft import cargar_agente  # noqa: E402
 
-sys.path.insert(0, str(AGENT_PATH.parent))  # para que agent.py encuentre tools/, llm/, audio/
-spec = importlib.util.spec_from_file_location("agent", AGENT_PATH)
-agent = importlib.util.module_from_spec(spec)
-sys.modules["agent"] = agent
-spec.loader.exec_module(agent)
+agent = cargar_agente()
 
-import ollama
+from llm.client import ollama_chat_safe
 
 # Modelos a comparar si no se pasan por línea de comandos. Ajusta esta
 # lista a lo que tengas descargado (`ollama list`).
@@ -78,14 +70,6 @@ MODELS = [
     "granite4:tiny-h",
     "granite4:micro",
 ]
-
-# Modelos "razonadores" (qwen3, granite4, deepseek-r1, gpt-oss...) meten
-# un bloque de "pensamiento" en texto plano antes de decidir si llaman
-# una tool. Para un agente de voz que necesita responder rápido, eso es
-# pura latencia y además puede hacer que el modelo "razone" en vez de
-# llamar la función. think=False lo apaga. Modelos que no son
-# razonadores simplemente ignoran el parámetro.
-THINKING_MODEL_HINTS = ("qwen3", "granite4", "gemma4", "deepseek-r1", "gpt-oss")
 
 # --- Casos de prueba ---------------------------------------------------
 # (prompt en español, tool esperada o None si debe responder en texto
@@ -124,17 +108,9 @@ def run_case(model_name, prompt):
         stream=False,
         options=agent.OLLAMA_OPTIONS_ROUTE,
     )
-    if any(hint in model_name.lower() for hint in THINKING_MODEL_HINTS):
-        call_kwargs["think"] = False
-
     try:
-        try:
-            response = ollama.chat(**call_kwargs)
-        except TypeError:
-            # Cliente ollama-python viejo que no conoce el kwarg "think" —
-            # reintenta sin él en vez de fallar el caso completo.
-            call_kwargs.pop("think", None)
-            response = ollama.chat(**call_kwargs)
+        # Mismo camino que el agente: think=False en modelos razonadores y keep_alive bien pasado.
+        response = ollama_chat_safe(**call_kwargs)
     except Exception as e:
         return {"error": str(e), "latency": time.time() - start}
 

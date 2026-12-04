@@ -2,7 +2,7 @@
 """Tiempo hasta el primer token (TTFT) y tok/s del LLM de BMO, con el prompt real.
 
 Arma los mensajes igual que benchmarks/benchmark_tools.py (SYSTEM_PROMPT, TOOL_FEW_SHOT y TOOLS
-de agent.py) y llama por el mismo camino que el agente (`ollama_chat_smart`: keep_alive y
+de agent.py) y llama por el mismo camino que el agente (`ollama_chat_safe`: keep_alive y
 think=False donde aplica). Por cada pregunta hace 5 llamadas en streaming y mide el tiempo hasta
 el primer chunk con texto o con tool_call. La corrida 1 se reporta aparte (puede incluir la carga
 del modelo); la mediana de las corridas 2 a 5 muestra si Ollama reusa la caché del prefijo
@@ -15,7 +15,6 @@ Uso (con `ollama serve` corriendo; NO mientras BMO está en uso, compiten por la
 """
 import argparse
 import contextlib
-import importlib.util
 import statistics
 import sys
 import time
@@ -34,14 +33,20 @@ if str(RAIZ) not in sys.path:
 
 
 def cargar_agente():
-    ruta = RAIZ / "agent.py"
-    spec = importlib.util.spec_from_file_location("agent", ruta)
-    agente = importlib.util.module_from_spec(spec)
-    sys.modules["agent"] = agente
+    """Lo que el agente le manda al LLM (tools, few-shots, system prompt, opciones), sin cargar el
+    agente ni su GUI: el mismo llm.contexto.preparar_llm que usa agent.py al arrancar."""
+    from types import SimpleNamespace
+    from core.config import load_config
+    from llm.client import ollama_chat_safe
+    from llm.contexto import preparar_llm
+    from llm.opciones import OLLAMA_OPTIONS_ROUTE
+    config = load_config(RAIZ / "config.json")
     # Los avisos de carga de tools van a stderr para no ensuciar el reporte en markdown.
     with contextlib.redirect_stdout(sys.stderr):
-        spec.loader.exec_module(agente)
-    return agente
+        tools, few_shot, system_prompt = preparar_llm(config)
+    return SimpleNamespace(CURRENT_CONFIG=config, TEXT_MODEL=config["text_model"], TOOLS=tools,
+                           TOOL_FEW_SHOT=few_shot, SYSTEM_PROMPT=system_prompt,
+                           OLLAMA_OPTIONS_ROUTE=OLLAMA_OPTIONS_ROUTE, ollama_chat_safe=ollama_chat_safe)
 
 
 def medir(agente, modelo, pregunta):
@@ -53,7 +58,7 @@ def medir(agente, modelo, pregunta):
     t0 = time.perf_counter()
     ttft = None
     final = None
-    for chunk in agente.ollama_chat_smart(model=modelo, messages=mensajes, tools=agente.TOOLS,
+    for chunk in agente.ollama_chat_safe(model=modelo, messages=mensajes, tools=agente.TOOLS,
                                           stream=True, options=agente.OLLAMA_OPTIONS_ROUTE):
         msg = chunk.get("message") or {}
         if ttft is None and ((msg.get("content") or "").strip() or msg.get("tool_calls")):

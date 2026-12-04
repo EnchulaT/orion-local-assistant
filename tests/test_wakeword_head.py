@@ -115,3 +115,23 @@ def test_cabeza_lineal_sigue_cargando(tmp_path):
     ruta = tmp_path / "lin.npz"
     guardar_cabeza(ruta, np.zeros(DIM_ENTRADA), np.ones(DIM_ENTRADA), np.zeros(DIM_ENTRADA), 0.0)
     assert CabezaWakeWord.cargar(ruta).probabilidad(np.zeros(DIM_ENTRADA))[0] == 0.5
+
+
+def test_cargar_detector_sin_modelos_devuelve_none(tmp_path):
+    from audio.wakeword_head import cargar_detector
+    config = {"wake_word_head": str(tmp_path / "no_existe.npz")}
+    assert cargar_detector(config, str(tmp_path / "tampoco.onnx"), 0.5, avisar=False) == (None, 0.5)
+
+
+def test_cargar_detector_usa_la_cabeza_y_su_umbral(tmp_path, monkeypatch):
+    import audio.wakeword_head as wh
+    rng = np.random.default_rng(0)
+    ruta = tmp_path / "cabeza.npz"
+    guardar_cabeza(ruta, rng.normal(size=DIM_ENTRADA), np.ones(DIM_ENTRADA), np.zeros(DIM_ENTRADA), 0.0,
+                   umbral=0.85, frames=3, frases=["bmo"])
+    monkeypatch.setattr(wh, "crear_features", lambda: FeaturesFalsas())
+    det, umbral = wh.cargar_detector({"wake_word_head": str(ruta)}, "nada.onnx", avisar=False)
+    assert isinstance(det, wh.DetectorCabeza) and umbral == 0.85
+    det2, umbral2 = wh.cargar_detector({"wake_word_head": str(ruta), "wake_word_threshold": 0.7}, "nada.onnx",
+                                       avisar=False)
+    assert det2 is not det and umbral2 == 0.7          # instancia nueva; el umbral de config manda

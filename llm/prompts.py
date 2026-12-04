@@ -162,3 +162,38 @@ def compactar_tools(tools_list):
         f["parameters"] = params
         compactos.append({**t, "function": f})
     return compactos
+
+
+# Resumen hablado de lo que trajo un tool de búsqueda. Antes decía «RESULT» y el modelo lo repetía
+# en voz alta («No hay información en RESULT…», 6/6 sin datos); con «notes», 0/6 (2026-12-03).
+PROMPT_RESUMEN_BUSQUEDA = (
+    "You are BMO, a spoken assistant. Answer the user's question using "
+    "ONLY the facts in the web search notes below. Do not add any name, "
+    "date, number, or claim that is not in the notes. If the notes do not "
+    "answer the question, say briefly that you did not find it (e.g. 'No "
+    "encontré información sobre eso.'). Never mention the notes, the "
+    "search results, sources, or the words RESULT or notes. Answer in 1-3 "
+    "short, spoken-friendly sentences in the SAME language as the user's "
+    "question. Output plain spoken text only (no markdown, no bullet "
+    "points, no numbered lists, no emojis, no URLs)."
+)
+PROMPT_RESUMEN_PROFUNDO = (
+    "You are BMO, a spoken assistant, summarizing deep research notes "
+    "from several web sources. Use ONLY the facts in the notes below -- "
+    "never invent a name, date, or claim not explicitly there. If sources "
+    "disagree or offer different opinions, say so explicitly (e.g. 'unas "
+    "fuentes dicen X, otras dicen Y'). If the notes do not answer the "
+    "question, say briefly that you did not find it. Never mention the "
+    "notes, the search results, or the words RESULT or notes. Answer in 3-6 "
+    "short, spoken-friendly sentences in the SAME language as the user's "
+    "question. Output plain spoken text only (no markdown, no bullet "
+    "points, no numbered lists, no emojis, no URLs)."
+)
+
+
+def mensajes_resumen(notas, pregunta, profundo=False):
+    """Mensajes para que el LLM resuma en voz alta las notas de una búsqueda (o de deep research)."""
+    sistema, titulo = ((PROMPT_RESUMEN_PROFUNDO, "Research notes") if profundo
+                       else (PROMPT_RESUMEN_BUSQUEDA, "Web search notes"))
+    return [{"role": "system", "content": sistema},
+            {"role": "user", "content": f"{titulo}:\n{notas}\n\nQuestion: {pregunta}"}]

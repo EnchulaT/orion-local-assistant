@@ -2,10 +2,10 @@
 # Usaba rutas del directorio temporal de la sesión (variable S); ajústalas antes de reusarlo.
 import sys, json, os
 RAIZ = "/home/usuario/Proyectos/be-more-agent-personal"; sys.path.insert(0, RAIZ); os.chdir(RAIZ)
-from audio.fast_stt import FastWhisperSTT
+from audio.stt_whisper import WhisperSTT
 from benchmarks.evaluar_wakeword import clips, DIR_WAKE
 cfg = json.load(open("config.json", encoding="utf-8"))
-stt = FastWhisperSTT(cfg); stt.start_server()
+stt = WhisperSTT(cfg); stt.start_server()
 out = {}
 for var in ("hey_bmo", "bmo", "oye_bmo"):
     for c in clips(DIR_WAKE/"positivos"/var):

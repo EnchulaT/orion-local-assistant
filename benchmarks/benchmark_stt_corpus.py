@@ -71,8 +71,8 @@ def crear_motores(nombres, config):
     motores = {}
     for nombre in nombres:
         if nombre == "whisper":
-            from audio.fast_stt import FastWhisperSTT
-            motores[nombre] = FastWhisperSTT(config)
+            from audio.stt_whisper import WhisperSTT
+            motores[nombre] = WhisperSTT(config)
             motores[nombre].start_server()
         elif nombre == "parakeet":
             from audio.stt_parakeet import ParakeetSTT

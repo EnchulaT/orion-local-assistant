@@ -118,3 +118,39 @@ def test_confirmacion_dudosa_va_a_whisper():
     assert respuesta_confirmacion("sí, no sé") is None           # mezcla
     assert respuesta_confirmacion("sinceramente prefiero esperar") is None
     assert respuesta_confirmacion("C.") is None
+
+
+class RelojFalso:
+    def __init__(self):
+        self.t = 100.0
+
+    def __call__(self):
+        return self.t
+
+
+def test_confirmacion_si_no_y_vencida():
+    from core.turnos import Confirmacion
+    reloj = RelojFalso()
+    c = Confirmacion(ventana_s=18, reloj=reloj)
+    assert not c.pendiente() and not c.vencida()
+    c.pedir("system_shutdown")
+    reloj.t += 10
+    assert c.pendiente() and c.segundos_restantes() == 8
+    assert c.resolver("Sí, dale") == ("si", "system_shutdown")
+    assert c.accion is None and not c.pendiente()
+    c.pedir("system_reboot")
+    assert c.resolver("no, cancela") == ("no", "system_reboot")
+    c.pedir("system_suspend")
+    reloj.t += 19
+    assert c.vencida() and not c.pendiente()
+    assert c.resolver("sí") == ("vencida", "system_suspend")
+
+
+def test_confirmacion_ambigua_o_rara_cancela():
+    from core.turnos import Confirmacion
+    c = Confirmacion(reloj=RelojFalso())
+    for texto in ("sí... no, espera", "¿qué hora es?", ""):
+        c.pedir("system_shutdown")
+        assert c.resolver(texto)[0] == "no", texto
+    c.pedir("system_shutdown")
+    assert c.resolver("yeah")[0] == "si"

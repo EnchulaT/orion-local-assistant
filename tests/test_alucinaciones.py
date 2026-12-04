@@ -48,3 +48,11 @@ def test_respaldo_deja_pasar_lo_que_si_se_dijo():
 def test_fuera_del_respaldo_cuales_son_es_pregunta_normal():
     from core.alucinaciones import es_alucinacion
     assert not es_alucinacion("¿Cuáles son los planetas del sistema solar?")
+
+
+def test_es_basura():
+    from core.alucinaciones import es_basura
+    for basura in ("", "   ", "[Música]", "(risas)", "[BLANK_AUDIO]", "Eh", "¡¿", "Suscríbete al canal"):
+        assert es_basura(basura), basura
+    for valida in ("Sí.", "no", "OK", "¿Qué hora es?", "Pon música"):
+        assert not es_basura(valida), valida

@@ -68,3 +68,13 @@ def test_tools_sin_frases_propias_no_se_bloquean():
 def test_alias_y_mayusculas():
     assert registry.tiene_evidencia("Spotify", "abre SPOTIFY") is True
     assert registry.tiene_evidencia("SPOTIFY", "hola qué tal") is False
+
+
+def test_leer_llamada():
+    from tools import leer_llamada
+    assert leer_llamada({"function": {"name": "set_timer", "arguments": {"seconds": 60}}}) == ("set_timer", {"seconds": 60})
+    assert leer_llamada({"function": {"name": "search_web", "arguments": '{"query": "clima"}'}}) == \
+        ("search_web", {"query": "clima"})
+    assert leer_llamada({"function": {"name": "get_time", "arguments": "no es json"}}) == ("get_time", {})
+    assert leer_llamada({"function": {"name": "x", "arguments": "[1, 2]"}}) == ("x", {})
+    assert leer_llamada({}) == ("", {})

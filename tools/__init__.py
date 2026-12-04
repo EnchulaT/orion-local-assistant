@@ -7,7 +7,7 @@ Ver README ("Cómo añadir un tool").
 """
 from tools.registry import (
     register_tool, get_tools, get_aliases, get_shortcuts, match_shortcut, execute_tool,
-    tiene_evidencia,
+    tiene_evidencia, nombre_canonico, leer_llamada,
 )
 from tools.decorator import tool
 from tools.loader import load_user_tools
@@ -16,8 +16,7 @@ from tools.loader import load_user_tools
 import tools.system_tools
 import tools.web_search
 import tools.vision
-import tools.telephony
-import tools.system_enhancements
+import tools.telephony  # noqa: F401 (estos imports solo registran sus tools)
 
 __all__ = [
     "register_tool",
@@ -28,5 +27,7 @@ __all__ = [
     "get_shortcuts",
     "match_shortcut",
     "execute_tool",
+    "nombre_canonico",
+    "leer_llamada",
     "tiene_evidencia",
 ]
