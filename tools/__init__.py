@@ -6,7 +6,7 @@ Para añadir un tool NO hace falta editar este archivo ni agent.py:
 Ver README ("Cómo añadir un tool").
 """
 from tools.registry import (
-    register_tool, get_tools, get_aliases, get_shortcuts, match_shortcut, execute_tool,
+    register_tool, get_tools, get_aliases, get_shortcuts, match_shortcut, match_varios, execute_tool,
     tiene_evidencia, nombre_canonico, leer_llamada,
 )
 from tools.decorator import tool

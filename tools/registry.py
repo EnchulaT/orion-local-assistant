@@ -138,6 +138,36 @@ def get_shortcuts():
     return [(s["tool"], s["source"], s["flag"]) for s in _SHORTCUTS]
 
 
+# «prende la tele y abre youtube», «abre spotify, luego sube el volumen de la tele».
+_CONECTORES_RE = re.compile(
+    r"\s*(?:,\s*)?(?:\by\s+(?:luego|despu[eé]s|tambi[eé]n)\b|\by\b|\bluego\b|\bdespu[eé]s\b|;)\s*",
+    re.IGNORECASE)
+
+
+_TELE_RE = re.compile(r"\b(?:tele|televisor|tv|televisi[oó]n)\b", re.IGNORECASE)
+
+
+def match_varios(text, config=None):
+    """Varias órdenes en una frase. Devuelve [(tool, args), ...] solo si la frase se parte en 2 o más
+    pedazos y CADA pedazo es un atajo; si no, None (y se usa match_shortcut con la frase entera).
+    Así «busca perros y gatos» sigue siendo una sola búsqueda («gatos» solo no es un atajo)."""
+    if not text:
+        return None
+    pedazos = [p.strip(_STRIP_CHARS) for p in _CONECTORES_RE.split(text)]
+    pedazos = [p for p in pedazos if p]
+    if len(pedazos) < 2:
+        return None
+    acciones, en_la_tele = [], False
+    for p in pedazos:
+        # «prende la tele y abre youtube»: el segundo pedazo hereda «en la tele» si así existe un atajo.
+        accion = (en_la_tele and match_shortcut(f"{p} en la tele", config)) or match_shortcut(p, config)
+        if not accion:
+            return None
+        acciones.append(accion)
+        en_la_tele = en_la_tele or bool(_TELE_RE.search(p))
+    return acciones
+
+
 def match_shortcut(text, config=None):
     """Busca si `text` dispara el atajo de algún tool registrado.
 

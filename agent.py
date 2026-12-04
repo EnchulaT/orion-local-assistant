@@ -816,6 +816,12 @@ class BotGUI:
             return False
         hit = None
         if CURRENT_CONFIG["generic_tools_enabled"]:
+            varios = tools.match_varios(text, CURRENT_CONFIG)
+            if varios:
+                print(f"[SHORTCUT] {len(varios)} órdenes: {varios}", flush=True)
+                for nombre, args in varios:     # en orden: «prende la tele y abre youtube»
+                    self._handle_tool_result(nombre, args, text)
+                return True
             hit = tools.match_shortcut(text, CURRENT_CONFIG)
             if hit:
                 print(f"[SHORTCUT] {hit[0]} {hit[1]}", flush=True)

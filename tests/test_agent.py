@@ -119,3 +119,16 @@ def test_aviso_al_buscar(agent, monkeypatch, encendido):
         assert set(b.tts_queue) <= set(agent.FRASES_BUSQUEDA)
     else:
         assert b.tts_queue == []
+
+
+def test_varias_ordenes_se_ejecutan_en_orden(agent, monkeypatch):
+    from core.turnos import Confirmacion
+    monkeypatch.setitem(agent.CURRENT_CONFIG, "generic_tools_enabled", True)
+    monkeypatch.setattr(agent.tools, "match_varios",
+                        lambda texto, config=None: [("get_time", {}), ("battery_status", {})])
+    hechas = []
+    b = bot(agent, confirmacion=Confirmacion())
+    b._handle_tool_result = lambda nombre, args, texto: hechas.append(nombre)
+    b._turno_llm = lambda *a: pytest.fail("no debe llegar al LLM")
+    b.chat_and_respond("¿qué hora es y cuánta batería me queda?")
+    assert hechas == ["get_time", "battery_status"]
