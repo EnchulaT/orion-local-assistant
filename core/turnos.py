@@ -25,16 +25,22 @@ def respaldo_permitido(pico_turno, pico_min):
     return not pico_min or pico_turno >= float(pico_min)
 
 
-def elegir_disparador(confirmacion_pendiente, hubo_barge_in, follow_up_s, hubo_respuesta):
-    """Decide por qué empieza la siguiente escucha. Devuelve "CONFIRM", "BARGE", "FOLLOW" o None.
+def elegir_disparador(confirmacion_pendiente, hubo_barge_in, follow_up_s, hubo_respuesta,
+                      pregunta_pendiente=False, charla=False):
+    """Decide por qué empieza la siguiente escucha. Devuelve "CONFIRM", "PREGUNTA", "BARGE",
+    "CHARLA", "FOLLOW" o None.
 
-    Prioridad: confirmación pendiente (apagar/reiniciar) > barge-in > conversación continua.
-    None significa que hay que esperar el wake word.
+    Prioridad: confirmación pendiente (apagar/reiniciar) > pregunta de BMO > barge-in > modo charla >
+    conversación continua. None significa que hay que esperar el wake word.
     """
     if confirmacion_pendiente:
         return "CONFIRM"
+    if pregunta_pendiente:
+        return "PREGUNTA"
     if hubo_barge_in:
         return "BARGE"
+    if charla:
+        return "CHARLA"
     if follow_up_s > 0 and hubo_respuesta:
         return "FOLLOW"
     return None
@@ -242,3 +248,38 @@ def frase_incompleta(texto):
         from core.recordatorios import interpretar
         return not interpretar(texto).texto
     return False
+
+
+class PreguntaAbierta:
+    """BMO hizo una pregunta («¿Qué te recuerdo el viernes?», «¿Se la paso a Claude Code?») y la
+    respuesta se escucha SIN wake word, una vez, dentro de `ventana_s`.
+
+    `responder(texto)` devuelve lo que BMO dice a continuación (texto o None); puede abrir otra
+    pregunta (las conversaciones de varios pasos se encadenan así). Sin respuesta a tiempo, se
+    descarta en silencio.
+    """
+
+    def __init__(self, reloj=time.time):
+        self._reloj = reloj
+        self._responder = None
+        self._vence = 0.0
+        self.ventana_s = 0.0
+
+    def abrir(self, responder, ventana_s=20.0):
+        self._responder = responder
+        self.ventana_s = float(ventana_s)
+        self._vence = self._reloj() + self.ventana_s
+
+    def pendiente(self):
+        return self._responder is not None and self._reloj() < self._vence
+
+    def vencida(self):
+        return self._responder is not None and self._reloj() >= self._vence
+
+    def descartar(self):
+        self._responder = None
+
+    def tomar(self):
+        """La función que responde (y la pregunta queda cerrada), o None si no hay o se venció."""
+        responder, self._responder = self._responder, None
+        return responder if responder is not None and self._reloj() < self._vence else None

@@ -20,6 +20,7 @@ import tools.ventana_bmo
 import tools.chistes
 import tools.recordatorios
 import tools.apps
+import tools.charla
 import tools.telephony  # noqa: F401 (estos imports solo registran sus tools)
 
 __all__ = [

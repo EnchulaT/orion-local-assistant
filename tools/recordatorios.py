@@ -42,12 +42,27 @@ def _sin_punto(texto):
 
 
 # --- Tools -------------------------------------------------------------------------------------
+_CANCELAR = re.compile(r"^\W*(?:nada|olv[ií]dalo|d[eé]jalo|no(?:\s+importa)?|cancela|ninguno)\W*$", re.IGNORECASE)
+
+
 def handle_crear(args=None, context=None, ahora=None):
     texto = (args or {}).get("texto") or ""
     ahora = ahora or dt.datetime.now()
     r = interpretar(texto, ahora)
     if not r.texto:
-        return "SAY::No entendí qué quieres que te recuerde."
+        # «Recuérdame que el viernes a las 2» y nada más: se pregunta el qué, y la respuesta se oye
+        # sin wake word (context.preguntar).
+        preguntar = getattr(context, "preguntar", None)
+        if not preguntar:
+            return "SAY::No entendí qué quieres que te recuerde."
+        cuando = f" {describir_cuando(r.cuando, ahora)}" if r.cuando else ""
+
+        def responder(respuesta):
+            if _CANCELAR.search(respuesta or ""):
+                return "Listo, no anoto nada."
+            return handle_crear({"texto": f"{texto} que {respuesta}"}, context, ahora)[len("SAY::"):]
+        preguntar(responder)
+        return f"SAY::¿Qué te recuerdo{cuando}?"
     guardado = _almacen(context).agregar(r, ahora)
     que = _sin_punto(a_segunda_persona(guardado.texto))
     if r.cuando:

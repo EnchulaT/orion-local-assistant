@@ -35,6 +35,12 @@ def bot(agent, **atributos):
     b._say = lambda texto, img_path=None, log_as_assistant=True: b.dichos.append(texto)
     b.wait_for_tts = lambda: None
     b.set_state = lambda *a, **k: None
+    from core.charla import ModoCharla
+    from core.turnos import PreguntaAbierta
+    from core.turnos import Confirmacion
+    b.confirmacion = Confirmacion()
+    b.pregunta = PreguntaAbierta()
+    b.charla = ModoCharla()
     b.__dict__.update(atributos)
     return b
 
@@ -145,3 +151,21 @@ def test_ver_pantalla_responde_con_vision(agent, monkeypatch):
     monkeypatch.setattr(agent.pantalla, "capturar", lambda: None)
     b._handle_tool_result("ver_pantalla", {}, "¿qué hay en mi pantalla?")
     assert b.dichos == ["No pude ver la pantalla."]
+
+
+
+def test_pregunta_abierta_se_contesta_sin_pasar_por_atajos(agent):
+    b = bot(agent)
+    b.preguntar(lambda texto: f"Anotado: {texto}.")
+    b._turno_atajo = lambda *a: pytest.fail("la respuesta no es una orden")
+    b.chat_and_respond("comprar pilas")
+    assert b.dichos == ["Anotado: comprar pilas."] and not b.pregunta.pendiente()
+
+
+def test_pregunta_ignorada_sigue_el_camino_normal(agent):
+    b = bot(agent)
+    b.preguntar(lambda texto: False)
+    llegaron = []
+    b._turno_atajo = lambda texto, img: llegaron.append(texto) or True
+    b.chat_and_respond("prende la tele")
+    assert llegaron == ["prende la tele"]

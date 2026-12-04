@@ -155,3 +155,17 @@ MADRUGADA = dt.datetime(2026, 12, 4, 0, 30)       # viernes 00:30: para quien ha
 def test_madrugada_rangos_y_relleno(texto, cuando, que):
     r = interpretar(texto, MADRUGADA)
     assert (r.cuando, r.texto) == (cuando, que)
+
+
+def test_sin_que_pregunta(almacen):
+    preguntas = []
+
+    class Ctx:
+        preguntar = staticmethod(preguntas.append)
+    salida = rec.handle_crear({"texto": "Por favor, recuérdame que el viernes de dos a cuatro de la tarde"},
+                              Ctx(), ahora=AHORA)
+    assert salida == "SAY::¿Qué te recuerdo el viernes 11 de diciembre a las 2 de la tarde?"
+    assert preguntas[0]("tengo el parcial de cálculo") == \
+        "Listo, te recuerdo el viernes 11 de diciembre a las 2 de la tarde: tienes el parcial de cálculo."
+    rec.handle_crear({"texto": "recuérdame mañana"}, Ctx(), ahora=AHORA)
+    assert preguntas[1]("nada") == "Listo, no anoto nada."

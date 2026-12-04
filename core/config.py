@@ -120,6 +120,20 @@ DEFAULT_CONFIG = {
     # Decir «Déjame buscar eso» (audio/frases_cache.FRASES_BUSQUEDA) al empezar search_web. Apagado
     # hasta instalar la voz de BMO entrenada.
     "aviso_busqueda": False,
+    # Modo charla («BMO, hablemos»; core/charla.py, audio/hablante.py): escucha sin wake word en
+    # tramos de charla_escucha_s y se apaga solo tras charla_inactividad_s sin un turno aceptado.
+    # Un turno cuenta si tiene charla_palabras_min palabras, nivel ≥ charla_nivel_min (hablas cerca
+    # del micrófono) y, con perfil de voz (scripts/perfil_voz.py), parecido ≥ charla_voz_min.
+    "charla_inactividad_s": 120,
+    "charla_escucha_s": 15,
+    "charla_nivel_min": 0.04,
+    "charla_voz_min": 0.65,
+    "charla_palabras_min": 2,
+    "charla_memoria_turnos": 6,
+    "charla_modelo_voz": "models/hablante/wespeaker_en_voxceleb_resnet34.onnx",
+    "charla_perfil_voz": "models/hablante/perfil.npy",
+    # Segundos para contestar una pregunta de BMO sin wake word (context.preguntar).
+    "pregunta_ventana_s": 20,
     # Recordatorios (tools/recordatorios.py): se guardan en recordatorios_archivo (fuera de git) y se
     # dicen cuando toca si estás frente al computador (core/presencia.py: mouse o ventana activa en
     # los últimos presencia_ausente_min minutos); si no, esperan a que vuelvas. resumen_del_dia: la
