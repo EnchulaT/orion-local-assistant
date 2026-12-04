@@ -31,7 +31,7 @@ from audio.vad import SileroVAD
 from audio.barge_in import BargeInWatcher
 from core.turnos import (MSG_CONFIRMACION_VENCIDA, BargeInDecider, BuzonAvisos, Confirmacion,
                          elegir_disparador, elegir_frase_puente, preroll_para, texto_para_memoria)
-from audio.frases_cache import FRASES_PUENTE
+from audio.frases_cache import FRASES_BUSQUEDA, FRASES_PUENTE
 import audio.fast_recorder as recorder
 import audio.fast_tts as fast_tts
 from core.camara import Camara
@@ -162,6 +162,7 @@ class BotGUI:
         self.barge_watcher = None
         self._hubo_respuesta = False
         self._ultima_frase_puente = None
+        self._ultima_frase_busqueda = None
         self.current_audio_process = None 
         self.exiting = False
 
@@ -351,6 +352,8 @@ class BotGUI:
         busca = nombre in ("search_web", "deep_research")
         if busca:
             self.vista.buscar((args or {}).get("query") or "")
+            if nombre == "search_web" and CURRENT_CONFIG["aviso_busqueda"]:
+                self._avisar_busqueda()
         try:
             resultado = tools.execute_tool(tool_name, args=args, context=self)
         finally:
@@ -674,6 +677,14 @@ class BotGUI:
         frase = elegir_frase_puente(FRASES_PUENTE, self._ultima_frase_puente)
         self._ultima_frase_puente = frase
         print(f"[PUENTE] {frase}", flush=True)
+        encolar_frase(self, frase)
+
+    def _avisar_busqueda(self):
+        """«Déjame buscar eso»: llena el silencio de la búsqueda (sin repetir la anterior)."""
+        self.thinking_sound_active.clear()
+        frase = elegir_frase_puente(FRASES_BUSQUEDA, self._ultima_frase_busqueda)
+        self._ultima_frase_busqueda = frase
+        print(f"[BUSQUEDA] Aviso: {frase}", flush=True)
         encolar_frase(self, frase)
 
     def _stream_llm_to_tts(self, model_name, messages, options, img_path=None, tools_arg=None):

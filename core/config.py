@@ -110,6 +110,14 @@ DEFAULT_CONFIG = {
     # detección de "investiga.../opiniones sobre..."). No hace falta tocar
     # código ni reinstalar nada para revertir.
     "deep_research_enabled": True,
+    # Atajo de búsqueda (tools/web_search.SEARCH_SHORTCUT_PATTERNS): «noticias de…», «quién ganó…»,
+    # «busca…» van directo a search_web sin esperar a que el LLM escriba la llamada (~3,5 s).
+    "busqueda_atajo": True,
+    # Tiempo máximo de cada búsqueda en DuckDuckGo (segundos).
+    "search_timeout_s": 6,
+    # Decir «Déjame buscar eso» (audio/frases_cache.FRASES_BUSQUEDA) al empezar search_web. Apagado
+    # hasta instalar la voz de BMO entrenada.
+    "aviso_busqueda": False,
     # Cuántos resultados pedir a DDG (search_web pide 3 fijos).
     "deep_research_search_results": 8,
     # De esos resultados, a cuántos les baja la página completa (vía

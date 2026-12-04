@@ -1,6 +1,7 @@
 """Herramientas de búsqueda web, deep research y navegación en YouTube."""
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, as_completed, wait
 import re
+import unicodedata
 import urllib.parse
 import webbrowser
 from tools.registry import register_tool
@@ -62,55 +63,133 @@ SEARCH_WEB_SCHEMA = {
     },
 }
 
+# Atajo de búsqueda: preguntas que claramente piden información actual o desconocida. Así no hay
+# que esperar ~3,5 s a que el LLM escriba la llamada (docs/superpowers/specs/2026-12-03-busqueda-
+# rapida-design.md). Se prueban contra el texto original, sin distinguir mayúsculas. «Qué es X» NO
+# está: las definiciones las responde bien el LLM sin buscar. Los atajos más largos ganan
+# (registry.match_shortcut), así que «busca X en youtube» sigue siendo de open_youtube.
+SEARCH_SHORTCUT_PATTERNS = [
+    r"\bnoticias?\b",
+    r"\b(?:el\s+)?clima\b",
+    r"\bva\s+a\s+llover\b",
+    r"\bqui[eé]n\s+gan[oó]\b",
+    # Lo que sigue va en un lookahead: no cuenta como texto literal, así «investiga quién es…»
+    # sigue siendo de deep_research.
+    r"\bqui[eé]n\s+es\b(?=\s+(?!tu\b|t[uú]\b)\w)",
+    r"\bqui[eé]nes\s+son\b(?=\s+(?!tus\b)\w)",
+    r"\bc[oó]mo\s+qued[oó]\b",
+    r"\bresultados?\s+del?\b",
+    r"\bcu[aá]ndo\s+(?:es|sale|juega|empieza|estrenan|se\s+estrena)\b",
+    r"\bqu[eé]\s+pas[oó]\s+(?:con|en|ayer|hoy)\b",
+    r"\bcu[aá]nto\s+(?:cuesta|vale|est[aá]\s+el\s+d[oó]lar)\b",
+    r"\b[uú]ltim[oa]s?\s+(?:noticias|pel[ií]cula|disco|[aá]lbum|partido|cap[ií]tulo|temporada|versi[oó]n|canci[oó]n)\b",
+    r"\bbusca(?:r|me|rme|n)?\b",      # «buscan»: así lo oye a veces el STT
+]
+
+# Muletillas que no sirven de consulta («¿Podrías buscar el clima en Cali, por fa?» -> «el clima en Cali»).
+_MULETILLAS_RE = re.compile(
+    r"^\s*(?:(?:hey|oye|oiga|bmo|vimo|bimo)\b[\s,]*)*"
+    r"(?:(?:me\s+)?(?:podr[ií]as|puedes|podr[ií]a|quiero\s+que|necesito\s+que)\s+)?"
+    r"(?:busca(?:r|me|rme|n)?|averigua(?:r|me)?|dime|decirme)?\s*"
+    r"(?:(?:en\s+)?internet\s+)?"
+    r"(?:(?:informaci[oó]n\s+)?(?:sobre|acerca\s+de)\s+)?",
+    re.IGNORECASE,
+)
+_CORTESIA_RE = re.compile(r"[\s,]*(?:por\s+fa(?:vor)?|porfa|gracias|(?:en|por)\s+internet)\b", re.IGNORECASE)
+
+
+def limpiar_consulta(texto):
+    """Quita muletillas y signos para que lo dicho sirva de consulta. Si no queda nada, devuelve el
+    texto tal cual."""
+    limpio = _CORTESIA_RE.sub("", texto or "")
+    limpio = _MULETILLAS_RE.sub("", limpio.strip(" ¿?¡!.,"))
+    limpio = limpio.strip(" ¿?¡!.,")
+    return limpio or (texto or "").strip()
+
+
+def _palabras(texto):
+    sin_tildes = "".join(c for c in unicodedata.normalize("NFD", texto.lower())
+                         if unicodedata.category(c) != "Mn")
+    return {w for w in re.findall(r"\w+", sin_tildes) if len(w) > 3}
+
+
+def recortar_nota(cuerpo, consulta, maximo=250):
+    """Las frases de `cuerpo` que comparten más palabras con la consulta, en su orden original y hasta
+    `maximo` caracteres. Menos texto que leer = el resumen empieza antes (~200 tokens/s en la iGPU)."""
+    cuerpo = _clean_text(cuerpo)
+    if len(cuerpo) <= maximo:
+        return cuerpo
+    frases = [f.strip() for f in re.split(r"(?<=[.!?;])\s+", cuerpo) if f.strip()]
+    clave = _palabras(consulta)
+    orden = sorted(range(len(frases)), key=lambda i: (-len(_palabras(frases[i]) & clave), i))
+    elegidas, largo = set(), 0
+    for i in orden:
+        if largo + len(frases[i]) > maximo and elegidas:
+            continue
+        elegidas.add(i)
+        largo += len(frases[i]) + 1
+    texto = " ".join(frases[i] for i in sorted(elegidas))
+    return texto[:maximo].rstrip()
+
+
+def _buscar(tipo, consulta, region):
+    with DDGS() as ddgs:
+        return list(getattr(ddgs, tipo)(consulta, region=region, max_results=4))
+
+
+def _resultados(consulta, region, timeout):
+    """Texto y, si la consulta pide noticias, también noticias, a la vez y con tiempo máximo. Gana
+    noticias si llegó con resultados. Antes iban en serie (hasta ~4 s)."""
+    wants_news = any(h in consulta.lower() for h in
+                     ("news", "noticia", "latest", "today", "hoy", "actualidad", "trending", "happening"))
+    tipos = ("news", "text") if wants_news else ("text",)
+    pool = ThreadPoolExecutor(max_workers=len(tipos))
+    futuros = {t: pool.submit(_buscar, t, consulta, region) for t in tipos}
+    wait(futuros.values(), timeout=timeout)
+    pool.shutdown(wait=False, cancel_futures=True)
+    for t in tipos:
+        f = futuros[t]
+        if not f.done():
+            print(f"[BUSQUEDA] '{t}' no respondió en {timeout} s.", flush=True)
+            continue
+        try:
+            resultados = f.result()
+        except Exception as e:
+            print(f"[BUSQUEDA] Error en '{t}': {e}", flush=True)
+            continue
+        if resultados:
+            print(f"[BUSQUEDA] {len(resultados)} resultado(s) de '{t}'", flush=True)
+            return resultados
+    return []
+
+
 def handle_search_web(args=None, context=None):
     args = args or {}
     value = args.get("query") or args.get("value")
     if not value:
         return "SEARCH_EMPTY"
-
     if DDGS is None:
-        print("[DEBUG] duckduckgo-search (DDGS) no está instalado.", flush=True)
+        print("[BUSQUEDA] ddgs no está instalado.", flush=True)
         return "SEARCH_ERROR"
 
-    print(f"Searching web for: {value}...", flush=True)
-    region = _get_search_region(context)
+    consulta = limpiar_consulta(value)
+    cfg = getattr(context, "config", None) or {}
+    print(f"Searching web for: {consulta}...", flush=True)
     try:
-        with DDGS() as ddgs:
-            NEWS_HINTS = ("news", "noticias", "latest", "today", "hoy",
-                          "actualidad", "trending", "happening")
-            wants_news = any(h in value.lower() for h in NEWS_HINTS)
-            results = []
-
-            if wants_news:
-                try:
-                    results = list(ddgs.news(value, region=region, max_results=4))
-                    if results:
-                        print(f"[DEBUG] Found {len(results)} news result(s)", flush=True)
-                except Exception as e:
-                    print(f"[DEBUG] News Search Error: {e}", flush=True)
-
-            if not results:
-                try:
-                    results = list(ddgs.text(value, region=region, max_results=4))
-                    if results:
-                        print(f"[DEBUG] Found {len(results)} text result(s)", flush=True)
-                except Exception as e:
-                    print(f"[DEBUG] Text Search Error: {e}", flush=True)
-
-            if not results:
-                print("[DEBUG] Search returned 0 results.", flush=True)
-                return "SEARCH_EMPTY"
-
-            blocks = []
-            for i, r in enumerate(results[:4], start=1):
-                title = _clean_text(r.get('title', 'No Title'))
-                body = _clean_text(r.get('body', r.get('snippet', 'No Body')))
-                blocks.append(f"[Source {i}] {title}: {body[:450]}")
-
-            return f"SEARCH RESULTS for '{value}':\n" + "\n".join(blocks)
+        results = _resultados(consulta, _get_search_region(context), float(cfg.get("search_timeout_s", 6)))
     except Exception as e:
-        print(f"[DEBUG] Connection/Library Error: {e}", flush=True)
+        print(f"[BUSQUEDA] Error de conexión o de la librería: {e}", flush=True)
         return "SEARCH_ERROR"
+    if not results:
+        print("[BUSQUEDA] Sin resultados.", flush=True)
+        return "SEARCH_EMPTY"
+
+    blocks = []
+    for i, r in enumerate(results[:4], start=1):
+        title = _clean_text(r.get("title", "No Title"))
+        body = recortar_nota(r.get("body", r.get("snippet", "")), consulta)
+        blocks.append(f"[Source {i}] {title}: {body}")
+    return f"SEARCH RESULTS for '{consulta}':\n" + "\n".join(blocks)
 
 register_tool(
     "search_web",
@@ -121,7 +200,10 @@ register_tool(
         "find", "find_info", "internet", "web_search", "search",
         "check_news", "whats_new", "browse", "search_online", "search_the_web",
         "duckduckgo", "ddg"
-    ]
+    ],
+    patterns=SEARCH_SHORTCUT_PATTERNS,
+    text_arg="query",
+    config_flag="busqueda_atajo",
 )
 
 
@@ -158,6 +240,7 @@ DEEP_RESEARCH_SCHEMA = {
 DEEP_RESEARCH_TRIGGER_PATTERNS = [
     r"busca(?:r)?\s+en\s+profundidad",
     r"investiga(?:r|me)?\b",
+    r"investigaci[oó]n\s+(?:sobre|de|acerca)",
     r"profundiza(?:r)?\b",
     r"opinion(?:es)?\s+sobre",
     r"qu[eé]\s+se\s+dice\s+de",

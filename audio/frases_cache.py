@@ -7,6 +7,8 @@ sintetiza en el momento, como antes).
 """
 
 FRASES_PUENTE = ["Mmm…", "A ver…", "Déjame ver.", "Un momento."]
+# Aviso al empezar search_web ("aviso_busqueda"); nunca en turnos sin búsqueda.
+FRASES_BUSQUEDA = ["Déjame buscar eso.", "Busco eso.", "Voy a buscarlo.", "Ya lo busco."]
 
 _FRASES_AGENTE = [
     "No pude tomar la foto.",
@@ -26,4 +28,4 @@ _FRASES_TOOLS = [
 ]
 
 # Sin duplicados y en orden estable.
-FRASES_CACHE = list(dict.fromkeys(FRASES_PUENTE + _FRASES_AGENTE + _FRASES_TOOLS))
+FRASES_CACHE = list(dict.fromkeys(FRASES_PUENTE + FRASES_BUSQUEDA + _FRASES_AGENTE + _FRASES_TOOLS))

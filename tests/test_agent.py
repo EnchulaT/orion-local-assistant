@@ -101,3 +101,21 @@ def test_un_error_del_turno_no_corta_el_bucle(agent, monkeypatch):
     assert llamadas, "el atajo debía llegar a _handle_tool_result"
     assert estados[-1][0] == agent.BotStates.ERROR
     assert not b.thinking_sound_active.is_set()
+
+
+@pytest.mark.parametrize("encendido", [True, False])
+def test_aviso_al_buscar(agent, monkeypatch, encendido):
+    """Con "aviso_busqueda", search_web encola «Déjame buscar eso» (sin repetir); otros tools no."""
+    import threading
+    monkeypatch.setitem(agent.CURRENT_CONFIG, "aviso_busqueda", encendido)
+    monkeypatch.setattr(agent.tools, "execute_tool", lambda *a, **k: "SEARCH_EMPTY")
+    b = bot(agent, tts_queue=[], tts_queue_lock=threading.Lock(), thinking_sound_active=threading.Event(),
+            _ultima_frase_busqueda=None)
+    b.execute_action_and_get_result("search_web", {"query": "gatos"})
+    b.execute_action_and_get_result("search_web", {"query": "perros"})
+    b.execute_action_and_get_result("get_time")
+    if encendido:
+        assert len(b.tts_queue) == 2 and b.tts_queue[0] != b.tts_queue[1]
+        assert set(b.tts_queue) <= set(agent.FRASES_BUSQUEDA)
+    else:
+        assert b.tts_queue == []
