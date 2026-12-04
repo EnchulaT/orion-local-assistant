@@ -7,6 +7,7 @@ dicen igual que `SAY::`. Cualquier otro texto se toma como notas de búsqueda qu
 from collections import namedtuple
 
 # tipo: "nada" | "decir" | "camara" | "pantalla" | "confirmar" | "resumir" | "resumir_profundo"
+# "SILENCIO" es la forma de que un tool actúe sin decir nada (tipo "nada").
 Resultado = namedtuple("Resultado", "tipo valor")
 
 FRASES = {
@@ -23,6 +24,8 @@ INICIO_DEEP_RESEARCH = "DEEP RESEARCH RESULTS"
 def interpretar(resultado):
     """Resultado(tipo, valor) para el texto que devolvió un tool."""
     if not resultado:
+        return Resultado("nada", None)
+    if resultado == "SILENCIO":
         return Resultado("nada", None)
     if resultado == "IMAGE_CAPTURE_TRIGGERED":
         return Resultado("camara", None)

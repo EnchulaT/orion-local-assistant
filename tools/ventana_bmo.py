@@ -22,7 +22,7 @@ def esconder_cara(context=None):
     # lo llamas, hasta «BMO, aparece».
     if context is not None:
         context.cara_escondida = True
-    return "Me escondo. Cuando me llames, salgo un momento."
+    return "SILENCIO"  # «desaparece» no tiene respuesta hablada
 
 
 @tool(

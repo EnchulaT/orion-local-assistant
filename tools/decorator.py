@@ -30,7 +30,8 @@ import traceback
 from tools.registry import register_tool
 
 # Resultados con formato especial que agent.py ya sabe manejar: no se envuelven.
-_PASSTHROUGH_EXACT = {"IMAGE_CAPTURE_TRIGGERED", "INVALID_ACTION", "SEARCH_EMPTY", "SEARCH_ERROR"}
+_PASSTHROUGH_EXACT = {"IMAGE_CAPTURE_TRIGGERED", "INVALID_ACTION", "SEARCH_EMPTY", "SEARCH_ERROR",
+                       "SILENCIO"}
 _PASSTHROUGH_PREFIX_RE = re.compile(r"^[A-Z][A-Z_]*::")
 
 _TYPE_MAP = {int: "integer", float: "number", bool: "boolean", str: "string"}

@@ -36,3 +36,13 @@ def test_esconder_y_mostrar():
     assert ctx.cara_escondida and llamadas == []      # se esconde al terminar el turno (agent.py)
     v.mostrar_cara(context=ctx)
     assert not ctx.cara_escondida and llamadas == [False]
+
+
+def test_desaparece_no_responde():
+    import types
+
+    from tools.decorator import _wrap_result
+    assert _wrap_result("SILENCIO") == "SILENCIO"
+    ctx = types.SimpleNamespace(cara_escondida=False, vista=types.SimpleNamespace(esconder=lambda b: None))
+    assert tools.execute_tool("esconder_cara", {}, ctx) == "SILENCIO"
+    assert ctx.cara_escondida is True

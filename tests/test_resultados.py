@@ -29,3 +29,7 @@ def test_mensajes_resumen():
 def test_pantalla():
     from tools.resultados import interpretar
     assert interpretar("SCREEN_CAPTURE_TRIGGERED").tipo == "pantalla"
+
+
+def test_silencio_no_dice_nada():
+    assert interpretar("SILENCIO") == ("nada", None)
