@@ -219,3 +219,40 @@ def test_fondo_con_ollama_caido_no_revienta(tmp_path, capsys):
     rec._sintetizar_en_fondo(g.id, g.texto, alm, caido, en_hilo=False)
     assert alm.activos()[0].texto == g.texto
     assert "No pude sintetizar" in capsys.readouterr().out
+
+
+def _cargar_script_limpiar():
+    import importlib.util
+    import pathlib
+    ruta = pathlib.Path(__file__).resolve().parent.parent / "scripts" / "limpiar_recordatorios.py"
+    spec = importlib.util.spec_from_file_location("limpiar_recordatorios", ruta)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_limpiar(tmp_path):
+    limpiar = _cargar_script_limpiar().limpiar
+    alm = Almacen(str(tmp_path / "r.json"))
+    alm._datos["recordatorios"] += [
+        {"id": "a", "texto": "Por favor, recuérdame que de dos a cuatro de la tarde", "cuando": "2026-12-11T09:00",
+         "app": None, "al_volver": False, "al_hablar": False, "avisado": False, "hecho": False},
+        {"id": "b", "texto": "avanzar en el proyecto de vida universitaria, por favor", "cuando": None,
+         "app": None, "al_volver": False, "al_hablar": False, "avisado": False, "hecho": False},
+    ]
+    cambios = limpiar(alm, lambda p: "avanzar en el proyecto de vida universitaria", AHORA)
+    assert ("a", "Por favor, recuérdame que de dos a cuatro de la tarde", None) in cambios
+    activos = {r.id: r for r in alm.activos()}
+    assert "a" not in activos
+    assert activos["b"].texto == "avanzar en el proyecto de vida universitaria"
+
+
+def test_limpiar_sin_sintesis_deja_el_texto_original(tmp_path):
+    limpiar = _cargar_script_limpiar().limpiar
+    alm = Almacen(str(tmp_path / "r.json"))
+    alm._datos["recordatorios"] += [
+        {"id": "c", "texto": "recuérdame por favor llamar a mi mamá", "cuando": None, "app": None,
+         "al_volver": False, "al_hablar": False, "avisado": False, "hecho": False},
+    ]
+    limpiar(alm, lambda p: "", AHORA)
+    assert alm.activos()[0].texto == "recuérdame por favor llamar a mi mamá"
