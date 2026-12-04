@@ -759,11 +759,19 @@ class BotGUI:
             ("atajo", self._turno_atajo),
             ("llm", self._turno_llm),                     # siempre se encarga
         )
-        for ruta, manejar in manejadores:
-            if manejar(text, img_path):
-                if ruta and self.turn_latency:
-                    self.turn_latency.set_ruta(ruta)
-                return
+        try:
+            for ruta, manejar in manejadores:
+                if manejar(text, img_path):
+                    if ruta and self.turn_latency:
+                        self.turn_latency.set_ruta(ruta)
+                    return
+        except Exception as e:
+            # Un fallo de un turno (Ollama caído, un tool roto...) no puede cortar el bucle principal:
+            # BMO se queda en ERROR y vuelve a escuchar. Antes solo lo atrapaba el camino del LLM, y un
+            # resumen de búsqueda fallido por atajo dejaba al agente sordo hasta reiniciar (issue #1).
+            traceback.print_exc()
+            self.thinking_sound_active.clear()
+            self.set_state(BotStates.ERROR, f"¡Se colgó el cerebro! ({str(e)[:40]})")
 
     def _cerrar_turno(self, msg="Listo"):
         self.wait_for_tts()
@@ -815,14 +823,10 @@ class BotGUI:
     def _turno_llm(self, text, img_path):
         self.set_state(BotStates.THINKING, "Pensando...", cam_path=img_path)
         self._iniciar_sonidos_pensando()
-        try:
-            if img_path:
-                self._responder_con_vision(text, img_path)
-            else:
-                self._responder_con_llm(text)
-        except Exception as e:
-            print(f"LLM Error: {e}")
-            self.set_state(BotStates.ERROR, "¡Se colgó el cerebro!")
+        if img_path:
+            self._responder_con_vision(text, img_path)
+        else:
+            self._responder_con_llm(text)
         return True
 
     def _responder_con_vision(self, text, img_path):

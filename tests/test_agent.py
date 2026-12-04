@@ -80,3 +80,24 @@ def test_guarda_de_evidencia_responde_como_charla(agent, monkeypatch):
     monkeypatch.setattr(agent.tools, "tiene_evidencia", lambda nombre, texto: False)
     b.chat_and_respond("hola bmo")
     assert b.session_memory[-1] == {"role": "assistant", "content": "¡Hola!"}
+
+
+def test_un_error_del_turno_no_corta_el_bucle(agent, monkeypatch):
+    """Issue #1: si Ollama falla al resumir una búsqueda pedida por atajo, chat_and_respond no debe
+    propagar la excepción (safe_main_execution terminaría su while y BMO dejaría de escuchar)."""
+    import threading
+    estados = []
+    b = bot(agent, thinking_sound_active=threading.Event(), confirmacion=agent.Confirmacion())
+    b.set_state = lambda estado, msg="", **k: estados.append((estado, msg))
+    b.thinking_sound_active.set()
+
+    def ollama_caido(*a, **k):
+        raise ConnectionError("Ollama no responde")
+    monkeypatch.setattr(agent.tools, "match_shortcut", lambda texto, config=None: ("deep_research", {"query": "x"}))
+
+    llamadas = []
+    monkeypatch.setattr(b, "_handle_tool_result", lambda *a, **k: llamadas.append(a) or ollama_caido(), raising=False)
+    b.chat_and_respond("investiga sobre los pingüinos")      # no lanza
+    assert llamadas, "el atajo debía llegar a _handle_tool_result"
+    assert estados[-1][0] == agent.BotStates.ERROR
+    assert not b.thinking_sound_active.is_set()
