@@ -81,7 +81,8 @@ _HABLAR = re.compile(r"\b(?:la\s+)?proxima\s+vez\s+que\s+(?:hable\s+contigo|te\s
 _PEDIDO = re.compile(
     r"^\W*(?:(?:oye|hey|bmo|vimo|bimo)\W+)*(?:por\s+favor\s+)?"
     r"(?:recuerdame|recuerdanos|recuerda|no\s+me\s+dejes\s+olvidar|anota(?:me)?|apunta(?:me)?"
-    r"|agrega(?:me)?|pon(?:me)?\s+un\s+recordatorio)\W*(?:(?:que|de|a|en\s+mis\s+pendientes)\s+)?")
+    r"|(?:agrega(?:me)?|pon(?:me)?|crea(?:me)?)\s+un\s+recordatorio(?:\s+para)?|agrega(?:me)?)"
+    r"\W*(?:(?:que|de|a|en\s+mis\s+pendientes)\s+)?")
 _PENDIENTES_COLA = re.compile(r"\s*(?:a|en)\s+(?:mis\s+)?(?:pendientes|recordatorios|lista)\s*$")
 _SOBRA_INICIO = re.compile(r"^(?:[\W_]|(?:que|de|y|el|para|recuerdame|a)\b)+")
 _SOBRA_FIN = re.compile(r"(?:[\W_]|\b(?:que|y|de|el|para|recuerdame|a|las?))+$")
@@ -226,13 +227,26 @@ _A_SEGUNDA = {"tengo": "tienes", "debo": "debes", "necesito": "necesitas", "quie
               "yo": "tú", "mío": "tuyo", "mía": "tuya"}
 
 
+# Infinitivos con enclítico «me» (alistarme, llamándome): el «me» pasa a «te».
+_ENCLITICO_ME = re.compile(r"(?:arme|erme|irme|andome|iendome)$")
+_ENCLITICO_NO = {"firme", "afirme", "duerme", "enferme"}
+
+
+def _enclitico_a_te(w):
+    """«alistarme» -> «alistarte» (conserva la tilde y la mayúscula). None si no aplica."""
+    f = plegar(w)
+    if len(w) > 5 and f.endswith("me") and f not in _ENCLITICO_NO and _ENCLITICO_ME.search(f):
+        return w[:-2] + ("T" if w[-2] == "M" else "t") + "e"
+    return None
+
+
 def a_segunda_persona(texto):
     """«tengo que llamar a mi mamá» -> «tienes que llamar a tu mamá» (para decírtelo de vuelta)."""
     def cambiar(m):
         w = m.group()
         nuevo = _A_SEGUNDA.get(w.lower())
         if not nuevo:
-            return w
+            return _enclitico_a_te(w) or w
         return nuevo.capitalize() if w[0].isupper() else nuevo
     return re.sub(r"\w+", cambiar, texto)
 

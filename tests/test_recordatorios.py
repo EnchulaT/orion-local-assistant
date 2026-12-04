@@ -169,3 +169,22 @@ def test_sin_que_pregunta(almacen):
         "Listo, te recuerdo el viernes 11 de diciembre a las 2 de la tarde: tienes el parcial de cálculo."
     rec.handle_crear({"texto": "recuérdame mañana"}, Ctx(), ahora=AHORA)
     assert preguntas[1]("nada") == "Listo, no anoto nada."
+
+
+@pytest.mark.parametrize("dicho, que", [
+    ("Agrega un recordatorio para el sábado a la una que tengo mi torneo de ajedrez en la sede de San Fernando",
+     "tengo mi torneo de ajedrez en la sede de San Fernando"),
+    ("Ponme un recordatorio para mañana a las 3 de llamar a mi mamá", "llamar a mi mamá"),
+])
+def test_pedido_con_recordatorio_para(dicho, que):
+    assert interpretar(dicho, AHORA).texto == que
+
+
+@pytest.mark.parametrize("texto, esperado", [
+    ("tengo que ir a alistarme para ir a la iglesia", "tienes que ir a alistarte para ir a la iglesia"),
+    ("sigue llamándome", "sigue llamándote"),
+    ("firme el contrato", "firme el contrato"),
+    ("mi hermano duerme", "tu hermano duerme"),
+])
+def test_segunda_persona_enclíticos(texto, esperado):
+    assert a_segunda_persona(texto) == esperado
