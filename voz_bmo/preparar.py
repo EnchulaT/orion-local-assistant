@@ -118,7 +118,7 @@ def nombre_seguro(texto):
 
 def main():
     import contextlib
-    from audio.fast_stt import FastWhisperSTT
+    from audio.stt_whisper import WhisperSTT
     from audio.vad import SileroVAD
 
     entrada = LIMPIO if any(p.suffix.lower() in EXTENSIONES for p in LIMPIO.glob("*")) else CRUDO
@@ -134,7 +134,7 @@ def main():
     config = json.loads((RAIZ / "config.json").read_text(encoding="utf-8"))
     config["whisper_server_port"] = 8179
     with contextlib.redirect_stdout(sys.stderr):
-        stt = FastWhisperSTT(config)
+        stt = WhisperSTT(config)
         stt.start_server()
     try:
         for archivo in archivos:

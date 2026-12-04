@@ -261,6 +261,13 @@ def guardar_candidatas(tramos, ep, sufijo, a16, stt, trans, revision, extra=None
             por_oir += 1
         print(f"  {clip_id} ({t1 - t0:.1f} s): {texto}" + (f"   [auto: {motivo}]" if motivo else ""), flush=True)
     TRANSCRIPCIONES.write_text(json.dumps(trans, ensure_ascii=False, indent=1), encoding="utf-8")
+    # Releer antes de escribir: revisar.py puede haber guardado mientras extraíamos (el episodio
+    # tarda minutos) y pisar el archivo con la copia leída al inicio borraría esa revisión.
+    actual = json.loads(REVISION.read_text(encoding="utf-8")) if REVISION.exists() else {}
+    for clip, r in revision.items():
+        actual.setdefault(clip, r)
+    revision.clear()
+    revision.update(actual)
     REVISION.write_text(json.dumps(revision, ensure_ascii=False, indent=1), encoding="utf-8")
     return por_oir
 
@@ -279,7 +286,8 @@ def main():
                          f"{UMBRAL_VENTANA} con --refinar)")
     args = ap.parse_args()
 
-    episodios = sorted(p for p in EPISODIOS_LIMPIO.glob("*.wav") if not args.solo or args.solo in p.name)
+    episodios = sorted(p for p in EPISODIOS_LIMPIO.glob("*") if p.suffix.lower() in {".wav", ".flac"}
+                       and (not args.solo or args.solo in p.name))  # .flac: separados en Kaggle
     if not episodios:
         sys.exit(f"No hay episodios separados en {EPISODIOS_LIMPIO} (corre antes separar_voz.py).")
     huella = Huella()
@@ -288,11 +296,11 @@ def main():
 
     stt = None
     if not args.informe:
-        from audio.fast_stt import FastWhisperSTT
+        from audio.stt_whisper import WhisperSTT
         config = json.loads((RAIZ / "config.json").read_text(encoding="utf-8"))
         config["whisper_server_port"] = 8179
         with contextlib.redirect_stdout(sys.stderr):
-            stt = FastWhisperSTT(config)
+            stt = WhisperSTT(config)
             stt.start_server()
     try:
         if args.refinar:
