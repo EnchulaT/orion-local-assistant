@@ -17,6 +17,7 @@ import tools.system_tools
 import tools.web_search
 import tools.vision
 import tools.ventana_bmo
+import tools.chistes
 import tools.telephony  # noqa: F401 (estos imports solo registran sus tools)
 
 __all__ = [
