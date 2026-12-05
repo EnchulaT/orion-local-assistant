@@ -96,3 +96,11 @@ def _wav_silencio(ruta):
     with wave.open(str(ruta), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
         w.writeframes(b"\x00\x00" * 1600)
+
+
+def test_aplica_las_correcciones_personales(tmp_path):
+    ruta = tmp_path / "t.wav"
+    _wav_silencio(ruta)
+    t = Transcriptor({"stt_respaldo_pico_min": 0.02, "stt_correcciones": {"bimo": "BMO"}},
+                     whisper=Motor("Bimo, abre la tele"))
+    assert t.transcribir(str(ruta)) == "BMO, abre la tele"

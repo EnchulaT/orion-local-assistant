@@ -95,6 +95,9 @@ DEFAULT_CONFIG = {
     # whisper.cpp's native "--prompt" flag, not an LLM call. Tune it to
     # whatever names/words you say most and whisper keeps mangling.
     "stt_initial_prompt": "BMO, Cali, Valle del Cauca, Universidad del Valle, Raspberry Pi, iPod, WhatsApp.",
+    # Correcciones del STT: {"lo que oye": "lo que debe decir"}, por palabra completa y sin tildes
+    # ni mayúsculas (core/correcciones.py). Lo tuyo va en config.local.json.
+    "stt_correcciones": {},
     # How many silent RMS chunks (see silence_duration/chunk math below) at
     # the very start of a recording are spent measuring the room's ambient
     # noise floor, instead of comparing straight against "silence_threshold".

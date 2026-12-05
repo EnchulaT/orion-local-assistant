@@ -11,6 +11,7 @@
 import os
 
 from audio.stt_whisper import WhisperSTT
+from core.correcciones import corregir
 from core.alucinaciones import es_alucinacion_de_respaldo
 from core.timing import step_timer
 from core.turnos import pico, respaldo_permitido, respuesta_confirmacion
@@ -84,7 +85,10 @@ class Transcriptor:
     # --- transcribir ---
 
     def transcribir(self, ruta, prompt_confirmacion=None):
-        """Texto del turno grabado en `ruta` (None si no hay nada que valga)."""
+        """Texto del turno grabado en `ruta` (None si no hay nada que valga), con tus correcciones."""
+        return corregir(self._transcribir(ruta, prompt_confirmacion), self.config.get("stt_correcciones"))
+
+    def _transcribir(self, ruta, prompt_confirmacion=None):
         oyente, self._oyente = self._oyente, None
         if prompt_confirmacion:
             # Confirmación (sí/no): si Nemotron ya entendió una respuesta clara, no se espera a
