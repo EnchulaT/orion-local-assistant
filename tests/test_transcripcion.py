@@ -68,3 +68,31 @@ def test_oyente_sin_audio_o_reemplazado_se_descarta():
     o2 = Oyente("y")
     t.guardar_oyente(o2, hubo_audio=True)
     assert t.nuevo_oyente() is None and o2.descartado                             # sin Nemotron: None
+
+
+def test_ultimo_motor_de_whisper_y_de_parakeet(tmp_path):
+    ruta = tmp_path / "t.wav"
+    _wav_silencio(ruta)
+    t = nuevo("de whisper")
+    t.transcribir(str(ruta))
+    assert t.ultimo_motor == "whisper"
+    t = nuevo("de whisper")
+    t.parakeet = Motor("hola")
+    t.transcribir(str(ruta))
+    assert t.ultimo_motor == "Parakeet"
+
+
+def test_ultimo_motor_de_oyente_en_vivo(tmp_path):
+    ruta = tmp_path / "t.wav"
+    _wav_silencio(ruta)
+    t = nuevo()
+    t._oyente = Oyente("hola")
+    t.transcribir(str(ruta))
+    assert t.ultimo_motor == "Nemotron"
+
+
+def _wav_silencio(ruta):
+    import wave
+    with wave.open(str(ruta), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+        w.writeframes(b"\x00\x00" * 1600)

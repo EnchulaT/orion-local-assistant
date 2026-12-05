@@ -33,6 +33,7 @@ class Transcriptor:
         self.parakeet = None
         self.nemotron = None
         self._oyente = None   # TranscriptorEnVivo del último turno grabado, pendiente de transcribir()
+        self.ultimo_motor = None  # qué motor dio el texto del último turno: "Nemotron", "Parakeet" o "whisper"
 
     def cargar_alterno(self):
         """Carga Parakeet o Nemotron si stt_engine lo pide; si falta el modelo o falla, queda whisper."""
@@ -93,7 +94,9 @@ class Transcriptor:
                     texto = oyente.terminar()
                 if texto and respuesta_confirmacion(texto) is not None:
                     print(f"Heard (Nemotron): '{texto}'", flush=True)
+                    self.ultimo_motor = "Nemotron"
                     return texto
+            self.ultimo_motor = "whisper"
             return self.whisper.transcribe(ruta, prompt_override=prompt_confirmacion)
 
         texto, motor = None, None
@@ -109,8 +112,10 @@ class Transcriptor:
             texto = self.parakeet.transcribe(ruta)
         if texto:
             print(f"Heard ({motor}): '{texto}'", flush=True)
+            self.ultimo_motor = motor
             return texto
         if motor is None:
+            self.ultimo_motor = "whisper"
             return self.whisper.transcribe(ruta)
 
         pico_turno = _pico_wav(ruta)
@@ -120,6 +125,7 @@ class Transcriptor:
             return None
         print(f"[STT] {motor} no devolvió texto; reintento con whisper.", flush=True)
         texto = self.whisper.transcribe(ruta)
+        self.ultimo_motor = "whisper"
         if texto and es_alucinacion_de_respaldo(texto):
             print(f"[STT] Whisper devolvió «{texto}» donde {motor} no oyó nada: se descarta (ruido).", flush=True)
             return None

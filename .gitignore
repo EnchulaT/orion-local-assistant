@@ -63,3 +63,6 @@ docs/diseno/inspiracion/*
 # Corpus de voz grabado por cada quien (benchmarks/grabar_corpus.py): es tu voz
 benchmarks/corpus/*.wav
 benchmarks/corpus/corpus.csv
+
+# tus turnos reales: tu voz
+benchmarks/turnos/

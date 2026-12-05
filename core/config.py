@@ -135,6 +135,8 @@ DEFAULT_CONFIG = {
     # Puerta de voz tras el wake word: coseno mínimo con tu perfil para aceptar el turno; None = apagada
     # (medir el umbral con benchmarks/calibrar_hablante.py). Falla abierta: sin perfil o sin modelo, acepta.
     "voz_puerta_min": None,
+    # Carpeta donde guardar el WAV y el texto de cada turno (corpus para mejorar el STT); "" = no guardar.
+    "guardar_turnos_dir": "",
     # Segundos para contestar una pregunta de BMO sin wake word (context.preguntar).
     "pregunta_ventana_s": 20,
     # Recordatorios (tools/recordatorios.py): se guardan en recordatorios_archivo (fuera de git) y se

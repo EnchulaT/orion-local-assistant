@@ -22,6 +22,7 @@ warnings.filterwarnings("ignore", category=RuntimeWarning, module="ddgs")
 import tools
 from tools.web_search import extract_deep_research_query, extract_youtube_query
 from audio.transcripcion import Transcriptor
+from core.corpus_turnos import guardar_turno
 import audio.fast_wakeword as wakeword
 from audio.fast_wakeword import WakeWordFeeder
 from audio.wakeword_head import cargar_detector
@@ -519,6 +520,9 @@ class BotGUI:
                     self._hubo_respuesta = False
                     self.turn_latency = None
                     continue
+                if trigger_source != "CONFIRM" and CURRENT_CONFIG["guardar_turnos_dir"]:
+                    guardar_turno(CURRENT_CONFIG["guardar_turnos_dir"], audio_file, user_text,
+                                  self.transcriptor.ultimo_motor or "desconocido")
                 
                 self.vista.texto_usuario(user_text)
                 self.interrupted.clear()
