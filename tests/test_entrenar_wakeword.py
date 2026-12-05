@@ -42,3 +42,27 @@ def test_revisar_activaciones_mueve_y_marca(tmp_path, monkeypatch):
     assert (act / "d.wav").exists()  # q: se queda para la próxima
     assert json.loads((tmp_path / "etiquetas_manual.json").read_text()) == {"bmo/act_a.wav": True}
     assert reproducidos[2] > reproducidos[0]  # «+» lo reproduce más fuerte
+
+
+def test_falsas_por_hora():
+    assert ew.falsas_por_hora(3, 60) == 3.0
+    assert ew.falsas_por_hora(1, 30) == 2.0
+    assert ew.falsas_por_hora(0, 0) is None
+
+
+def test_clips_ambiente_incluye_el_largo(tmp_path, monkeypatch):
+    monkeypatch.setattr(ew, "DIR_WAKE", tmp_path)
+    (tmp_path / "ambiente").mkdir()
+    (tmp_path / "ambiente_largo").mkdir()
+    for n in ("b.wav", "a.wav"):
+        (tmp_path / "ambiente" / n).write_bytes(b"")
+    for n in ("001.wav", "000.wav"):
+        (tmp_path / "ambiente_largo" / n).write_bytes(b"")
+    nombres = [c.parent.name + "/" + c.name for c in ew.clips_ambiente(tmp_path)]
+    assert nombres == ["ambiente/a.wav", "ambiente/b.wav", "ambiente_largo/000.wav", "ambiente_largo/001.wav"]
+
+
+def test_clips_ambiente_sin_carpeta_largo(tmp_path):
+    (tmp_path / "ambiente").mkdir()
+    (tmp_path / "ambiente" / "a.wav").write_bytes(b"")
+    assert [c.name for c in ew.clips_ambiente(tmp_path)] == ["a.wav"]

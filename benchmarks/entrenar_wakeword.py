@@ -208,7 +208,7 @@ def reunir_datos(features):
     positivos = [(f"{v}/{c.name}", c) for v in variantes for c in clips(DIR_WAKE / "positivos" / v)]
     etiquetas = etiquetar(positivos)
 
-    ambientes = clips(DIR_WAKE / "ambiente")
+    ambientes = clips_ambiente(DIR_WAKE)
     if not ambientes:
         sys.exit("Falta ruido ambiente: graba con grabar_wakeword.py ambiente --segundos 600")
     audios_amb = [leer_wav(c) for c in ambientes]
@@ -237,7 +237,7 @@ def reunir_datos(features):
     paso = TRAMO_AMBIENTE_S * SR
     for c, a in zip(ambientes, audios_amb):
         for k in range(0, len(a) - SR, paso):
-            agregar(f"ambiente/{c.stem}_{k // paso:02d}", "amb", "ambiente", a[k:k + paso])
+            agregar(f"{c.parent.name}/{c.stem}_{k // paso:02d}", "amb", "ambiente", a[k:k + paso])
     return datos, descartados, variantes
 
 
@@ -277,6 +277,18 @@ def validacion_cruzada(datos, C, **opciones):
     return out
 
 
+def falsas_por_hora(eventos, minutos):
+    """Activaciones falsas por hora; None si no hay minutos de ambiente."""
+    if not minutos:
+        return None
+    return round(eventos * 60 / minutos, 1)
+
+
+def clips_ambiente(dir_wake):
+    """Ruido ambiente: los tramos cortos de ambiente/ y luego los de ambiente_largo/ (si existe)."""
+    return clips(Path(dir_wake) / "ambiente") + clips(Path(dir_wake) / "ambiente_largo")
+
+
 def serie_persistente(p, n):
     return [puntaje_persistente(p[max(0, i - n + 1):i + 1], n) for i in range(len(p))]
 
@@ -311,6 +323,8 @@ def informe(puntos, variantes, descartados, frames_lista, C, cabeza="lineal"):
                     ev[u] += eventos(serie, u)
         lineas.append(f"| falsas en ambiente ({minutos:.1f} min), total | "
                       + " | ".join(str(ev[u]) for u in UMBRALES) + " |")
+        lineas.append(f"| falsas por hora en ambiente | "
+                      + " | ".join(str(falsas_por_hora(ev[u], minutos)) for u in UMBRALES) + " |")
     if descartados:
         lineas += ["", "## Clips descartados", ""] + [f"- `{k}`: «{t}»" for k, t in descartados]
     return "\n".join(lineas)
