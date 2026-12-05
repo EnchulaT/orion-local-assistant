@@ -95,3 +95,43 @@ def cargar_filtro(config):
         except Exception as e:
             print(f"[CHARLA] No pude cargar el verificador de voz: {e}", flush=True)
     return FiltroCharla(config, verificador)
+
+
+class PuertaVoz:
+    """Puerta tras el wake word: ¿este turno es tu voz? Falla abierta: ante la duda acepta
+    (nunca dejar a BMO sordo por un fallo del verificador). `umbral=None` la apaga."""
+
+    def __init__(self, umbral, verificador):
+        self.umbral = umbral
+        self.verificador = verificador
+
+    def aceptar(self, muestras, sr):
+        """(acepta, motivo)."""
+        if self.umbral is None:
+            return True, "puerta apagada"
+        if self.verificador is None:
+            return True, "sin verificador de voz"
+        try:
+            voz = self.verificador.parecido(muestras, sr)
+        except Exception as e:
+            return True, f"verificador falló ({e})"
+        if voz is None:
+            return True, "audio corto o sin perfil de voz"
+        if voz < self.umbral:
+            return False, f"no parece tu voz ({voz:.2f} < {self.umbral:.2f})"
+        return True, f"voz {voz:.2f} ≥ {self.umbral:.2f}"
+
+
+def cargar_puerta(config):
+    """PuertaVoz con el umbral `voz_puerta_min`; sin umbral no carga el modelo."""
+    umbral = config.get("voz_puerta_min")
+    if umbral is None:
+        return PuertaVoz(None, None)
+    modelo = config.get("charla_modelo_voz", "models/hablante/wespeaker_en_voxceleb_resnet34.onnx")
+    verificador = None
+    if os.path.exists(modelo):
+        try:
+            verificador = VerificadorVoz(modelo, config.get("charla_perfil_voz", "models/hablante/perfil.npy"))
+        except Exception as e:
+            print(f"[VOZ] No pude cargar el verificador de voz: {e}", flush=True)
+    return PuertaVoz(float(umbral), verificador)

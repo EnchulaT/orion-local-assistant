@@ -191,6 +191,7 @@ class BotGUI:
         # «BMO, hablemos»: escucha sin wake word hasta «chao BMO» o charla_inactividad_s sin hablarle.
         self.charla = ModoCharla(CURRENT_CONFIG["charla_inactividad_s"])
         self.filtro_charla = None   # audio.hablante.FiltroCharla, se carga la primera vez
+        self.puerta_voz = None      # audio.hablante.PuertaVoz (voz_puerta_min), se carga la primera vez
 
         # Whether TEXT_MODEL actually supports Ollama's native tools=
         # parameter. Starts True (optimistic); chat_and_respond flips it to
@@ -502,6 +503,12 @@ class BotGUI:
                     "sí, no, confirmo, cancela, dale, hazlo"
                     if trigger_source == "CONFIRM" else None
                 )
+                if trigger_source in ("WAKE", "BARGE") and CURRENT_CONFIG["voz_puerta_min"] is not None:
+                    if not self._aceptar_voz_puerta(audio_file):
+                        self.transcriptor.descartar_oyente()
+                        self.set_state(BotStates.IDLE, "")
+                        self.turn_latency = None
+                        continue
                 user_text = self.transcriptor.transcribir(audio_file, prompt_confirmacion=confirm_prompt)
                 marcar(self, "stt_listo")
                 if trigger_source == "CHARLA" and not self._aceptar_en_charla(audio_file, user_text):
@@ -852,6 +859,16 @@ class BotGUI:
             self.charla.turno_aceptado()
         else:
             self.set_state(BotStates.LISTENING, "Charlando...")
+        return ok
+
+    def _aceptar_voz_puerta(self, audio_file):
+        """Tras el wake word: ¿este turno es tu voz? Si no, se ignora en silencio (audio.hablante.PuertaVoz)."""
+        from audio.hablante import cargar_puerta, leer_wav
+        if self.puerta_voz is None:
+            self.puerta_voz = cargar_puerta(CURRENT_CONFIG)
+        muestras, sr = leer_wav(audio_file)
+        ok, motivo = self.puerta_voz.aceptar(muestras, sr)
+        print(f"[VOZ] {'Acepto' if ok else 'Ignoro'}: {motivo}", flush=True)
         return ok
 
     def _turno_pregunta(self, text, img_path):

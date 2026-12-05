@@ -132,6 +132,9 @@ DEFAULT_CONFIG = {
     "charla_memoria_turnos": 6,
     "charla_modelo_voz": "models/hablante/wespeaker_en_voxceleb_resnet34.onnx",
     "charla_perfil_voz": "models/hablante/perfil.npy",
+    # Puerta de voz tras el wake word: coseno mínimo con tu perfil para aceptar el turno; None = apagada
+    # (medir el umbral con benchmarks/calibrar_hablante.py). Falla abierta: sin perfil o sin modelo, acepta.
+    "voz_puerta_min": None,
     # Segundos para contestar una pregunta de BMO sin wake word (context.preguntar).
     "pregunta_ventana_s": 20,
     # Recordatorios (tools/recordatorios.py): se guardan en recordatorios_archivo (fuera de git) y se
