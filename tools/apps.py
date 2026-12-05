@@ -104,5 +104,7 @@ register_tool(
     aliases=["open_app", "launch_app", "abrir_aplicacion", "abrir_programa", "open_application"],
     # Frase completa («abre discord», «BMO, ábreme la calculadora, por favor»), no «¿cómo abro…?».
     patterns=[r"^\W*(?:(?:oye|hey|bmo|vimo|bimo)\W+)*(?:por\s+favor\s+)?(?:[aá]bre(?:me)?|abrir|ejecuta|inicia|lanza)"
-              r"\s+(?P<app>[^,.?!¿¡]+?)(?:\W+(?:por\s+fa(?:vor)?|porfa|bmo))*\W*$"],
+              # El «por favor» final va en un lookahead: si contara como texto literal, «abre youtube,
+              # por favor» ganaría a la frase propia «abre youtube» por especificidad.
+              r"\s+(?P<app>[^,.?!¿¡]+?)(?=(?:\W+(?:por\s+fa(?:vor)?|porfa|bmo))*\W*$)"],
 )

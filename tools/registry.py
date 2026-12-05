@@ -175,12 +175,16 @@ def match_varios(text, config=None):
     return acciones
 
 
-_ABRO_INICIAL = re.compile(r"^(\W*)([Aa]bro)\b")
+_ABRO_INICIAL = re.compile(r"^(\W*)([Aa]br(?:o|es))\b")
 
 
 def _corregir_stt(text):
-    """Nemotron transcribe «abre» como «Abro» al empezar la frase. Solo al principio (misma longitud)."""
-    return _ABRO_INICIAL.sub(lambda m: m.group(1) + ("Abre" if m.group(2)[0] == "A" else "abre"), text, count=1)
+    """Nemotron transcribe «abre» como «Abro» o «Abres» al empezar la frase. Solo al principio y con la
+    misma longitud («Abres» → «Abre »), para que las posiciones sigan sirviendo."""
+    def cambiar(m):
+        verbo = ("Abre" if m.group(2)[0] == "A" else "abre").ljust(len(m.group(2)))
+        return m.group(1) + verbo
+    return _ABRO_INICIAL.sub(cambiar, text, count=1)
 
 
 def match_shortcut(text, config=None):

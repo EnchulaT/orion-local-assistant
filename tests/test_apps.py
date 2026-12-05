@@ -33,6 +33,7 @@ def test_buscar(apps, pedido, ident):
 @pytest.mark.parametrize("texto, tool", [
     ("abre discord", "abrir_app"), ("BMO, ábreme la calculadora, por favor", "abrir_app"),
     ("abre youtube", "open_youtube"), ("abre netflix en la tele", "tv_abrir_app"),
+    ("Abre YouTube, por favor", "open_youtube"), ("Abres YouTube, por favor", "open_youtube"),
     ("¿cómo abro un archivo?", None),
 ])
 def test_atajo(texto, tool):
