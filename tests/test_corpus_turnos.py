@@ -47,3 +47,14 @@ def test_sin_permiso_devuelve_false(tmp_path):
     bloqueo = tmp_path / "archivo"
     bloqueo.write_text("no soy carpeta")
     assert guardar_turno(str(bloqueo), str(origen), "hola", "whisper", ahora=AHORA) is False
+
+
+def test_avisa_una_sola_vez_si_no_puede_escribir(tmp_path, capsys, monkeypatch):
+    import core.corpus_turnos as ct
+    monkeypatch.setattr(ct, "_avisado", False)
+    origen = _wav(tmp_path / "input.wav")
+    bloqueo = tmp_path / "archivo"
+    bloqueo.write_text("no soy carpeta")
+    guardar_turno(str(bloqueo), str(origen), "uno", "whisper", ahora=AHORA)
+    guardar_turno(str(bloqueo), str(origen), "dos", "whisper", ahora=AHORA)
+    assert capsys.readouterr().out.count("[CORPUS]") == 1

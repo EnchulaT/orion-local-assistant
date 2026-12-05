@@ -56,3 +56,21 @@ def test_cargar_puerta_apagada_no_carga_modelo():
     p = cargar_puerta({"voz_puerta_min": None, "charla_modelo_voz": "/no/existe.onnx"})
     assert p.umbral is None
     assert p.verificador is None
+
+
+def test_archivo_roto_acepta_en_vez_de_tumbar_el_turno(tmp_path):
+    ruta = tmp_path / "roto.wav"
+    ruta.write_bytes(b"no es un wav")
+    ok, motivo = PuertaVoz(0.6, Falso(0.1)).aceptar_wav(str(ruta))
+    assert ok is True
+    assert "no se pudo leer" in motivo
+
+
+def test_aceptar_wav_usa_el_verificador(tmp_path):
+    import wave
+    ruta = tmp_path / "ok.wav"
+    with wave.open(str(ruta), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+        w.writeframes(b"\x00\x00" * 1600)
+    ok, _ = PuertaVoz(0.6, Falso(0.1)).aceptar_wav(str(ruta))
+    assert ok is False

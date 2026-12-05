@@ -867,11 +867,10 @@ class BotGUI:
 
     def _aceptar_voz_puerta(self, audio_file):
         """Tras el wake word: ¿este turno es tu voz? Si no, se ignora en silencio (audio.hablante.PuertaVoz)."""
-        from audio.hablante import cargar_puerta, leer_wav
+        from audio.hablante import cargar_puerta
         if self.puerta_voz is None:
             self.puerta_voz = cargar_puerta(CURRENT_CONFIG)
-        muestras, sr = leer_wav(audio_file)
-        ok, motivo = self.puerta_voz.aceptar(muestras, sr)
+        ok, motivo = self.puerta_voz.aceptar_wav(audio_file)
         print(f"[VOZ] {'Acepto' if ok else 'Ignoro'}: {motivo}", flush=True)
         return ok
 

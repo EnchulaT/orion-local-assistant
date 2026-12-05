@@ -121,6 +121,16 @@ class PuertaVoz:
             return False, f"no parece tu voz ({voz:.2f} < {self.umbral:.2f})"
         return True, f"voz {voz:.2f} ≥ {self.umbral:.2f}"
 
+    def aceptar_wav(self, ruta):
+        """Como `aceptar`, leyendo el WAV del turno. Si no se puede leer, acepta (falla abierta)."""
+        if self.umbral is None:
+            return True, "puerta apagada"
+        try:
+            muestras, sr = leer_wav(ruta)
+        except Exception as e:
+            return True, f"no se pudo leer el audio ({e})"
+        return self.aceptar(muestras, sr)
+
 
 def cargar_puerta(config):
     """PuertaVoz con el umbral `voz_puerta_min`; sin umbral no carga el modelo."""

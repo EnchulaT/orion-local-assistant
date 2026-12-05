@@ -9,6 +9,13 @@ import json
 import shutil
 from pathlib import Path
 
+_avisado = False
+
+
+def _marcar_avisado():
+    global _avisado
+    _avisado = True
+
 
 def guardar_turno(carpeta, ruta_wav, texto, motor, ahora=None):
     """True si quedó guardado. Sin carpeta no hace nada; si no puede escribir, avisa y devuelve False."""
@@ -29,5 +36,7 @@ def guardar_turno(carpeta, ruta_wav, texto, motor, ahora=None):
             f.write(json.dumps(linea, ensure_ascii=False) + "\n")
         return True
     except OSError as e:
-        print(f"[CORPUS] No pude guardar el turno en {carpeta}: {e}", flush=True)
+        if not _avisado:   # un aviso por proceso: sin permiso fallaría en cada turno
+            print(f"[CORPUS] No pude guardar el turno en {carpeta}: {e}", flush=True)
+            _marcar_avisado()
         return False
