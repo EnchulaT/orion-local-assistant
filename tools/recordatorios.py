@@ -181,6 +181,7 @@ register_tool("listar_recordatorios", _schema(
         r"\bqu[eé]\s+(?:hay|tengo)\s+en\s+(?:la\s+|mi\s+)?agenda\b.*",
         r"\btengo\s+algo\s+(?:hoy|ma[nñ]ana|pendiente|esta\s+semana)\b.*",
         r"\bresumen\s+del\s+d[ií]a\b.*",
+        r"\bqu[eé]\s+cosas\s+tengo\s+(?:que|para)\s+hacer\b.*",
     ], text_arg="texto")
 
 register_tool("crear_recordatorio", _schema(
@@ -192,7 +193,7 @@ register_tool("crear_recordatorio", _schema(
         r"\bno\s+me\s+dejes\s+olvidar\b.*",
         r"\b(?:an[oó]ta(?:me)?|ap[uú]nta(?:me)?)\s+(?:que\s+)?\w.*",
         r"\bagr[eé]ga(?:me)?\b.*\b(?:a|en)\s+(?:mis\s+)?pendientes\b.*",
-        r"\bpon(?:me)?\s+un\s+recordatorio\b.*",
+        r"\b(?:pon(?:me)?|pongas|agr[eé]ga(?:me|s)?|cr[eé]a(?:me|s)?)\s+un\s+recordatorio\b.*",
         # «recuerda que mañana…» es recordatorio; «recuerda que me gusta el café», memoria larga.
         r"\brecu[eé]rda\s+que\b(?=.*\b(?:ma[nñ]ana|hoy|a\s+las?|en\s+\d+|lunes|martes|mi[eé]rcoles|jueves"
         r"|viernes|s[aá]bado|domingo|esta\s+(?:noche|tarde)|pr[oó]xima)\b).*",

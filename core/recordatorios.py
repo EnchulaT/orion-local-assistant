@@ -83,7 +83,8 @@ _HABLAR = re.compile(r"\b(?:la\s+)?proxima\s+vez\s+que\s+(?:hable\s+contigo|te\s
 _PEDIDO = re.compile(
     r"^\W*(?:(?:oye|hey|bmo|vimo|bimo)\W+)*(?:por\s+favor\s+)?"
     r"(?:recuerdame|recuerdanos|recuerda|no\s+me\s+dejes\s+olvidar|anota(?:me)?|apunta(?:me)?"
-    r"|(?:agrega(?:me)?|pon(?:me)?|crea(?:me)?)\s+un\s+recordatorio(?:\s+para)?|agrega(?:me)?)"
+    r"|(?:necesito\s+que\s+)?(?:me\s+)?(?:agrega(?:me|s)?|pon(?:me)?|pongas|crea(?:me|s)?)\s+un\s+recordatorio"
+    r"(?:\s+para)?|agrega(?:me)?)"
     r"\W*(?:(?:que|de|a|en\s+mis\s+pendientes)\s+)?")
 _PENDIENTES_COLA = re.compile(r"\s*(?:a|en)\s+(?:mis\s+)?(?:pendientes|recordatorios|lista)\s*$")
 _SOBRA_INICIO = re.compile(r"^(?:[\W_]|(?:que|de|y|el|para|recuerdame|a)\b)+")

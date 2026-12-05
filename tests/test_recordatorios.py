@@ -256,3 +256,22 @@ def test_limpiar_sin_sintesis_deja_el_texto_original(tmp_path):
     ]
     limpiar(alm, lambda p: "", AHORA)
     assert alm.activos()[0].texto == "recuérdame por favor llamar a mi mamá"
+
+
+@pytest.mark.parametrize("texto, tool", [
+    ("Agrega un recordatorio para el sábado a la una que tengo mi torneo de ajedrez", "crear_recordatorio"),
+    ("créame un recordatorio para mañana de pagar el internet", "crear_recordatorio"),
+    ("Necesito que pongas un recordatorio", "crear_recordatorio"),
+    ("Qué cosas tengo para hacer el sábado", "listar_recordatorios"),
+    ("qué tengo que hacer hoy", "listar_recordatorios"),
+])
+def test_frases_de_mis_logs(texto, tool):
+    import tools
+    m = tools.match_shortcut(texto, {"generic_tools_enabled": True})
+    assert (m[0] if m else None) == tool
+
+
+def test_pedido_sin_que_no_guarda_la_frase():
+    assert interpretar("Necesito que pongas un recordatorio", AHORA).texto == ""
+    r = interpretar("créame un recordatorio para mañana de pagar el internet", AHORA)
+    assert "recordatorio" not in r.texto and "pagar el internet" in r.texto
