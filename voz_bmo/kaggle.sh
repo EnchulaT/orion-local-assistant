@@ -4,6 +4,7 @@
 #   bash voz_bmo/kaggle.sh cuota    # horas de GPU usadas / disponibles esta semana (30 h)
 #   bash voz_bmo/kaggle.sh subir    # dataset privado «voz-bmo»: dataset_bmo.zip + punto de partida (.ckpt)
 #   bash voz_bmo/kaggle.sh lanzar   # sube el cuaderno y lo corre en segundo plano (2× T4, internet)
+#   ETAPA=mezcla bash voz_bmo/kaggle.sh lanzar   # entrena con dataset_bmo_mezcla.zip (reales + sintéticas)
 #   bash voz_bmo/kaggle.sh estado   # en qué va
 #   bash voz_bmo/kaggle.sh bajar    # voces exportadas (.onnx + prueba_*.wav) a voz_bmo/datos/kaggle_salida/
 #   bash voz_bmo/kaggle.sh punto    # además el last.ckpt (~800 MB), para seguir entrenando otro día
@@ -42,6 +43,7 @@ subir)
   echo "Dataset: $DATOS/dataset_bmo.zip  |  punto de partida: ${BASE:-ninguno (el cuaderno parte de es_MX-ald-medium)}"
   DIR="$DATOS/subir_kaggle_voz"; rm -rf "$DIR"; mkdir -p "$DIR"
   ln "$DATOS/dataset_bmo.zip" "$DIR/dataset_bmo.zip"      # enlaces duros: no ocupan disco
+  [ ! -f "$DATOS/dataset_bmo_mezcla.zip" ] || ln "$DATOS/dataset_bmo_mezcla.zip" "$DIR/"   # exportar.py --con-sinteticas
   [ -z "$BASE" ] || ln "$BASE" "$DIR/bmo_base.ckpt"
   printf '{"id": "%s", "title": "voz-bmo", "licenses": [{"name": "other"}]}\n' "$DATASET" > "$DIR/dataset-metadata.json"
   if $K datasets status "$DATASET" >/dev/null 2>&1; then
@@ -53,7 +55,11 @@ subir)
   ;;
 lanzar)
   DIR=$(mktemp -d)
-  cp entrenar_kaggle.ipynb "$DIR/"
+  ETAPA=${ETAPA:-real}
+  case "$ETAPA" in real|mezcla) ;; *) echo "ETAPA debe ser real o mezcla" >&2; exit 1 ;; esac
+  sed 's/ETAPA = \\"real\\"/ETAPA = \\"'"$ETAPA"'\\"/' entrenar_kaggle.ipynb > "$DIR/entrenar_kaggle.ipynb"
+  grep -q "ETAPA = \\\\\"$ETAPA\\\\\"" "$DIR/entrenar_kaggle.ipynb" || { echo "No pude fijar ETAPA en el cuaderno" >&2; exit 1; }
+  echo "Etapa: $ETAPA"
   cat > "$DIR/kernel-metadata.json" <<E
 {"id": "$CUADERNO", "title": "entrenar_kaggle", "code_file": "entrenar_kaggle.ipynb",
  "language": "python", "kernel_type": "notebook", "is_private": true,
