@@ -90,6 +90,8 @@ def main():
     progreso_json = args.salida / "progreso.json"
     progreso = json.loads(progreso_json.read_text(encoding="utf-8")) if args.reanudar and progreso_json.exists() else {}
 
+    import signal
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))   # kill → corre el finally (cierra servidores, guarda)
     servidor = qwen.ServidorQwen(args.modelo, args.mmproj, puerto=args.puerto)
     juez, dur_piper = Juez(puerto=args.puerto_whisper), DuracionPiper()
     t0, hechas = time.time(), 0
