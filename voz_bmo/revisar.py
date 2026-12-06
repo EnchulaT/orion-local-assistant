@@ -32,6 +32,15 @@ def sonar(ruta):
     subprocess.run(["aplay", "-q", str(ruta)], check=False)
 
 
+def guardar(decididas):
+    """Escribe las decisiones de esta sesión sobre el revision.json ACTUAL (otro script puede haberlo
+    cambiado mientras oías: no se pisa)."""
+    actual = json.loads(REVISION.read_text(encoding="utf-8")) if REVISION.exists() else {}
+    actual.update(decididas)
+    REVISION.write_text(json.dumps(actual, ensure_ascii=False, indent=1), encoding="utf-8")
+    return actual
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--todo", action="store_true", help="volver a revisar también las ya revisadas")
@@ -47,6 +56,7 @@ def main():
     if args.orden == "similitud":
         pendientes.sort(key=lambda c: -trans[c].get("similitud", 1.0))
     print(f"{len(pendientes)} frases por revisar ({len(revision)} ya revisadas).\n")
+    decididas = {}
 
     for n, clip in enumerate(pendientes, 1):
         texto = revision.get(clip, {}).get("texto") or trans[clip]["texto"]
@@ -63,7 +73,7 @@ def main():
             if op == "r":
                 continue
             if op == "q":
-                REVISION.write_text(json.dumps(revision, ensure_ascii=False, indent=1), encoding="utf-8")
+                guardar(decididas)
                 print("Guardado. Al volver a correrlo sigue donde quedó.")
                 return
             if op == "d":
@@ -74,7 +84,8 @@ def main():
             else:
                 revision[clip] = {"estado": "ok", "texto": texto}
             break
-        REVISION.write_text(json.dumps(revision, ensure_ascii=False, indent=1), encoding="utf-8")
+        decididas[clip] = revision[clip]
+        revision = guardar(decididas)
 
     aceptadas = [c for c, r in revision.items() if r["estado"] == "ok"]
     minutos = sum(trans[c]["duracion"] for c in aceptadas if c in trans) / 60

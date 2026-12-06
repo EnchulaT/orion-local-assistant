@@ -43,6 +43,11 @@ class ServidorQwen:
     def iniciar(self):
         if self.proc and self.proc.poll() is None:
             return
+        try:      # otro proceso ya usa el puerto: hablaríamos con SU modelo sin saberlo
+            requests.get(f"{self.url}/health", timeout=1)
+            raise RuntimeError(f"El puerto {self.puerto} ya está ocupado por otro servidor: usa otro (--puerto)")
+        except requests.ConnectionError:
+            pass
         self.log = open(RAIZ / "logs" / f"qwen_tts_{self.puerto}.log", "w")
         self.proc = subprocess.Popen(
             [str(SERVIDOR), "-m", str(self.modelo), "--mmproj", str(self.mmproj), "--port", str(self.puerto),

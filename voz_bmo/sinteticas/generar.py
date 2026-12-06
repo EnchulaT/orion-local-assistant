@@ -77,6 +77,8 @@ def main():
     ap.add_argument("--mmproj", type=Path, default=qwen.MMPROJ)
     ap.add_argument("--parecido-min", type=float, default=0.72)
     ap.add_argument("--salida", type=Path, default=DATOS)
+    ap.add_argument("--puerto", type=int, default=qwen.PUERTO, help="llama-server propio (otro si corren dos)")
+    ap.add_argument("--puerto-whisper", type=int, default=8181)
     args = ap.parse_args()
 
     from voz_bmo.examen import Juez
@@ -88,8 +90,8 @@ def main():
     progreso_json = args.salida / "progreso.json"
     progreso = json.loads(progreso_json.read_text(encoding="utf-8")) if args.reanudar and progreso_json.exists() else {}
 
-    servidor = qwen.ServidorQwen(args.modelo, args.mmproj)
-    juez, dur_piper = Juez(), DuracionPiper()
+    servidor = qwen.ServidorQwen(args.modelo, args.mmproj, puerto=args.puerto)
+    juez, dur_piper = Juez(puerto=args.puerto_whisper), DuracionPiper()
     t0, hechas = time.time(), 0
     try:
         for i, texto in enumerate(frases, start=1):

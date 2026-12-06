@@ -72,7 +72,7 @@ def leer_sinteticas(carpeta=SINTETICAS):
     return filas
 
 
-def armar_mezcla(filas_reales, sinteticas, destino=MEZCLA, repetir=REPETIR_REALES):
+def armar_mezcla(filas_reales, sinteticas, destino=MEZCLA, repetir=REPETIR_REALES, origen_sint=None):
     """Carpeta destino/ con wavs/ (reales + sintéticas) y metadata.csv con las reales repetidas."""
     if destino.exists():
         shutil.rmtree(destino)
@@ -82,7 +82,7 @@ def armar_mezcla(filas_reales, sinteticas, destino=MEZCLA, repetir=REPETIR_REALE
         shutil.copy2(DATASET / "wavs" / f"{clip}.wav", destino / "wavs" / f"{clip}.wav")
         lineas += [f"{clip}.wav|{texto}\n"] * repetir
     for archivo, texto in sinteticas:
-        shutil.copy2(SINTETICAS / "wavs" / archivo, destino / "wavs" / archivo)
+        shutil.copy2((origen_sint or SINTETICAS) / "wavs" / archivo, destino / "wavs" / archivo)
         lineas.append(f"{archivo}|{texto}\n")
     (destino / "metadata.csv").write_text("".join(lineas), encoding="utf-8")
     return len(lineas)
@@ -94,6 +94,8 @@ def main():
                     help="aceptar todas las frases con el texto de Whisper (solo para probar el flujo)")
     ap.add_argument("--con-sinteticas", action="store_true",
                     help=f"además {ZIP_MEZCLA.name}: reales ×{REPETIR_REALES} + {SINTETICAS.name}/metadata.csv")
+    ap.add_argument("--sinteticas", type=Path, default=SINTETICAS,
+                    help="carpeta del corpus sintético (con metadata.csv y wavs/)")
     ap.add_argument("--solo-origen", help="solo frases cuyo archivo de origen empiece así (p. ej. AT_)")
     args = ap.parse_args()
 
@@ -147,11 +149,11 @@ def main():
     minutos = sum(d for _, _, d in filas) / 60
     print(f"\nDataset: {len(filas)} frases, {minutos:.1f} min -> {ZIP}")
     if args.con_sinteticas:
-        sint = leer_sinteticas()
+        sint = leer_sinteticas(args.sinteticas)
         if not sint:
-            print(f"[AVISO] No hay sintéticas en {SINTETICAS}/metadata.csv: no armo la mezcla.")
+            print(f"[AVISO] No hay sintéticas en {args.sinteticas}/metadata.csv: no armo la mezcla.")
         else:
-            n = armar_mezcla(filas, sint)
+            n = armar_mezcla(filas, sint, origen_sint=args.sinteticas)
             comprimir(MEZCLA, ZIP_MEZCLA)
             print(f"Mezcla: {len(filas)} reales ×{REPETIR_REALES} + {len(sint)} sintéticas = {n} líneas -> {ZIP_MEZCLA}")
     if minutos < 10:

@@ -31,15 +31,17 @@ def main():
                     help="ref = con codificador de referencia (ICL); huella = el de ggml-org, solo huella del hablante")
     ap.add_argument("--frases", type=int, default=40, help="cuántas frases del examen (las primeras N)")
     ap.add_argument("--salida", type=Path)
+    ap.add_argument("--puerto", type=int, default=qwen.PUERTO + 1)
+    ap.add_argument("--puerto-whisper", type=int, default=8183)
     args = ap.parse_args()
     frases = leer_frases()[:args.frases]
     base = MUESTRAS / f"sinteticas_{date.today()}"
-    juez = Juez()
+    juez = Juez(puerto=args.puerto_whisper)
     resultados = []
     try:
         for m in args.modelos:
             mmproj = qwen.MMPROJ if args.mmproj == "ref" else qwen.MMPROJ_HUELLA
-            servidor = qwen.ServidorQwen(MODELOS[m], mmproj)
+            servidor = qwen.ServidorQwen(MODELOS[m], mmproj, puerto=args.puerto)
             try:
                 for ref in args.ref:
                     ref_texto = ref.with_suffix(".txt").read_text(encoding="utf-8").strip()
