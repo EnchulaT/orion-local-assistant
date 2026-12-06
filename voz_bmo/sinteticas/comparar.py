@@ -27,6 +27,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ref", type=Path, action="append", required=True, help=".wav con su .txt al lado")
     ap.add_argument("--modelos", nargs="+", default=["q4", "q8"], choices=sorted(MODELOS))
+    ap.add_argument("--mmproj", choices=("ref", "huella"), default="ref",
+                    help="ref = con codificador de referencia (ICL); huella = el de ggml-org, solo huella del hablante")
     ap.add_argument("--frases", type=int, default=40, help="cuántas frases del examen (las primeras N)")
     ap.add_argument("--salida", type=Path)
     args = ap.parse_args()
@@ -36,11 +38,12 @@ def main():
     resultados = []
     try:
         for m in args.modelos:
-            servidor = qwen.ServidorQwen(MODELOS[m], qwen.MMPROJ)
+            mmproj = qwen.MMPROJ if args.mmproj == "ref" else qwen.MMPROJ_HUELLA
+            servidor = qwen.ServidorQwen(MODELOS[m], mmproj)
             try:
                 for ref in args.ref:
                     ref_texto = ref.with_suffix(".txt").read_text(encoding="utf-8").strip()
-                    variante = f"qwen-{m}_{ref.stem}"
+                    variante = f"qwen-{m}{'' if args.mmproj == 'ref' else '-huella'}_{ref.stem}"
                     carpeta = base / variante
                     carpeta.mkdir(parents=True, exist_ok=True)
                     t_sint = t_audio = 0.0

@@ -79,3 +79,11 @@ def test_heredar_desfase_e_iou():
     assert decidir(ok, 0.6, "Hola Finn, ¿cómo estás?") is None
     assert decidir(ok, 0.9, "otra cosa completamente distinta aquí") is None
     assert decidir({"estado": "descartado", "texto": "x"}, 0.55, "y")["estado"] == "descartado"
+
+
+def test_heredar_ubicar_clip():
+    import numpy as np
+    from voz_bmo.heredar_revision import SR_ENV, ubicar
+    e = np.random.default_rng(1).standard_normal(SR_ENV * 60)
+    assert ubicar(e[1234:1234 + 250], e) == 12.34
+    assert ubicar(np.random.default_rng(2).standard_normal(250), e) is None

@@ -23,6 +23,7 @@ MODELO = QWEN / "Qwen3-TTS-12Hz-1.7B-Base-Q4_K_M.gguf"
 # Qwen/Qwen3-TTS-12Hz-1.7B-Base): el de ggml-org no lo trae y sin él la transcripción de la referencia
 # no sirve (clona solo con la huella del hablante; parecido 0,58 → 0,76 con la misma referencia real).
 MMPROJ = QWEN / "mmproj-Qwen3-TTS-1.7B-Base-Q8_0-ref.gguf"
+MMPROJ_HUELLA = QWEN / "mmproj-Qwen3-TTS-12Hz-1.7B-Base-Q8_0.gguf"
 MODELO_Q8 = QWEN / "Qwen3-TTS-1.7B-Base-Q8_0.gguf"
 PUERTO = 8190
 TIMEOUT_S = 300
