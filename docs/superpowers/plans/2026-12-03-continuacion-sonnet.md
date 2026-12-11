@@ -1,3 +1,5 @@
+> **NO EJECUTAR ESTE PLAN DIRECTAMENTE.** El estado real y las tareas pendientes están en `docs/superpowers/PENDIENTES.md` (2026-12-06). Este archivo es solo contexto.
+
 # Continuación del plan de la noche (2026-12-03), para Sonnet 5.5
 
 Lo ejecuta Sonnet con poco presupuesto de tokens. **Avanzar en orden y parar cuando se acabe**: cada

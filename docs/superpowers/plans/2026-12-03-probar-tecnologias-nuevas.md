@@ -1,3 +1,5 @@
+> **NO EJECUTAR ESTE PLAN DIRECTAMENTE.** El estado real y las tareas pendientes están en `docs/superpowers/PENDIENTES.md` (2026-12-06). Este archivo es solo contexto.
+
 # Siguiente trabajo: probar las tecnologías nuevas contra lo actual (relevo para Opus, tras `/clear`)
 
 **Léelo entero, luego `docs/superpowers/ESTADO-2026-12-02.md` (secciones finales),

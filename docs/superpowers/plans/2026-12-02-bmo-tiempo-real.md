@@ -1,3 +1,5 @@
+> **NO EJECUTAR ESTE PLAN DIRECTAMENTE.** El estado real y las tareas pendientes están en `docs/superpowers/PENDIENTES.md` (2026-12-06). Este archivo es solo contexto.
+
 # BMO en tiempo real: plan de implementación
 
 > **Para agentes:** SUB-SKILL REQUERIDO: usar superpowers:executing-plans (recomendado aquí) o superpowers:subagent-driven-development para ejecutar este plan tarea por tarea. Los pasos usan casillas (`- [ ]`) para el seguimiento.
