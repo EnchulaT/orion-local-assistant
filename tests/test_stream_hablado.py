@@ -63,6 +63,24 @@ def test_llamada_escrita_como_texto():
     assert calls is None and texto == PEDIR_REPETIR and ctx.tts_queue == [PEDIR_REPETIR]
 
 
+def test_corte_por_num_predict_no_dice_el_pedazo_suelto():
+    # 2026-12-06: la respuesta del 3D llegó al techo de tokens y BMO terminó diciendo «3».
+    ctx = Ctx()
+    stream = trozos("Primero se proyectan dos imágenes. ", "Cada ojo ve una. 3") + [
+        {"message": {"content": ""}, "done": True, "done_reason": "length"}]
+    calls, texto = consumir_stream(ctx, stream, primeras_palabras=0)
+    assert ctx.tts_queue == ["Primero se proyectan dos imágenes.", "Cada ojo ve una."]
+    assert calls is None and texto == "Primero se proyectan dos imágenes. Cada ojo ve una."
+    assert ctx.vista.eventos[-1] == "fin"
+
+
+def test_fin_normal_si_dice_el_ultimo_pedazo():
+    ctx = Ctx()
+    stream = trozos("Hola. Listo") + [{"message": {"content": ""}, "done": True, "done_reason": "stop"}]
+    consumir_stream(ctx, stream, primeras_palabras=0)
+    assert ctx.tts_queue == ["Hola.", "Listo"]
+
+
 def test_sin_texto_dice_puntos_y_si_se_interrumpe_calla():
     ctx = Ctx()
     assert consumir_stream(ctx, []) == (None, "...") and ctx.dicho == ["..."]

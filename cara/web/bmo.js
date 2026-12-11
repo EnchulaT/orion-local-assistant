@@ -193,7 +193,14 @@
       else if (vista === 'timer') dibujarTimer(c, Math.max(0, p.finTimer - Date.now()), p.totalTimer);
       else dibujarBusca(c, p.escrito, ahora);
     };
+    p.sucio = true;
     p.cuadro = ahora => {
+      // Solo pinta si algo se mueve: transición, parpadeo, disuelto entre vistas, vista animada
+      // (timer/búsqueda) o un cambio pedido. Pintar 60 veces por segundo una imagen quieta gastaba
+      // ~45 % de CPU en WebKit (2026-12-06).
+      const animando = p.hacia || (ahora - p.parp0) < 150 || (ahora - p.tv) < 420 || p.vista !== 'cara';
+      if (!animando && !p.sucio) return;
+      p.sucio = false;
       if (p.hacia) { const k = Math.max(0, Math.min(1, (ahora - p.t0) / p.dur)), e = suave(k);
         for (const key in p.hacia) p.S[key] = mezcla(p.desde[key], p.hacia[key], e); if (k >= 1) p.hacia = null; }
       const tp = (ahora - p.parp0) / 150, parp = tp >= 0 && tp < 1 ? 1 - .9 * Math.sin(Math.PI * tp) : 1;
@@ -214,7 +221,11 @@
   const lienzo = Object.assign(document.createElement('canvas'), { width: RW, height: RH });
   raiz.appendChild(lienzo);
   const P = crearPantalla(lienzo);
-  (function bucle() { P.cuadro(performance.now()); requestAnimationFrame(bucle); })();
+  // Escondida no se pinta nada; al volver a mostrarse se repinta una vez (P.sucio).
+  (function bucle() {
+    if (!raiz.classList.contains('oculto')) P.cuadro(performance.now());
+    requestAnimationFrame(bucle);
+  })();
   P.poner('reposo', false);
 
   let enReposo = true;
@@ -273,6 +284,7 @@
 
   function recibir(m) {
     if ('esconder' in m) raiz.classList.toggle('oculto', m.esconder === 'alternar' ? !raiz.classList.contains('oculto') : !!m.esconder);
+    if ('esconder' in m && !raiz.classList.contains('oculto')) P.sucio = true;
     if ('grande' in m) raiz.classList.toggle('grande', !!m.grande);
     if ('timer' in m && m.timer > 0) {
       const total = m.timer * 1000; timers.push({ fin: Date.now() + total, total });

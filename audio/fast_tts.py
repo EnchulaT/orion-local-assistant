@@ -15,7 +15,7 @@ import numpy as np
 import scipy.signal
 import sounddevice as sd
 
-from core.latency import marcar
+from audio.cola_tts import ColaTTS, aplicar_ganancia, con_silencio_final  # noqa: F401 (aplicar_ganancia se reexporta)
 from core.timing import step_timer
 
 _PIPER_LOCK = threading.Lock()
@@ -301,78 +301,54 @@ def _synthesize_oneshot(ctx, voice_model, clean_text, speaker=None):
         ctx.current_audio_process = None
 
 
-def wait_for_ack(ctx):
-    """Espera a que termine cualquier sonido ACK asíncrono antes de hablar."""
-    ack_thread = getattr(ctx, "_ack_thread", None)
-    if ack_thread is not None and ack_thread.is_alive():
-        ack_thread.join(timeout=2.0)
+SILENCIO_FINAL_MS = 200   # colchón tras cada frase: pausa natural y el final no se corta
 
 
-def aplicar_ganancia(chunk, gain):
-    """Escala un chunk int16 por `gain` (ducking). Con ganancia 1.0 devuelve el mismo objeto."""
-    if gain == 1.0:
-        return chunk
-    escalado = np.clip(chunk.astype(np.float32) * gain, -32768, 32767)
-    return escalado.astype(np.int16)
+def sintetizar_frase(ctx, config, text):
+    """Texto → (texto_limpio, audio_int16 a la tasa de salida + silencio final, tasa) o None.
 
-
-def speak(ctx, config, text):
+    Es la etapa 1 de audio/cola_tts.ColaTTS; la reproducción la hace la etapa 2.
+    """
     clean = normalize_for_speech(text)
     if not clean:
-        return
-
+        return None
     print(f"[PIPER SPEAKING] '{clean}'", flush=True)
     voice_model = config.get("voice_model", "piper/en_GB-semaine-medium.onnx")
     speaker = config.get("voice_speaker")
+    with step_timer("TTS (Piper, síntesis)"):
+        synth = _AUDIO_CACHE.get(clave_cache(text))
+        if synth is None:
+            synth = _synthesize_persistent(voice_model, clean, speaker, config.get("voice_espeak"))
+        if synth is None:
+            synth = _synthesize_oneshot(ctx, voice_model, clean, speaker)
+    audio_int16, src_rate = synth
+    if len(audio_int16) == 0:
+        return None
+    playback_rate, needs_resample = _get_output_rate_for(src_rate, dispositivo_salida(config))
+    if needs_resample:
+        audio_int16 = _resample_int16(audio_int16, src_rate, playback_rate)
+    return clean, con_silencio_final(audio_int16, playback_rate, SILENCIO_FINAL_MS), playback_rate
 
-    try:
-        with step_timer("TTS (Piper, síntesis + reproducción)"):
-            synth = _AUDIO_CACHE.get(clave_cache(text))
-            if synth is None:
-                synth = _synthesize_persistent(voice_model, clean, speaker, config.get("voice_espeak"))
-            if synth is None:
-                synth = _synthesize_oneshot(ctx, voice_model, clean, speaker)
-            audio_int16, src_rate = synth
-            if len(audio_int16) == 0 or ctx.interrupted.is_set():
-                return
 
-            device = dispositivo_salida(config)
-            playback_rate, needs_resample = _get_output_rate_for(src_rate, device)
-            if needs_resample:
-                audio_int16 = _resample_int16(audio_int16, src_rate, playback_rate)
+def abridor_de_salida(config):
+    """Función rate -> stream de salida para ColaTTS.
 
-            wait_for_ack(ctx)
-            if ctx.interrupted.is_set():
-                return
+    Latencia «high» (búfer de ~0,1–0,2 s): con «low» cualquier tirón de CPU o del GIL (wake word,
+    stream del LLM) vaciaba el búfer y se oía un corte. 100 ms más de latencia no se notan.
+    """
+    device = dispositivo_salida(config)
 
-            # Registro de lo que realmente empieza a sonar en este turno (para la memoria).
-            if hasattr(ctx, "dicho_en_turno"):
-                ctx.dicho_en_turno.append(clean)
-            block_samples = 2048
-            was_interrupted = False
-            with sd.RawOutputStream(
-                samplerate=playback_rate,
-                channels=1,
-                dtype="int16",
-                device=device,
-                latency="low",
-                blocksize=block_samples,
-            ) as stream:
-                for start in range(0, len(audio_int16), block_samples):
-                    if ctx.interrupted.is_set():
-                        was_interrupted = True
-                        break
-                    chunk = aplicar_ganancia(audio_int16[start:start + block_samples],
-                                             getattr(ctx, "tts_gain", 1.0))
-                    ctx.current_volume = int(np.max(np.abs(chunk))) if len(chunk) else 0
-                    marcar(ctx, "tts_primer_audio")
-                    stream.write(chunk.tobytes())
-                if not was_interrupted:
-                    stream.stop()
-    except Exception as e:
-        print(f"Audio Error: {e}", flush=True)
-    finally:
-        ctx.current_volume = 0
+    def abrir(rate):
+        stream = sd.RawOutputStream(samplerate=rate, channels=1, dtype="int16", device=device,
+                                    latency="high")
+        stream.start()
+        return stream
+    return abrir
+
+
+def nueva_cola(ctx, config):
+    """La cola de dos etapas (síntesis → reproducción) del agente, sin arrancar."""
+    return ColaTTS(ctx, lambda texto: sintetizar_frase(ctx, config, texto), abridor_de_salida(config))
 
 
 _EFECTOS_LOCK = threading.Lock()

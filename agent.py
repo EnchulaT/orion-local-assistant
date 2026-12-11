@@ -159,7 +159,7 @@ class BotGUI:
         self.tts_queue_lock = threading.Lock()
         # Avisos de otros hilos (timer): si llegan en medio de un turno, se dicen al terminarlo.
         self.avisos = BuzonAvisos(self._decir_aviso) 
-        self.tts_thread = None       
+        self.cola_tts = None   # audio/cola_tts.ColaTTS, se arranca tras el warmup
         self.tts_active = threading.Event()
         # Ganancia del TTS (ducking durante un posible barge-in) y lo dicho en el turno actual.
         self.tts_gain = 1.0
@@ -258,6 +258,9 @@ class BotGUI:
             self.barge_watcher.stop()
         if self.audio_bus is not None:
             self.audio_bus.stop()
+        if self.cola_tts is not None:
+            self.interrupted.set()   # corta la frase en curso en vez de esperar a que termine
+            self.cola_tts.detener()
         time.sleep(0.2)
 
         if self.current_audio_process:
@@ -384,9 +387,8 @@ class BotGUI:
     def safe_main_execution(self):
         try:
             self.warm_up_logic()
-            self.tts_active.set()
-            self.tts_thread = threading.Thread(target=self._tts_worker, daemon=True)
-            self.tts_thread.start()
+            self.cola_tts = fast_tts.nueva_cola(self, CURRENT_CONFIG)
+            self.cola_tts.iniciar()
             
             while True:
                 # Fin del turno anterior: los avisos que llegaron mientras tanto (timer) se dicen ya.
@@ -1028,23 +1030,10 @@ class BotGUI:
     def wait_for_tts(self):
         return fast_tts.wait_for_tts(self)
 
-    def _tts_worker(self):
-        while not self.exiting:
-            text = None
-            with self.tts_queue_lock:
-                if self.tts_queue:
-                    text = self.tts_queue.pop(0)
-                    self.tts_active.set()
-            if text:
-                try:
-                    self.speak(text)
-                finally:
-                    self.tts_active.clear()
-            else:
-                time.sleep(0.03)
-
     def speak(self, text):
-        return fast_tts.speak(self, CURRENT_CONFIG, text)
+        """Encola `text` para el TTS (lo dice la cola de dos etapas de audio/cola_tts.py)."""
+        with self.tts_queue_lock:
+            self.tts_queue.append(text)
 
     def _iniciar_sonidos_pensando(self):
         """Arranca el bucle de sonidos de «pensando», salvo que esté apagado o ya haya uno vivo.

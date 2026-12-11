@@ -76,9 +76,11 @@ def consumir_stream(ctx, stream, tools_arg=None, tools_conocidas=(), img_path=No
             ctx.vista.respuesta(frase + separador)
             encolar_frase(ctx, frase)
 
+    cortado = False
     for chunk in stream:
         if ctx.interrupted.is_set():
             break
+        cortado = chunk.get("done_reason") == "length"
         msg = chunk.get("message") or {}
         if msg.get("content") or msg.get("tool_calls"):
             marcar(ctx, "llm_primer_token")
@@ -113,6 +115,12 @@ def consumir_stream(ctx, stream, tools_arg=None, tools_conocidas=(), img_path=No
             pendiente = completo = PEDIR_REPETIR
 
     resto = pendiente.strip()
+    if cortado and hablando and resto:
+        # Llegó al techo de num_predict a media frase (2026-12-06 terminó diciendo «3»): lo que
+        # quedó sin cerrar no se dice ni se guarda.
+        print(f"[LLM] Respuesta cortada por num_predict; no digo el pedazo final {resto!r}.", flush=True)
+        completo = completo[:len(completo) - len(pendiente)]
+        resto = ""
     if resto and not ctx.interrupted.is_set():
         decir([resto], "")
 
