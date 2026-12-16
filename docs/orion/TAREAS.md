@@ -493,11 +493,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D18 — Repetición mensual
 
-- Estado — pendiente
+- Estado — hecha
 - Dependencias — D17
 - Procedimiento — Define con el usuario la regla para días inexistentes si afecta al resultado. Prueba febrero bisiesto y cambio de año.
 - Aceptación — «El cinco de cada mes»
-- Resultado — Pendiente.
+- Resultado — [Repetición mensual con tope al último día](PROGRESO.md#d18--repetición-mensual), probada en febrero bisiesto y cambio de año.
 
 ### D19 — Consulta por periodo
 

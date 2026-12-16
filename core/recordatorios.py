@@ -13,6 +13,7 @@ Cuándo se entiende:
 Disparadores sin hora: «la próxima vez que abra Spotify», «cuando vuelva», «la próxima vez que
 hable contigo». Sin nada de eso, queda como pendiente (sale en el resumen del día y en la lista).
 """
+import calendar
 import datetime as dt
 import json
 import os
@@ -263,8 +264,32 @@ _REPITE = re.compile(
     r"|diariamente|todas\s+las\s+semanas|cada\s+semana|semanalmente)\b")
 
 
+_MENSUAL = re.compile(
+    rf"\b(?:(?:el\s+)?(?P<ult>ultimo\s+dia)\s+de\s+cada\s+mes"
+    rf"|(?:el\s+)?(?P<dm>{_NUM})\s+de\s+cada\s+mes"
+    rf"|(?:cada\s+mes|todos\s+los\s+meses|mensualmente)(?:\s+(?:el|los)\s+(?P<dm2>{_NUM}))?)\b")
+
+
+def _en_mes(año, mes, dia, hora):
+    """El `dia` del mes pedido; si ese mes no lo tiene (31 en abril, 30 en febrero) cae en su último día."""
+    ultimo = calendar.monthrange(año, mes)[1]
+    return dt.datetime(año, mes, min(dia, ultimo), *hora)
+
+
+def _mes_siguiente(año, mes):
+    return (año + 1, 1) if mes == 12 else (año, mes + 1)
+
+
 def siguiente_ocurrencia(cuando, repite, ahora):
     """La primera ocurrencia de la serie posterior a `ahora` (las perdidas durante una suspensión no se acumulan)."""
+    if repite.get("tipo") == "mensual":      # el día pedido se conserva aparte: un 31 vuelve al 31 tras febrero
+        hora, dia = (cuando.hour, cuando.minute), repite["dia"]
+        año, mes = cuando.year, cuando.month
+        while True:
+            año, mes = _mes_siguiente(año, mes)
+            c = _en_mes(año, mes, dia, hora)
+            if c > ahora:
+                return c
     paso = dt.timedelta(days=7 if repite.get("tipo") == "semanal" else 1)
     n = max(1, -((cuando - ahora) // paso) if ahora >= cuando else 1)
     while cuando + paso * n <= ahora:
@@ -285,8 +310,13 @@ def interpretar(texto, ahora=None):
 
     for m in _RELLENO.finditer(plano):
         usar(m)
-    repite, dia_serie = None, None
-    if m := _REPITE.search(plano):
+    repite, dia_serie, dia_mes = None, None, None
+    if m := _MENSUAL.search(plano):
+        usar(m)
+        dia_mes = 31 if m["ult"] else _numero(m["dm"] or m["dm2"] or "") or ahora.day
+        if 1 <= dia_mes <= 31:
+            repite = {"tipo": "mensual", "dia": dia_mes}
+    elif m := _REPITE.search(plano):
         usar(m)
         dia_serie = m["d1"] or m["d2"]
         semanal = bool(dia_serie) or "semana" in m[0]
@@ -348,7 +378,12 @@ def interpretar(texto, ahora=None):
             if dia is None and cuando <= ahora:
                 cuando += dt.timedelta(days=1)
 
-    if repite:        # la primera ocurrencia: hoy/su día si la hora aún no pasó, si no la siguiente
+    if repite and repite["tipo"] == "mensual":      # este mes si aún no pasó, si no el siguiente
+        hora = (cuando.hour, cuando.minute) if cuando else (HORA_POR_DEFECTO, 0)
+        cuando = _en_mes(ahora.year, ahora.month, repite["dia"], hora)
+        if cuando <= ahora:
+            cuando = _en_mes(*_mes_siguiente(ahora.year, ahora.month), repite["dia"], hora)
+    elif repite:        # la primera ocurrencia: hoy/su día si la hora aún no pasó, si no la siguiente
         hora = (cuando.hour, cuando.minute) if cuando else (HORA_POR_DEFECTO, 0)
         dia = ahora.date()
         if dia_serie:

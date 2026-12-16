@@ -857,3 +857,11 @@ Revertir: borrar `tests/test_flujos_audio.py`.
 - Pruebas (`tests/test_recuperacion_audio.py`, 8, estables en cuatro corridas): espera creciente con tope; desconexión y retorno; excepción del stream; fallo persistente (1 + 3 aperturas y se rinde); racha que se reinicia; parar durante la espera (< 1,5 s, sin hilos); `start()` repetido; nunca abre. Suite: 930 passed.
 - **Límites:** simulación con `stream_factory`; falta A12 (desenchufar/enchufar auriculares reales). El agente aún no avisa por voz ni vuelve a abrir el bus cuando queda en `caido`; hoy solo queda registrado en el log. Los 3 s de silencio podrían confundirse con un dispositivo que se suspende; con PipeWire el stream abierto no se suspende, pero hay que vigilarlo en A12.
 - Revertir: restaurar `audio/bus.py` (`git checkout 878c7c7 -- audio/bus.py`) y borrar el test.
+
+## D18 — Repetición mensual
+
+- Regla del usuario: si el mes no tiene ese día, **cae en el último día del mes**. El día pedido se guarda aparte (`repite = {tipo: mensual, dia: N}`), así un «31» cae el 28/29 en febrero y **vuelve al 31** en marzo.
+- Frases: «el cinco de cada mes», «el 31 de cada mes», «cada mes el 5», «todos los meses el 20», «el último día de cada mes» (= 31 con tope). Primera ocurrencia: este mes si no pasó, si no el siguiente. La serie se encadena con el mismo `_encadenar` de D17 (una sola siguiente, sin duplicados tras reinicios; una suspensión larga salta a la primera futura).
+- Pruebas: `tests/test_repeticion_mensual.py` (5): febrero 2027 (28) y 2028 bisiesto (29), abril (30), cambio de diciembre a enero, suspensión larga, vigilante con reinicios. Suite: 935 passed.
+- Límites: sin «el primer lunes de cada mes» ni «cada dos meses».
+- Revertir: quitar `_MENSUAL`, `_en_mes`, `_mes_siguiente` y las ramas mensuales de `siguiente_ocurrencia`/`interpretar`; borrar el test.
