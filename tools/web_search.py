@@ -5,7 +5,7 @@ import re
 import unicodedata
 import urllib.parse
 import webbrowser
-from tools import fuentes
+from tools import fuentes, paginas
 from tools.registry import register_tool
 
 try:
@@ -32,7 +32,8 @@ def _get_search_region(context=None):
     lang = (cfg.get("stt_language") or "es").lower()
     if lang.startswith("en"):
         return "us-en"
-    return "wt-wt"
+    # «wt-wt» (sin región) hacía que ddgs pidiera Wikipedia a «wt.wikipedia.org», que no existe (12-dic).
+    return "es-es"
 
 
 def _clean_text(text):
@@ -88,7 +89,7 @@ SEARCH_SHORTCUT_PATTERNS = [
 
 # Muletillas que no sirven de consulta («¿Podrías buscar el clima en Cali, por fa?» -> «el clima en Cali»).
 _MULETILLAS_RE = re.compile(
-    r"^\s*(?:(?:hey|oye|oiga|bmo|vimo|bimo)\b[\s,]*)*"
+    r"^\s*(?:(?:hey|oye|oiga|bmo|vimo|bimo|ori[oó]n|oriel|uriel|orien|oriol)\b[\s,]*)*"
     r"(?:(?:me\s+)?(?:podr[ií]as|puedes|podr[ií]a|quiero\s+que|necesito\s+que)\s+)?"
     r"(?:busca(?:r|me|rme|n)?|averigua(?:r|me)?|dime|decirme)?\s*"
     r"(?:(?:en\s+)?internet\s+)?"
@@ -147,7 +148,7 @@ def _resultados(consulta, region, timeout):
       - DuckDuckGo texto, siempre (y noticias de DDG si la consulta suena a noticia);
       - Google News (con fecha) si suena a noticia: «último…», «qué pasó…», «quién ganó…»;
       - Wikipedia si es «quién es / qué es…».
-    Devuelve [(etiqueta, titulo, cuerpo)]: primero las fuentes más confiables para el caso."""
+    Devuelve [(etiqueta, titulo, cuerpo, url)]: primero las fuentes más confiables para el caso."""
     noticiosa, quien = bool(_NOTICIOSA.search(consulta)), bool(_QUIEN.search(consulta))
     tareas = {"ddg": (lambda: _buscar("text", consulta, region))}
     if noticiosa:
@@ -171,11 +172,14 @@ def _resultados(consulta, region, timeout):
     notas = []
     if salida.get("wiki"):
         titulo, resumen = salida["wiki"]
-        notas.append(("Wikipedia", titulo, resumen))
+        notas.append(("Wikipedia", titulo, resumen, None))
     for titular, fuente, fecha in salida.get("gnews") or []:
-        notas.append((f"Noticia {fecha.isoformat() if fecha else ''}".strip(), fuente, titular))
-    for r in (salida.get("ddg_news") or [])[:2] + (salida.get("ddg") or []):
-        notas.append(("Web", r.get("title", ""), r.get("body", r.get("snippet", ""))))
+        notas.append((f"Noticia {fecha.isoformat() if fecha else ''}".strip(), fuente, titular, None))
+    for r in (salida.get("ddg_news") or [])[:2]:
+        fecha = (r.get("date") or "")[:10]
+        notas.append((f"Noticia {fecha}".strip(), r.get("title", ""), r.get("body", ""), r.get("url")))
+    for r in salida.get("ddg") or []:
+        notas.append(("Web", r.get("title", ""), r.get("body", r.get("snippet", "")), r.get("href")))
     print(f"[BUSQUEDA] Fuentes: {', '.join(f'{k}={len(v) if isinstance(v, list) else 1}' for k, v in salida.items() if v)}",
           flush=True)
     return notas
@@ -205,12 +209,48 @@ def handle_search_web(args=None, context=None):
         print("[BUSQUEDA] Sin resultados.", flush=True)
         return "SEARCH_EMPTY"
 
+    # El texto de las primeras páginas (tools/paginas.py): con solo titular y una línea el resumen no
+    # puede contar casi nada. Lo que no llegue en busqueda_paginas_timeout_s se queda con su línea.
+    n_paginas = int(cfg.get("busqueda_paginas", 0) or 0)
+    urls = [n[3] for n in notas[:MAX_NOTAS] if n[3]][:n_paginas]
+    texto_de = paginas.textos(urls, float(cfg.get("busqueda_paginas_timeout_s", 1.5))) if urls else {}
+    largo_pagina = int(cfg.get("busqueda_paginas_chars", 1500))
+
     blocks = []
-    for i, (etiqueta, titulo, cuerpo) in enumerate(notas[:MAX_NOTAS], start=1):
-        maximo = 450 if etiqueta == "Wikipedia" else 250
+    for etiqueta, titulo, cuerpo, url in notas[:MAX_NOTAS]:
+        if url in texto_de:
+            cuerpo, maximo = texto_de[url], largo_pagina
+        else:
+            maximo = 450 if etiqueta == "Wikipedia" else 250
         blocks.append(f"[{etiqueta}] {_clean_text(titulo)}: {recortar_nota(cuerpo, consulta, maximo)}")
     hoy = dt.date.today().isoformat()
     return f"SEARCH RESULTS for '{consulta}' (today is {hoy}; prefer the most recent dates):\n" + "\n".join(blocks)
+
+
+_NO_ENCONTRE = re.compile(r"^\W*(?:lo\s+siento[,.]?\s*)?(?:no\s+(?:encontr[eé]|hall[eé]|tengo|hay)\b)", re.IGNORECASE)
+_BLOQUE = re.compile(r"^\[(?P<etiqueta>[^\]]+)\]\s*(?P<titulo>[^:]*):\s*(?P<cuerpo>.*)$")
+
+
+def dijo_no_encontre(texto):
+    """¿El resumen empieza con «No encontré…» / «Lo siento, no hay…»?"""
+    return bool(_NO_ENCONTRE.match(texto or ""))
+
+
+def titulares(resultado, n=2):
+    """Los `n` primeros titulares de un SEARCH RESULTS (para cuando el modelo dice «no encontré» con
+    resultados delante). En las de Google News el titular es el cuerpo; en las demás, el título."""
+    salida = []
+    for linea in (resultado or "").splitlines()[1:]:
+        m = _BLOQUE.match(linea.strip())
+        if not m:
+            continue
+        noticia_gnews = m["etiqueta"].startswith("Noticia") and len(m["cuerpo"]) < 200
+        titular = (m["cuerpo"] if noticia_gnews else m["titulo"]).strip(" .")
+        if titular and titular not in salida:
+            salida.append(titular)
+        if len(salida) >= n:
+            break
+    return salida
 
 
 # --- Clima: datos de verdad (Open-Meteo), dichos directo sin pasar por el LLM ---

@@ -277,7 +277,9 @@ def tv_encender():
 
 @tool(
     descripcion="Turns OFF the Samsung TV (televisor)",
-    frases=["apaga la tele", "apaga el televisor", "apaga la tv", "apaga la television"],
+    # «paga el televisor»: Nemotron se come la «a» de «apaga» (log del 12-dic: el router la prendió).
+    frases=["apaga la tele", "apaga el televisor", "apaga la tv", "apaga la television",
+            "paga la tele", "paga el televisor", "paga la tv", "paga la television"],
 )
 def tv_apagar():
     if not _ip():

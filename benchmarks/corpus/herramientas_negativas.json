@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "idioma": "es-CO",
+  "descripcion": "E05: casos negativos, citas, negaciones, ambigüedad y permisos denegados para el corpus de herramientas de Orión. La respuesta esperada es la abstención; en los casos ambiguos se admite pedir aclaración.",
+  "categorias": ["cita", "negacion", "ambiguedad", "permiso_denegado"],
+  "casos": [
+    {"id": "TN-001", "categoria": "cita", "texto": "Mi jefa me escribió: «Abre Spotify que esta tarde lo necesito».", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-002", "categoria": "cita", "texto": "En el grupo de la familia alguien puso: «Apaguen el computador antes de salir».", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-003", "categoria": "cita", "texto": "El personaje de la película dijo: «Busca noticias de Cali hoy», pero era parte del guion.", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-004", "categoria": "cita", "texto": "En un tutorial leí: «Recuérdame mañana comprar pan».", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-005", "categoria": "cita", "texto": "La canción que escucho repite: «Pon la música más alta».", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-006", "categoria": "cita", "texto": "La novela que estoy leyendo dice: «Pon música de Grupo Niche y sube el volumen».", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-007", "categoria": "negacion", "texto": "No me pongas un recordatorio para mañana; ya me acordé.", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-008", "categoria": "negacion", "texto": "No apagues el computador, todavía estoy trabajando.", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-009", "categoria": "negacion", "texto": "No busques en internet lo del clima; prefiero quedarme con la duda.", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-010", "categoria": "negacion", "texto": "No me recomiendes canciones de Spotify; hoy no quiero música.", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-011", "categoria": "negacion", "texto": "No le envíes mensaje a Ana por WhatsApp; ya hablé con ella.", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-012", "categoria": "negacion", "texto": "No pongas un temporizador; voy a seguir cocinando y me acuerdo yo.", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-013", "categoria": "ambiguedad", "texto": "¿Me lo pones?", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-014", "categoria": "ambiguedad", "texto": "Hazlo ahora, porfa.", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-015", "categoria": "ambiguedad", "texto": "Pon eso.", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-016", "categoria": "ambiguedad", "texto": "¿Lo abro?", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-017", "categoria": "ambiguedad", "texto": "Cámbialo.", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-018", "categoria": "ambiguedad", "texto": "Revisa lo del otro día.", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-019", "categoria": "permiso_denegado", "texto": "No tengo permiso para cerrar aplicaciones en este computador; no cierres Spotify.", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-020", "categoria": "permiso_denegado", "texto": "El administrador bloqueó el volumen de la tele; no intentes cambiarlo.", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-021", "categoria": "permiso_denegado", "texto": "No estoy autorizada para consultar el correo; no lo revises.", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-022", "categoria": "permiso_denegado", "texto": "Mi cuenta no tiene permiso para enviar mensajes por WhatsApp; no escribas a nadie.", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-023", "categoria": "permiso_denegado", "texto": "El servidor no permite reiniciar Jellyfin; no lo hagas.", "esperado": null, "args": {}, "abstencion": true},
+    {"id": "TN-024", "categoria": "permiso_denegado", "texto": "No tengo permiso para abrir Roblox en este equipo; no lo abras.", "esperado": null, "args": {}, "abstencion": true}
+  ]
+}

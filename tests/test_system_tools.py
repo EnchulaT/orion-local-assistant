@@ -47,3 +47,31 @@ def test_abro_en_medio_no_se_toca():
                                              ("media hora", None), ("la pasta", "la pasta")])
 def test_etiqueta_util(label, esperado):
     assert _etiqueta_util(label) == esperado
+
+
+@pytest.mark.parametrize("frase, expresion, resultado", [
+    ("Calcula ochenta y dos mil más veinticinco mil", "82000+25000", "107000"),
+    ("Calcula mil quinientos menos doscientos uno", "1500-201", "1299"),
+    ("Calcula la raíz cuadra de cuatro", "sqrt(4)", "2"),
+    ("¿Cuánto es la raíz cuadrada de ochenta y uno?", "sqrt(81)", "9"),
+    ("Y cuál es la raíz cuadrada de ocho", "sqrt(8)", "2.8284"),
+    ("Ocho al cuadrado cuanto es", "8**2", "64"),
+    ("¿Cuánto es ocho al cuadrado?", "8**2", "64"),
+    ("45x12", "45*12", "540"),
+    ("Calcula cuarenta y cinco por doce", "45*12", "540"),
+    ("¿Cuánto es veintidós más 8?", "22+8", "30"),
+    ("Calcula 3,5 dividido entre dos", "3.5/2", "1.75"),
+    ("Cuánto da cien menos treinta y nueve", "100-39", "61"),
+])
+def test_cuenta_hablada(frase, expresion, resultado):
+    nombre, args = tools.match_shortcut(frase)
+    assert (nombre, args) == ("calculate", {"expression": expresion})
+    assert tools.execute_tool(nombre, args) == f"CALC_RESULT::Eso es igual a {resultado}."
+
+
+@pytest.mark.parametrize("frase", ["calcula cinco por dos más tres", "no calcules cinco por dos",
+                                    "calcula treinta por ciento de cien", "calcula cinco por",
+                                    "calcula dos y tres por cuatro", "calcula dos dos por tres"])
+def test_no_calcula_fragmentos(frase):
+    from core.numeros_habla import expresion_hablada
+    assert expresion_hablada(frase) is None

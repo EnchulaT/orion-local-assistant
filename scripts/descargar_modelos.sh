@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 # Descarga los modelos que BMO necesita (fuera de git). Idempotente: lo que ya existe no se vuelve a bajar.
 #
-#   bash scripts/descargar_modelos.sh              # lo necesario (~2,9 GB)
+#   bash scripts/descargar_modelos.sh              # lo necesario (~3,4 GB)
 #   bash scripts/descargar_modelos.sh --parakeet   # + STT alternativo Parakeet (~490 MB)
 #   bash scripts/descargar_modelos.sh --voz        # + huella de voz (voz_bmo/: armar un dataset de voz)
 #
 # Lo necesario:
 #   - Silero VAD (ONNX, ~2 MB) y Smart Turn v3.2 int8 (~8 MB): fin de turno.
 #   - Nemotron 3.5 ASR streaming 560 ms int8 (sherpa-onnx, ~600 MB): STT mientras hablas.
-#   - whisper large-v3-turbo (ggml, ~1,6 GB): STT de respaldo y de las confirmaciones.
 #   - Voz de Piper es_MX-claude-high (~110 MB).
-# Los modelos de Ollama (LLM y visión) los baja instalar.sh con `ollama pull`.
+# Los modelos de Ollama los baja instalar.sh con `ollama pull`.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -56,11 +55,13 @@ descargar "https://raw.githubusercontent.com/snakers4/silero-vad/master/src/sile
 descargar "https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/main/smart-turn-v3.2-cpu.onnx" \
     models/smart-turn-v3.onnx
 
-# STT: Nemotron (en vivo) y whisper (respaldo)
+# STT: Nemotron (en vivo)
 descargar_tarball "$SHERPA/asr-models/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11.tar.bz2" \
     "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11"
-descargar "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin" \
-    whisper.cpp/models/ggml-large-v3-turbo.bin
+
+# Modelo de la charla (charla_modelo): Tiny Aya Global, ~2,1 GB (licencia CC-BY-NC, uso personal)
+descargar "https://huggingface.co/CohereLabs/tiny-aya-global-GGUF/resolve/main/tiny-aya-global-q4_k_m.gguf" \
+    models/llm/tiny-aya-global-q4_k_m.gguf
 
 # Voz (TTS)
 VOCES=https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_MX/claude/high

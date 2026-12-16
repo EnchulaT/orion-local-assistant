@@ -23,6 +23,19 @@ def test_nombre_archivo():
     assert nombre_archivo(7, "tv") == "007_tv.wav"
 
 
+def test_csv_incluye_sesion_y_conserva_filas_viejas(tmp_path):
+    from benchmarks.grabar_corpus import escribir_csv, leer_csv
+    ruta = tmp_path / "corpus.csv"
+    escribir_csv(ruta, {
+        "001_comando.wav": {"archivo": "001_comando.wav", "texto": "abre spotify", "tipo": "comando",
+                            "sesion": "S1"},
+        "002_pausa.wav": {"archivo": "002_pausa.wav", "texto": "pon algo", "tipo": "pausa"},
+    })
+    filas = leer_csv(ruta)
+    assert filas["001_comando.wav"]["sesion"] == "S1"
+    assert filas["002_pausa.wav"]["sesion"] == ""
+
+
 def test_frases_reales_tienen_la_distribucion_del_diseno():
     with open("benchmarks/corpus/frases.txt", encoding="utf-8") as f:
         frases = parsear_frases(f)
@@ -54,3 +67,20 @@ def test_lista_parecidas():
     assert lista_parecidas("timo, cochino ,", 2) == [("timo", "vez 1 de 2"), ("timo", "vez 2 de 2"),
                                                      ("cochino", "vez 1 de 2"), ("cochino", "vez 2 de 2")]
     assert [t for t, _ in lista_parecidas(veces=1)] == PARECIDAS_RIMA
+
+
+def test_estado_tanda_no_abre_microfono(tmp_path, capsys, monkeypatch):
+    import wave
+    from benchmarks import grabar_wakeword as grabar
+    monkeypatch.setattr(grabar, "_sonido", lambda: pytest.fail("no debe abrir el micrófono"))
+    ruta = tmp_path / "positivos" / "orion_50cm"
+    ruta.mkdir(parents=True)
+    with wave.open(str(ruta / "001.wav"), "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", ""))
+        # Un pitido fuerte seguido de silencio no cuenta como voz suficiente.
+        wav.writeframes(b"\xff\x7f" * 800 + bytes(30400))
+    (ruta / "002.wav").write_bytes(b"")
+    grabar.estado_tanda(tmp_path, "Orión")
+    salida = capsys.readouterr().out
+    assert "50cm: 1 WAV completos, 1 con pico inferior a 0.05, 1 por revisar" in salida
+    assert "Total de WAV completos para «Orión»: 1" in salida

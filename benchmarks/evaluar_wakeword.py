@@ -10,7 +10,9 @@ modelo, fragmentos de 1280 muestras y compuerta de volumen (> 200).
 """
 import argparse
 import csv
+import re
 import sys
+import unicodedata
 import wave
 from pathlib import Path
 
@@ -83,13 +85,18 @@ def clips(directorio):
     return sorted(Path(directorio).glob("*.wav"))
 
 
-def negativos_del_corpus():
+def negativos_del_corpus(palabra="bmo"):
     """Frases del corpus que NO contienen la frase de activación."""
     ruta = DIR_CORPUS / "corpus.csv"
     if not ruta.exists():
         return []
+    def normalizar(texto):
+        return unicodedata.normalize("NFD", texto.casefold()).replace("\u0301", "")
+
+    patron = re.compile(rf"\b{re.escape(normalizar(palabra))}\b")
     with open(ruta, encoding="utf-8", newline="") as f:
-        return [DIR_CORPUS / fila["archivo"] for fila in csv.DictReader(f) if "bmo" not in fila["texto"].lower()]
+        return [DIR_CORPUS / fila["archivo"] for fila in csv.DictReader(f)
+                if not patron.search(normalizar(fila["texto"]))]
 
 
 def main():

@@ -38,11 +38,21 @@ def _stream_sounddevice(device):
     return fabrica
 
 
+class ColaSuscriptor(queue.Queue):
+    """Cola de frames con el número de frames retirados por saturación."""
+
+    def __init__(self, maxsize):
+        super().__init__(maxsize=maxsize)
+        self.descartados = 0
+
+
 class AudioBus:
     def __init__(self, device=None, preferred_rate=None, ring_seconds=10.0, stream_factory=None):
         self.device = device
         self.preferred_rate = preferred_rate
         self.error = None
+        self.desbordamientos_entrada = 0
+        self.bloques_entrada_descartados = 0
         self.descartados = 0
         self._stream_factory = stream_factory
         self._ring = collections.deque(maxlen=max(1, int(ring_seconds * BUS_RATE / FRAME_SAMPLES)))
@@ -71,7 +81,7 @@ class AudioBus:
             self.stop()
             return False
         if self.error is not None:
-            print(f"[AudioBus] Micrófono no disponible, se usa el camino anterior: {self.error}", flush=True)
+            print(f"[AudioBus] Micrófono no disponible: {self.error}", flush=True)
             return False
         return True
 
@@ -95,19 +105,39 @@ class AudioBus:
         fabrica = self._stream_factory or _stream_sounddevice(self.device)
         blocksize = round(FRAME_SAMPLES * self._rate / BUS_RATE)
         try:
-            with fabrica(samplerate=self._rate, blocksize=blocksize, callback=self._callback):
+            with fabrica(samplerate=self._rate, blocksize=blocksize, callback=self._callback) as stream:
+                tasa = getattr(stream, "samplerate", None)
+                bloque = getattr(stream, "blocksize", None)
+                latencia = getattr(stream, "latency", None)
+                latencia_ms = f"{latencia * 1000:.2f} ms" if latencia is not None else "desconocida"
+                print(
+                    f"[AudioBus] Frecuencia solicitada {self._rate} Hz, "
+                    f"efectiva {f'{tasa:g} Hz' if tasa else 'desconocida'}. "
+                    f"Bloque solicitado {blocksize} muestras, "
+                    f"bloque del stream {bloque or 'desconocido'} muestras. "
+                    f"Latencia de entrada {latencia_ms}. "
+                    f"Bus {BUS_RATE} Hz, {FRAME_SAMPLES} muestras/frame. "
+                    f"Cola de entrada {self._in_q.maxsize} bloques, anillo {self._ring.maxlen} frames.",
+                    flush=True)
                 self._listo.set()
                 self._bucle_ensamblado()
+            print(
+                f"[AudioBus] Cierre: {self.desbordamientos_entrada} avisos de desbordamiento, "
+                f"{self.bloques_entrada_descartados} bloques descartados en la entrada, "
+                f"{self.descartados} frames descartados en las suscripciones.",
+                flush=True)
         except Exception as exc:
             self.error = exc
             self._listo.set()
 
     def _callback(self, indata, frames, time_info, status):
-        # Corre en el hilo de PortAudio: solo copia el bloque, sin procesarlo.
+        # PortAudio informa eventos de desbordamiento sin indicar cuántas muestras perdió.
+        if getattr(status, "input_overflow", False):
+            self.desbordamientos_entrada += 1
         try:
             self._in_q.put_nowait(np.array(indata[:, 0], dtype=np.float32, copy=True))
         except queue.Full:
-            pass
+            self.bloques_entrada_descartados += 1
 
     def _bucle_ensamblado(self):
         ensamblador = FrameAssembler()
@@ -133,13 +163,22 @@ class AudioBus:
         """Crea una cola de frames. Con `preroll_s` la llena con los últimos frames del anillo."""
         frames_preroll = round(preroll_s * BUS_RATE / FRAME_SAMPLES)
         # La cola debe caber el pre-roll completo; con maxsize pequeño no se amplía de más.
-        q = queue.Queue(maxsize=max(maxsize, frames_preroll))
+        q = ColaSuscriptor(maxsize=max(maxsize, frames_preroll))
         with self._lock:
             if frames_preroll > 0:
                 for frame in list(self._ring)[-frames_preroll:]:
                     q.put_nowait(frame)
             self._subs.append(q)
         return q
+
+    def subscribe_with_history(self, samples):
+        """Separa atómicamente el contexto anterior del primer frame en vivo."""
+        q = ColaSuscriptor(maxsize=200)
+        count = (samples + FRAME_SAMPLES - 1) // FRAME_SAMPLES
+        with self._lock:
+            history = list(self._ring)[-count:] if count else []
+            self._subs.append(q)
+        return q, history
 
     def unsubscribe(self, q):
         with self._lock:
@@ -157,5 +196,7 @@ class AudioBus:
                         q.get_nowait()
                     except queue.Empty:
                         pass
-                    self.descartados += 1
+                    else:
+                        q.descartados += 1
+                        self.descartados += 1
                     q.put_nowait(frame)

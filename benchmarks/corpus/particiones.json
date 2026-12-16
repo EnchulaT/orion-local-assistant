@@ -1,0 +1,306 @@
+{
+  "version": 1,
+  "semilla": "orion-c02-v1",
+  "registros": [
+    {
+      "archivo": "001_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:70af3bed1d46bbd9395da1c2aa13ad2b5800b2b72d999839df82a7e4201db3e6",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "002_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:e57a818a57b17e26e7b8ddf4ff005466129088eae97796ba218506b402a13bbf",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "003_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:9c4caefd1ed22f680aab3e5bfbf8d9ab943450fb2b1a6d006c9ad29b0a097d65",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "004_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:908cc98a287656ff3ba3525afedbd6650909dbdc358ddc18e2c42f37984aa93b",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "005_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:1d9451c53a6d3f5fc32a80904fec9f444e1463e614f2bb5d01f9719628791ed2",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "006_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:12bb3f9a8595895c012b35577d6d783a918e5838dc492193cff9d28357055922",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "007_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:01b549acb55a52a83d688b521131cfaf7fcb840a780a05284bc46590ecfb2f1b",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "008_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:2c00b2ae645d5b0089c1e89abd7b1559ae01b57c3a09da3532029ac9dfa5490d",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "009_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:14db91e8055b5245392e0ba0a7abbeb06a211776536b1d8892875e9a7ac8f6cf",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "010_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:b267e5023d57d682bd6510950d8bae531233275336caa0f926667538e9e8b482",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "011_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:f4f528a09350d23648c6bd9c5c0f97621fdcf1dcec5d3a14171b0f8a7f261a3a",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "012_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:eea80982acca410767fedee9b4f72879a819f8bc1fa8954b7e6253ec8e070bc1",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "013_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:fd71a7f6da216adc857652ffac0ca76688d5c1e8cd716ccce0667cb0282458da",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "014_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:156da4f63fe95470940dee1e2a44f9a20035ca2e76f45b044a7230f3daad9963",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "015_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:50cd4c9c69489c832f095426f712dfa7f4bdcc03421c177e41972b2d1b62097e",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "016_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:7b2d28448c8d57668faf17cf6e63cefce5bb3fc44ebcb5cc5e5553c73bc18443",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "017_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:f3e225fa283b007b4b391cfdbd45a46af76a9c1923991a83ec3d71d971357250",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "018_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:c4be43bbca6048d99877a0dd83818502c99913312f22fdcff6e2a8a5f4b12f43",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "019_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:f3f695316761b9b4191ea8ad496fd4642daff215ec8ae1326c5e6cd51d79246c",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "020_comando.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:da815a42ac06322d2654561d91a613ddd092b3d384b25eaab965725d800854a8",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "021_pregunta.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:964d38a1952bcd6796c8471dd1726ea59406010228d770b48f69d667829ad63c",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "022_pregunta.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:4dec5f0b21923469cbb84f467ef0f880cb5d7a8a793f68f11311cf9ae7b30d14",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "023_pregunta.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:ce0b6df966ff575b04e9cd736ed6291faede0aa87d99f516add10b2c5891b706",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "024_pregunta.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:15047763371d94f020f6b070a14f05aa223e33ae9672253ad8bf6dd0af482ccc",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "025_pregunta.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:5f3a52ef0c56bcfb22727d11c0af817f868b9b82bbce72052aa1a541a76f271f",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "026_pregunta.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:674a45348bcc31f12980745c5fad12fc7185459d2df0980bd4cfa8e0fae9bdc3",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "027_pregunta.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:3383b9fbbd59bffe1bd2c1cf8ca5a3046b7fc8cd45004e67cbebf0cfc1629953",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "028_pregunta.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:73188bc6b8dee72be396e04c44f875b3602f7318f4454bfe562b23b1fd45fec8",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "029_pregunta.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:3deeba31b95e37180f8979eb95779865f07fb8515c17e2677f05da38d1187d05",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "030_pregunta.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:7cb41eb46598d9cb61075c6382c5e15f2d0e07839f63217d57d190a871d55e2b",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "031_pregunta.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:dbbecb92a8f6b83db74fdf60941b9d062a33f7bf5e4dbcf5d389872a9a4b0c97",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "032_pregunta.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:b5b339174fa65ed9eea308bbe72d42edf44661eceaeb5ffa89f27ef0ee9777f8",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "033_pregunta.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:7e87d5a737b81d7022e8055bfa4c33d96812a02620708f9f0793dbb2b0f0503c",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "034_pregunta.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:67592bd29af28696b76730cd513b8d6cff6b49b21f78a9914ead580a1c8e8f3d",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "035_pregunta.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:8586d86d7b17f5daa5b2af0722c3e16f3b8a3d6072b752b93c10acb59c418d9e",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "036_pausa.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:09f9822d9348e8f4025353cb15327c13d0d8cee8c770e485df34e53f9168e62d",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "037_pausa.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:8ea786720b0b5ae5f92b1240cd05c5c2e6853ecf6b1b2da8e3121b2391d28865",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "038_pausa.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:19e8fcc8f4726531c3b6588a20206b81e772e671fbb57a513f14d5c6b4b49b79",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "039_pausa.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:16fde92bd6d1c00f7797c495f477b2e6b717fbea552bfc6449d8c6155a63cbb1",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "040_pausa.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:e8ae26697e5885fb7303dd7adfb4cae45ca2749f9d6ea3331f73842f6749411f",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "041_pausa.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:541a9b606657d234358f55dff023ec3084c8a008be744e947c9d99c4029206d7",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "042_pausa.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:48a9ac8d5fa535ca523ec3996c127de9e877afda9734a26377852be0385beb85",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "043_pausa.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:926bf3ac62e5ebd9b40eee683d08c060152e3faadc86dd7da0d21debd338f958",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "044_pausa.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:251a1a1a26a4d8df482da9d263202183a4fd6056dd3a5a4efa20adb7b12596fa",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "045_pausa.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:64268f56f9e3ba735c7809babb054522843ceb701c0bed8cbc5fa0a8bcdcd476",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "046_tv.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:2add94e404fe79e99122ffc4edcbf466dff43dd525ecb5ab72aefb32c6390896",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "047_tv.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:cf8ba4e7521fa14251ec0bb3398b4869084ddfef17aa3fae4d349b67cb5e52d4",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "048_tv.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:0e44c789b94ddbbc9dbe026ffa9fab07c232ba20dee53eb6dae938ea673a9b26",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "049_tv.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:884e698d23cfc7217fe3e9c2ad8b33326672545bd934eae8a1d765140a5119c9",
+      "particion": "entrenamiento"
+    },
+    {
+      "archivo": "050_tv.wav",
+      "sesion": "mtime-20261203T062537",
+      "huella": "sha256:8ca9ac2e5ea596fc73cb90324615a051d8302509586709039871c978680dd834",
+      "particion": "entrenamiento"
+    }
+  ]
+}

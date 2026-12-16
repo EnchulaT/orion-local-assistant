@@ -1,0 +1,23 @@
+#!/bin/sh
+# Instalar como root:root en /usr/local/libexec/orion-servicio, modo 0755.
+set -eu
+export PATH=/usr/bin:/bin LC_ALL=C
+unset DOCKER_CONTEXT DOCKER_HOST DOCKER_CONFIG SYSTEMD_PAGER SYSTEMD_PAGERSECURE
+[ "$#" -eq 1 ] && [ "$(/usr/bin/id -u)" -eq 0 ] || exit 77
+case "$1" in
+    errores)
+        exec /usr/bin/journalctl -q -u jellyfin.service --no-pager --since '-1 hour' \
+            -p err -n 20 -o json --output-fields=PRIORITY
+        ;;
+    arr)
+        exec /usr/bin/docker --host unix:///var/run/docker.sock ps --all \
+            --filter label=com.docker.compose.project=arr-stack --format '{{.State}}'
+        ;;
+    reiniciar)
+        exec /usr/bin/systemctl --no-ask-password restart jellyfin.service
+        ;;
+    *)
+        printf '%s\n' 'Acción de Orión no permitida.' >&2
+        exit 64
+        ;;
+esac

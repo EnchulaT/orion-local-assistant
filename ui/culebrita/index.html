@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Culebrita</title>
+<!--
+  La culebrita del asistente (de la demo: https://claude.ai/artifact/5ykYYRZW5C4jMdgdt4R4QT), sin el
+  panel de prueba ni fuentes de internet, con fondo transparente para la ventana de
+  ui/ventana_culebrita.py. El agente le manda estados con culebrita.recibir({estado: "pensando"}).
+  Estados: reposo, escuchando, pensando, buscando, hablando, enojado, carino, dormida.
+  Solo se enrolla en «buscando» (el círculo de «cargando»); dormida se queda quieta, sin enroscarse.
+  En el navegador: abrir con ?demo para ver los estados uno tras otro, sobre fondo oscuro, o con
+  ?estado=reposo para uno solo.
+-->
+<style>
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+body.demo{background:#06141b}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+</style>
+</head>
+<body>
+<canvas id="escena" aria-label="La culebrita"></canvas>
+<script>
+{
+const cv=document.getElementById('escena'),cx=cv.getContext('2d');
+const EST={
+ reposo:{c:[110,200,210],vel:.6,rad:40},
+ escuchando:{c:[60,200,255],vel:.35,rad:30},
+ pensando:{c:[170,120,255],vel:1.6,rad:28},
+ buscando:{c:[255,186,60],vel:2.6,rad:60},
+ hablando:{c:[90,230,140],vel:.7,rad:36},
+ enojado:{c:[255,55,70],vel:1.2,rad:30},
+ carino:{c:[255,120,190],vel:.5,rad:30},
+ dormida:{c:[90,150,165],vel:.2,rad:20}
+};
+// Onda del cuerpo en los estados que no siguen un camino: altura (px) y velocidad.
+const ONDA={reposo:{amp:7,vel:1.6},escuchando:{amp:4,vel:2.2},pensando:{amp:9,vel:4},hablando:{amp:5,vel:2},enojado:{amp:3,vel:2},dormida:{amp:2.5,vel:.6}};
+let cambio=0,entreOndas=null,rastro=[],h=null,fijada=true,mezcla=1,desvio=false,u=0,cen=null,est='reposo',col=[...EST.reposo.c],dpr=1,W=0,H=0,t=0,ira=0,habla=0;
+const N=28,SEP=7,pts=[];   // 30 % más corta que la de la demo (40)
+const GROSOR=14.3;          // 30 % más gruesa (11)
+let lastAct=performance.now();
+const DORMIR_MS=40000;   // en reposo tanto tiempo: se duerme (quieta, sin enroscarse)
+function size(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
+size();addEventListener('resize',size);
+const casa=()=>({x:W*.42,y:H*.58});
+{const c=casa();for(let i=0;i<N;i++)pts.push({x:c.x+(N/2-i)*SEP,y:c.y})}
+h={x:pts[0].x,y:pts[0].y,a:0};
+function poner(k){
+ if(!EST[k])return;
+ if(k!=='dormida')lastAct=performance.now();
+ if(k!==est){
+  const esCamino=e=>e==='buscando'||e==='carino';
+  if(esCamino(k))cen=casa();
+  if(!esCamino(k)&&!esCamino(est)){
+   // De una onda a otra: se mezclan las dos ondas (las dos siguen moviéndose). Si todavía venía
+   // nadando hacia la onda anterior, sigue nadando hacia la nueva.
+   if(fijada){entreOndas=est;mezcla=0}
+  }else{
+   // La cabeza sale desde donde está y el cuerpo sigue su rastro: nada de saltar a la forma nueva.
+   rastro=pts.map(p=>({x:p.x,y:p.y}));
+   h={x:pts[0].x,y:pts[0].y,a:Math.atan2(pts[0].y-pts[1].y,pts[0].x-pts[1].x)};
+   fijada=false;mezcla=0;desvio=true;entreOndas=null;cambio=performance.now()}}
+ est=k}
+// La API que usa el agente (ui/ventana_culebrita.py le pasa cada línea JSON de stdin).
+window.culebrita={recibir(o){if(o&&typeof o.estado==='string')poner(o.estado)},estado:()=>est};
+const quieto=matchMedia('(prefers-reduced-motion: reduce)');
+// forma de electrocardiograma (enojada): desplazamiento para u en [0,1)
+function ecg(u){if(u<.18)return 0;if(u<.24)return -.25*Math.sin((u-.18)/.06*Math.PI);if(u<.30)return 0;if(u<.33)return .35*((u-.30)/.03);if(u<.37)return .35-1.35*((u-.33)/.04);if(u<.41)return -1+1.3*((u-.37)/.04);if(u<.44)return .3-.3*((u-.41)/.03);if(u<.55)return 0;if(u<.66)return -.3*Math.sin((u-.55)/.11*Math.PI);return 0}
+let ultimo=performance.now();
+// Corazón (fórmula clásica), con y hacia abajo como en el canvas; su perímetro sin escalar.
+const corazon=u=>({x:16*Math.sin(u)**3,y:-(13*Math.cos(u)-5*Math.cos(2*u)-2*Math.cos(3*u)-Math.cos(4*u))});
+const PERIMETRO_CORAZON=(()=>{let p=0,a=corazon(0);for(let i=1;i<=2000;i++){const b=corazon(i/2000*2*Math.PI);p+=Math.hypot(b.x-a.x,b.y-a.y);a=b}return p})();
+// Pone en `obj` N puntos separados SEP por el camino f(u), hacia atrás desde u0 (la cabeza).
+function camino(f,u0,obj){
+ let u=u0,prev=f(u),acc=0;obj.push(prev);
+ for(let n=0;obj.length<N&&n<20000;n++){u-=.002;const q=f(u);acc+=Math.hypot(q.x-prev.x,q.y-prev.y);prev=q;
+  if(acc>=SEP){obj.push(q);acc=0}}
+ while(obj.length<N)obj.push(obj[obj.length-1])}
+const angulo=a=>((a+Math.PI*3)%(Math.PI*2))-Math.PI;   // a en (-π, π]
+// Camino del estado (anillo o corazón alrededor de cen), o null si es una onda.
+function ruta(){
+ if(!cen)return null;const L=(N-1)*SEP;
+ if(est==='buscando'){const r=L/(.85*2*Math.PI);   // cubre el 85 % del círculo: la cabeza persigue la cola
+  return {f:v=>({x:cen.x+Math.cos(v)*r,y:cen.y+Math.sin(v)*r}),vel:2.6,adelanto:28/r}}
+ if(est==='carino'){const s=L/(.9*PERIMETRO_CORAZON);
+  return {f:v=>{const c=corazon(v);return {x:cen.x+c.x*s,y:cen.y+c.y*s}},vel:1.5,adelanto:.8}}
+ return null}
+// u del camino más cerca de la cabeza.
+function cercano(f){let mejor=0,dm=1e9;for(let i=0;i<120;i++){const v=i/120*2*Math.PI,p=f(v),d=Math.hypot(p.x-h.x,p.y-h.y);if(d<dm){dm=d;mejor=v}}
+ for(let paso=.026;paso>.001;paso/=2)for(const v of[mejor-paso,mejor+paso]){const p=f(v),d=Math.hypot(p.x-h.x,p.y-h.y);if(d<dm){dm=d;mejor=v}}
+ return mejor}
+// La onda horizontal de los estados sin camino (la cabeza a la derecha).
+function onda(e=est){
+ const E=EST[e],O=ONDA[e]||ONDA.reposo,L=(N-1)*SEP,b=casa(),o=[];
+ let mx=b.x+Math.sin(t*E.vel*.5)*E.rad*.9,my=b.y+Math.sin(t*E.vel*.8)*E.rad*.4;
+ const curva=Math.sin(t*.37)*14+Math.sin(t*.23+1)*8;   // el cuerpo se dobla despacio, no queda recto
+ if(e==='escuchando')my-=14;
+ if(e==='enojado'){mx+=Math.sin(t*41)*4;my+=Math.cos(t*37)*4}
+ for(let i=0;i<N;i++){const env=Math.min(1,i/5);   // la cabeza casi quieta; la onda crece hacia la cola
+  const f=i/(N-1);o.push({x:mx+L/2-i*SEP,y:my+O.amp*Math.sin(t*O.vel-i*.24)*env+curva*f*f})}
+ return o}
+// N puntos separados SEP por el rastro de la cabeza (lo último que recorrió, más reciente primero).
+function porRastro(){
+ const o=[{x:rastro[0].x,y:rastro[0].y}];let falta=SEP;
+ for(let k=1;k<rastro.length&&o.length<N;k++){
+  const b=rastro[k];let ax=rastro[k-1].x,ay=rastro[k-1].y,d=Math.hypot(b.x-ax,b.y-ay);
+  while(d>=falta&&o.length<N){const f=falta/d;ax+=(b.x-ax)*f;ay+=(b.y-ay)*f;o.push({x:ax,y:ay});d-=falta;falta=SEP}
+  falta-=d;
+  if(o.length>=N)rastro.length=Math.min(rastro.length,k+2)}   // lo que sobra del rastro ya no hace falta
+ while(o.length<N){const a=o[o.length-2]||{x:o[0].x+1,y:o[0].y},b=o[o.length-1],d=Math.hypot(b.x-a.x,b.y-a.y)||1;
+  o.push({x:b.x+(b.x-a.x)/d*SEP,y:b.y+(b.y-a.y)/d*SEP})}
+ return o}
+function paso(now){
+ const dt=Math.min(.05,(now-ultimo)/1000);ultimo=now;t+=dt*(quieto.matches?.3:1);
+ if(est==='reposo'&&now-lastAct>DORMIR_MS)poner('dormida');
+ const E=EST[est];
+ for(let i=0;i<3;i++)col[i]+=(E.c[i]-col[i])*Math.min(1,dt*4);
+ ira+=((est==='enojado'?1:0)-ira)*Math.min(1,dt*6);
+ habla+=((est==='hablando'?1:0)-habla)*Math.min(1,dt*5);
+ // Cada estado tiene una forma exacta (plantilla): «buscando» un anillo y «carino» un corazón (el
+ // cuerpo va sobre el camino, detrás de la cabeza); los demás, una onda horizontal que nada en su
+ // sitio (cuando la cabeza perseguía un punto que daba vueltas, el cuerpo se hacía un nudo).
+ // Al cambiar de estado la cabeza NADA hasta la forma nueva y el cuerpo sigue su rastro; cuando
+ // llega, el cuerpo se asienta en la plantilla en ~1 s.
+ const R=ruta();
+ if(!fijada){
+  let meta;
+  if(R){
+   const uc=cercano(R.f),pc=R.f(uc),tg=R.f(uc+.01);
+   const alineada=Math.abs(angulo(Math.atan2(tg.y-pc.y,tg.x-pc.x)-h.a))<1;
+   if(Math.hypot(h.x-pc.x,h.y-pc.y)<6&&alineada){fijada=true;u=uc}
+   else meta=R.f(uc+R.adelanto)}           // entra al camino de lado, no de frente
+  else{
+   const cab=onda()[0];
+   if(desvio&&Math.hypot(h.x-cab.x,h.y-cab.y)>14){meta={x:cab.x-30,y:cab.y};   // llega nadando hacia la derecha
+    if(Math.hypot(h.x-meta.x,h.y-meta.y)<12)desvio=false}
+   else{meta=cab;if(Math.hypot(h.x-cab.x,h.y-cab.y)<5)fijada=true}}
+  if(!fijada&&now-cambio>3000){fijada=true;if(R)u=cercano(R.f)}   // por si no logra alinearse
+  if(!fijada){
+   const d=Math.hypot(meta.x-h.x,meta.y-h.y);
+   h.a+=angulo(Math.atan2(meta.y-h.y,meta.x-h.x)-h.a)*Math.min(1,dt*6);
+   const v=Math.min(d*5+30,170);
+   h.x+=Math.cos(h.a)*v*dt;h.y+=Math.sin(h.a)*v*dt}
+ }
+ let plantilla=null;
+ if(fijada){
+  if(R){u+=R.vel*dt;plantilla=[];camino(R.f,u,plantilla)}else plantilla=onda();
+  h.x=plantilla[0].x;h.y=plantilla[0].y;
+  mezcla=Math.min(1,mezcla+dt/1.0)}
+ if(mezcla>=1){for(let i=0;i<N;i++){pts[i].x=plantilla[i].x;pts[i].y=plantilla[i].y}rastro=pts.map(p=>({x:p.x,y:p.y}));entreOndas=null}
+ else if(entreOndas){
+  const a=onda(entreOndas),e=mezcla*mezcla*(3-2*mezcla);
+  for(let i=0;i<N;i++){pts[i].x=a[i].x+(plantilla[i].x-a[i].x)*e;pts[i].y=a[i].y+(plantilla[i].y-a[i].y)*e}
+  rastro=pts.map(p=>({x:p.x,y:p.y}))}
+ else{
+  const r0=rastro[0];if(Math.hypot(h.x-r0.x,h.y-r0.y)>.3)rastro.unshift({x:h.x,y:h.y});
+  const sigue=porRastro(),e=mezcla*mezcla*(3-2*mezcla);
+  for(let i=0;i<N;i++){const a=sigue[i],b=plantilla?plantilla[i]:a;pts[i].x=a.x+(b.x-a.x)*e;pts[i].y=a.y+(b.y-a.y)*e}}
+ dibujar();requestAnimationFrame(paso)}
+function dibujar(){
+ cx.clearRect(0,0,W,H);
+ const c=`rgb(${col.map(v=>v|0)})`;
+ const dsp=[];
+ for(let i=0;i<N;i++){
+  const a=pts[Math.max(0,i-1)],b=pts[Math.min(N-1,i+1)];let nx=-(b.y-a.y),ny=b.x-a.x;const l=Math.hypot(nx,ny)||1;nx/=l;ny/=l;
+  const env=Math.min(1,i/6);
+  let off=Math.sin(t*1.6-i*.25)*1.2*env;
+  off+=habla*Math.sin(t*9-i*.4)*4*env;
+  if(est==='escuchando')off+=Math.sin(t*6-i*.2)*1*env;
+  const u=((i/14)+t*1.6)%1;off=off*(1-ira)+ira*ecg(u)*14*env;
+  dsp.push({x:pts[i].x+nx*off,y:pts[i].y+ny*off})}
+ cx.save();cx.lineCap='round';cx.lineJoin=ira>.5?'miter':'round';
+ cx.shadowColor=c;cx.shadowBlur=10;
+ for(let i=N-1;i>0;i--){
+  cx.strokeStyle=c;cx.lineWidth=GROSOR*(1-ira*.45)*(.55+.45*(1-i/N));
+  cx.beginPath();cx.moveTo(dsp[i].x,dsp[i].y);cx.lineTo(dsp[i-1].x,dsp[i-1].y);cx.stroke()}
+ cx.restore();
+ const hd=dsp[0];cx.save();cx.fillStyle='#fff';cx.beginPath();cx.arc(hd.x,hd.y,est==='dormida'?3.2:7+habla*1.5*Math.abs(Math.sin(t*12)),0,7);cx.fill();cx.restore();
+ if(est==='buscando'){const r=14+((t*60)%26);cx.strokeStyle=`rgba(${col.map(v=>v|0)},${1-((t*60)%26)/26})`;cx.lineWidth=2;cx.beginPath();cx.arc(hd.x,hd.y,r,0,7);cx.stroke()}
+ if(est==='carino'&&cen){cx.save();cx.fillStyle=c;for(let k=0;k<4;k++){const p=(t*.35+k/4)%1;cx.globalAlpha=1-p;cx.font=`${11+k*2}px sans-serif`;cx.fillText('♥',cen.x-30+k*18+Math.sin(t*2+k)*5,cen.y-40-p*50)}cx.restore()}
+ if(est==='dormida'){const cen=dsp[0];cx.save();cx.fillStyle=c;for(let k=0;k<3;k++){const p=(t*.25+k/3)%1;cx.globalAlpha=1-p;cx.font=`${10+k*3}px sans-serif`;cx.fillText('z',cen.x+24+k*9+p*16,cen.y-22-p*40)}cx.restore()}
+ if(est==='pensando'){for(let k=0;k<3;k++){const a=t*4+k*2.1;cx.fillStyle=c;cx.globalAlpha=.8;cx.beginPath();cx.arc(hd.x+Math.cos(a)*14,hd.y+Math.sin(a)*14,2.2,0,7);cx.fill()}cx.globalAlpha=1}
+}
+if(location.search.includes('demo')){
+ document.body.classList.add('demo');
+ const guion=['escuchando','pensando','buscando','hablando','enojado','carino','reposo','dormida'];let k=0;
+ setInterval(()=>poner(guion[k++%guion.length]),3500);
+}
+poner('reposo');requestAnimationFrame(paso);
+// ?estado=buscando: fija un estado sobre fondo oscuro (para mirarla o sacarle capturas).
+{const q=new URLSearchParams(location.search).get('estado');if(q){document.body.classList.add('demo');poner(q)}}
+}
+</script>
+</body>
+</html>

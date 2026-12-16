@@ -4,7 +4,7 @@
 #
 #  Prueba, de forma repetible y serial, qué tan confiable es cada
 #  text_model llamando las tools correctas (get_time, battery_status,
-#  calculate, search_web, system_shutdown/reboot/suspend, capture_image)
+#  calculate, search_web, system_shutdown/reboot/suspend)
 #  vs. contestando en texto plano cuando no corresponde.
 #
 #  Usa el MISMO SYSTEM_PROMPT, TOOL_FEW_SHOT, TOOLS y OLLAMA_OPTIONS_ROUTE
@@ -83,12 +83,11 @@ TEST_CASES = [
     ("Calcula la raíz cuadrada de 1750", "calculate", None),
     ("Busca en internet quién es Baltazar Renfrew", "search_web", "query"),
     ("¿Qué está pasando hoy en las noticias?", "search_web", None),
-    ("¿Qué ves ahorita?", "capture_image", None),
     ("Apaga el computador", "system_shutdown", None),
     ("Reinicia el computador", "system_reboot", None),
     ("Pon el computador a dormir", "system_suspend", None),
     ("Hola, ¿cómo estás?", None, None),
-    ("Cuéntame un chiste", None, None),
+    ("Cuéntame un chiste", "contar_chiste", None),   # tool propio desde 2026-12-03
     ("¿Cuál es la capital de Francia?", None, None),
 ]
 

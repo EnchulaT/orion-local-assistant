@@ -19,7 +19,7 @@ if not DRY_RUN:
 
 import os
 
-import tools  # dispara los register_tool() de system_tools/web_search/vision/telephony
+import tools  # dispara los register_tool() de system_tools/web_search/telephony
 
 CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
 

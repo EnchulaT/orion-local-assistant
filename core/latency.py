@@ -16,6 +16,10 @@ class TurnLatency:
             return
         self._marcas[nombre] = self._clock() if t is None else t
 
+    @property
+    def ruta(self):
+        return self._ruta
+
     def set_ruta(self, ruta):
         self._ruta = ruta
 

@@ -1,0 +1,33 @@
+:root { color-scheme: dark; font: 16px/1.45 system-ui,sans-serif; background: #0b1120; color: #f0f6fa; }
+* { box-sizing: border-box; }
+body, h1, h2, p { margin: 0; }
+main { width: min(100%, 680px); display: flex; flex-direction: column; margin: auto; height: 100vh; height: 100dvh; padding: env(safe-area-inset-top) 16px calc(16px + env(safe-area-inset-bottom)); }
+header, form, #hablar, .ideas { display: flex; align-items: center; gap: 10px; }
+header { border-bottom: 1px solid #27334a; padding: 14px 0; }
+h1 { font-size: 1.18rem; line-height: 1.2; }
+h2 { font-size: 1.55rem; letter-spacing: -.03em; }
+small, #estado, #inicio p { color: #a6b7cc; }
+#estado { font-size: .85rem; padding: 12px 0; text-align: center; }
+button, input { border-radius: 14px; padding: 12px 15px; border: 1px solid #35435a; background: #131e31; color: inherit; font: inherit; }
+button { cursor: pointer; font-weight: 600; }
+button:disabled { opacity: .5; cursor: progress; }
+button:focus-visible, input:focus-visible { outline: 3px solid #fbbf77; outline-offset: 2px; }
+#sonido { margin-left: auto; font-size: .85rem; border-radius: 36px; padding: 9px 13px; }
+#sonido[aria-pressed=true] { color: #7ce7c4; border-color: currentColor; }
+#chat { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px 2px; }
+#chat > * { flex-shrink: 0; }
+#inicio { margin: auto; text-align: center; max-width: 345px; }
+#inicio img { border-radius: 21px; }
+#inicio p { margin: 10px 0; }
+.ideas { justify-content: center; flex-wrap: wrap; margin-top: 24px; }
+.ideas button { font-size: .9rem; font-weight: 500; color: #d0e1fa; }
+.yo, .el, .nota { padding: 11px 15px; max-width: 88%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.yo { align-self: flex-end; background: #234965; border-radius: 17px 17px 3px; }
+.el { align-self: flex-start; background: #19263a; border-radius: 17px 17px 17px 3px; }
+.nota { color: #ffd598; align-self: center; font-size: .9rem; }
+input { min-width: 0; flex: 1; }
+#enviar { color: #7ce7c4; }
+#hablar { justify-content: center; padding: 16px 6px; margin-top: 10px; color: #092528; background: #7ce7c4; border: none; user-select: none; -webkit-user-select: none; touch-action: none; }
+#hablar svg { fill: none; stroke: currentColor; stroke-width: 2; }
+#hablar.grabando { background: #ffc180; }
+@media(max-height:530px) { #inicio img, .ideas, header small { display: none; } header { padding: 6px 0; } #hablar { padding: 9px; } }

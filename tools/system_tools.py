@@ -40,8 +40,8 @@ register_tool(
     handle_get_time,
     aliases=["check_time", "time", "clock", "current_time", "whats_the_time"],
     patterns=[
-        r"^[¿¡\s]*(?:(?:oye|hey|hola)[,\s]+)?(?:bmo[,\s]+)?(?:dime\s+)?qu[eé]\s+hora\s+(?:es|tienes|son)\b[?!.\s]*$",
-        r"^[¿¡\s]*(?:(?:oye|hey|hola)[,\s]+)?(?:bmo[,\s]+)?dime\s+la\s+hora\b[?!.\s]*$",
+        r"^[¿¡\s]*(?:(?:oye|hey|hola)[,\s]+)?(?:(?:bmo|ori[oó]n|oriel|uriel|orien|oriol)[,\s]+)?(?:(?:dime|(?:podr[ií]as|puedes)\s+(?:ver|decirme))\s+)?qu[eé]\s+hora\s+(?:es|tienes|son)\b[?!.\s]*$",
+        r"^[¿¡\s]*(?:(?:oye|hey|hola)[,\s]+)?(?:(?:bmo|ori[oó]n|oriel|uriel|orien|oriol)[,\s]+)?dime\s+la\s+hora\b[?!.\s]*$",
         r"^\s*what\s+time\s+is\s+it[?!.\s]*$",
     ],
 )
@@ -222,7 +222,7 @@ register_tool(
     handle_battery_status,
     aliases=["battery", "check_battery", "power_level", "battery_level", "power_remaining", "charge_level"],
     patterns=[
-        r"^[¿¡\s]*(?:(?:oye|hey|hola)[,\s]+)?(?:bmo[,\s]+)?(?:cu[aá]nta|qu[eé]|c[oó]mo\s+est[aá](?:\s+el)?)\s+(?:nivel\s+de\s+)?bater[ií]a\b.*$",
+        r"^[¿¡\s]*(?:(?:oye|hey|hola)[,\s]+)?(?:(?:bmo|ori[oó]n|oriel|uriel|orien|oriol)[,\s]+)?(?:cu[aá]nta|qu[eé]|c[oó]mo\s+est[aá](?:\s+el)?)\s+(?:nivel\s+de\s+)?bater[ií]a\b.*$",
         r"^\s*how\s+much\s+battery\b.*$",
     ],
 )

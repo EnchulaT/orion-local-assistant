@@ -97,3 +97,27 @@ def test_app_visible_sin_red_da_none(monkeypatch):
     monkeypatch.setattr(tv, "_ip", lambda: "10.0.0.2")
     monkeypatch.setattr(tv.requests, "get", falla)
     assert tv._app_visible("111299001912") is None
+
+
+@pytest.mark.parametrize("inicial, final, envios, respuesta", [
+    (True, True, 0, "ya está prendida"),
+    (False, True, 3, "Listo"),
+    (False, False, 3, "todavía no responde"),
+])
+def test_encendido_solo_confirma_si_responde(monkeypatch, inicial, final, envios, respuesta):
+    from unittest.mock import MagicMock
+
+    red = ("192.168.0.40", "aa:bb:cc:dd:ee:ff", "192.168.0.255")
+    monkeypatch.setattr(tv, "_red", lambda: red)
+    estados = iter([inicial])
+    monkeypatch.setattr(tv, "_encendida", lambda: next(estados, final))
+    monkeypatch.setattr(tv.time, "sleep", lambda _: None)
+    socket = MagicMock()
+    monkeypatch.setattr(tv.socket, "socket", socket)
+    assert respuesta in tv.tv_encender()
+    if inicial:
+        socket.assert_not_called()
+    llamadas = socket.return_value.__enter__.return_value.sendto.call_args_list
+    assert len(llamadas) == envios
+    for llamada in llamadas:
+        assert llamada.args == (b"\xff" * 6 + bytes.fromhex("aabbccddeeff") * 16, (red[2], 9))

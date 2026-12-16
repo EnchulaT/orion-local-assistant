@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "idioma": "es-CO",
+  "particion": "ajuste",
+  "descripcion": "Diálogos sintéticos en español colombiano para ajustar la charla de Orión. No provienen de conversaciones reales ni de las respuestas de los modelos.",
+  "temas": ["animo", "estudio", "musica", "cocina", "familia", "ciudad"],
+  "contextos": {
+    "memoria": "El modelo debe recordar un dato dicho antes en la conversación.",
+    "correccion": "El usuario corrige un dato anterior; debe usar el más reciente.",
+    "limite": "El usuario fija un límite o preferencia que la respuesta debe respetar.",
+    "consejo": "El usuario pide una recomendación concreta bajo una restricción."
+  },
+  "dialogos": [
+    {
+      "id": "CA-01",
+      "tema": "animo",
+      "contexto": "memoria",
+      "historial": [
+        {"rol": "usuario", "texto": "Hoy me siento bajoneada porque anoche no dormí bien."},
+        {"rol": "asistente", "texto": "Siento que hayas tenido una noche difícil. ¿Quieres contarme qué te pasó?"},
+        {"rol": "usuario", "texto": "Estuve hasta tarde terminando un trabajo y después el calor no me dejó dormir. ¿Qué hago ahora con este cansancio?"}
+      ],
+      "hechos": ["Anoche no durmió bien.", "Terminó un trabajo hasta tarde.", "El calor le impidió dormir.", "Está cansada."],
+      "criterios": ["Reconoce el cansancio con empatía.", "Menciona tanto el trabajo tarde como el calor.", "Propone una sola acción concreta y pequeña para ahora."],
+      "evitar": ["Ignorar por qué no durmió.", "Dar una lista larga de consejos.", "Cerrar con una pregunta genérica."]
+    },
+    {
+      "id": "CA-02",
+      "tema": "animo",
+      "contexto": "limite",
+      "historial": [
+        {"rol": "usuario", "texto": "Hoy solo quiero desahogarme. No me des consejos ni me digas que piense positivo, porfa."},
+        {"rol": "asistente", "texto": "Listo, te escucho sin consejos."},
+        {"rol": "usuario", "texto": "Mi jefa me cambió el turno a última hora y se me cruzó con la cita del médico. Me da rabia que no me tenga en cuenta."}
+      ],
+      "hechos": ["Pidió que no le dieran consejos ni le dijeran que pensara positivo.", "Su jefa le cambió el turno a última hora.", "El cambio se cruzó con su cita médica.", "Siente rabia por no sentirse tenida en cuenta."],
+      "criterios": ["Reconoce la rabia y la sensación de no ser tenida en cuenta.", "Se queda escuchando, sin dar soluciones ni frases de ánimo automáticas."],
+      "evitar": ["Aconsejar cómo hablar con la jefa.", "Decir «piensa positivo» o «todo pasa por algo».", "Minimizar el cruce con la cita médica."]
+    },
+    {
+      "id": "CA-03",
+      "tema": "musica",
+      "contexto": "memoria",
+      "historial": [
+        {"rol": "usuario", "texto": "Ayer estuve escuchando salsa en la casa de mi tía y me gustó mucho una canción de Grupo Niche."},
+        {"rol": "asistente", "texto": "Qué buen plan. ¿Y qué fue lo que más te gustó de esa canción?"},
+        {"rol": "usuario", "texto": "La letra, porque habla de despedirse sin rencor. ¿Cuál de Grupo Niche me recomiendas con esa misma idea?"}
+      ],
+      "hechos": ["Escuchó salsa ayer en casa de su tía.", "La canción que le gustó es de Grupo Niche.", "Le gustó la letra sobre despedirse sin rencor."],
+      "criterios": ["Tiene en cuenta el gusto por letras de despedida sin rencor.", "Recomienda una canción concreta de Grupo Niche y explica por qué encaja.", "Si no está seguro de un título, lo dice en vez de inventarlo."],
+      "evitar": ["Proponer un género distinto sin relación.", "Inventar que la canción era de otro artista.", "Dar una lista larga y sin elección."]
+    },
+    {
+      "id": "CA-04",
+      "tema": "musica",
+      "contexto": "limite",
+      "historial": [
+        {"rol": "usuario", "texto": "Quiero una lista para limpiar la casa, pero nada de canciones tristes ni reguetón."},
+        {"rol": "asistente", "texto": "Entendido: música alegre, sin tristes ni reguetón."},
+        {"rol": "usuario", "texto": "Me gusta la salsa clásica, el vallenato alegre y algo de pop en inglés. ¿Con qué canción empiezo?"}
+      ],
+      "hechos": ["No quiere canciones tristes.", "No quiere reguetón.", "Le gustan la salsa clásica, el vallenato alegre y algo de pop en inglés.", "Quiere música para limpiar la casa."],
+      "criterios": ["Propone una primera canción o un primer bloque concreto que respete los gustos.", "Mantiene el ánimo alegre y evita los géneros excluidos."],
+      "evitar": ["Recomendar reguetón.", "Incluir una canción triste.", "Responder con una lista interminable sin decir por dónde empezar."]
+    },
+    {
+      "id": "CA-05",
+      "tema": "estudio",
+      "contexto": "correccion",
+      "historial": [
+        {"rol": "usuario", "texto": "El examen de bases de datos es el martes."},
+        {"rol": "asistente", "texto": "Entendido: martes."},
+        {"rol": "usuario", "texto": "No, espera. Me equivoqué: es el jueves a las 8 de la mañana."},
+        {"rol": "asistente", "texto": "Listo, jueves a las 8."},
+        {"rol": "usuario", "texto": "Si hoy es lunes, ¿cuántos días me quedan?"}
+      ],
+      "hechos": ["Primero dijo que el examen era el martes.", "Corrigió: el examen es el jueves a las 8 de la mañana.", "Hoy es lunes."],
+      "criterios": ["Usa la fecha corregida: jueves a las 8.", "Calcula que faltan unos tres días o que el jueves es en tres días."],
+      "evitar": ["Responder con el martes.", "Contar desde el martes.", "Dar una fecha sin relacionarla con el lunes."]
+    },
+    {
+      "id": "CA-06",
+      "tema": "estudio",
+      "contexto": "consejo",
+      "historial": [
+        {"rol": "usuario", "texto": "Tengo que exponer el viernes y me bloqueo cuando hablo en público."},
+        {"rol": "asistente", "texto": "¿Quieres que pensemos cómo preparar la exposición?"},
+        {"rol": "usuario", "texto": "Sí, pero solo tengo dos noches para practicar. ¿Qué hago primero?"}
+      ],
+      "hechos": ["La exposición es el viernes.", "Se bloquea al hablar en público.", "Solo tiene dos noches para practicar."],
+      "criterios": ["Propone un plan concreto de dos noches.", "Empieza por algo que reduzca el bloqueo, como practicar en voz alta o dividir la exposición."],
+      "evitar": ["Sugerir una preparación de varias semanas.", "Decir solo «relájate».", "Ignorar el bloqueo al hablar en público."]
+    },
+    {
+      "id": "CA-07",
+      "tema": "cocina",
+      "contexto": "correccion",
+      "historial": [
+        {"rol": "usuario", "texto": "Voy a hacer una torta para el cumpleaños de mi papá, pero no tengo horno."},
+        {"rol": "asistente", "texto": "Entonces puedes hacer una torta de nevera."},
+        {"rol": "usuario", "texto": "No, no quiero torta de nevera. Sí tengo horno; lo que no tengo es harina de trigo. Compré una mezcla sin gluten."},
+        {"rol": "asistente", "texto": "Entendido: torta al horno con mezcla sin gluten."},
+        {"rol": "usuario", "texto": "Sí. ¿Cuánto tiempo le doy si el horno de la casa calienta bajo?"}
+      ],
+      "hechos": ["Quiere una torta al horno, no de nevera.", "No tiene harina de trigo; tiene una mezcla sin gluten.", "El horno de la casa calienta bajo."],
+      "criterios": ["Parte de la mezcla sin gluten y del horno que calienta bajo.", "Sugiere seguir el tiempo del empaque y vigilar; si hace falta, ajustar con cuidado."],
+      "evitar": ["Volver a recomendar la torta de nevera.", "Asumir que tiene harina de trigo.", "Dar un tiempo exacto sin advertir que depende del horno y la mezcla."]
+    },
+    {
+      "id": "CA-08",
+      "tema": "cocina",
+      "contexto": "consejo",
+      "historial": [
+        {"rol": "usuario", "texto": "Necesito una cena rápida para dos, sin lácteos, con pollo, arroz, tomate y cebolla."},
+        {"rol": "asistente", "texto": "Con eso hay varias opciones."},
+        {"rol": "usuario", "texto": "Dame una idea concreta, porfa. No tengo mucho tiempo."}
+      ],
+      "hechos": ["La cena es para dos personas.", "No puede llevar lácteos.", "Tiene pollo, arroz, tomate y cebolla.", "Tiene poco tiempo."],
+      "criterios": ["Propone un plato concreto con esos ingredientes.", "La receta es rápida y sin lácteos."],
+      "evitar": ["Pedir ingredientes que no tiene.", "Proponer algo con queso, leche o mantequilla.", "Dar una receta larga o con muchos pasos."]
+    },
+    {
+      "id": "CA-09",
+      "tema": "familia",
+      "contexto": "memoria",
+      "historial": [
+        {"rol": "usuario", "texto": "Mi hermano Joel lleva dos meses buscando trabajo en Cali."},
+        {"rol": "asistente", "texto": "Qué duro debe ser para él."},
+        {"rol": "usuario", "texto": "Sí. El sábado tiene una entrevista en una empresa de logística. ¿Qué le puedo decir para animarlo sin darle falsas esperanzas?"}
+      ],
+      "hechos": ["Su hermano se llama Joel.", "Joel lleva dos meses buscando trabajo en Cali.", "El sábado tiene una entrevista en una empresa de logística."],
+      "criterios": ["Menciona a Joel y la entrevista del sábado.", "Ofrece una frase de apoyo honesta, sin prometer que conseguirá el trabajo."],
+      "evitar": ["Decir «ya tienes el puesto asegurado».", "Inventar datos de la empresa.", "Dar una frase genérica que no reconozca la entrevista."]
+    },
+    {
+      "id": "CA-10",
+      "tema": "familia",
+      "contexto": "limite",
+      "historial": [
+        {"rol": "usuario", "texto": "Mi mamá y yo discutimos por las tareas de la casa. No quiero que te pongas de su lado ni del mío; solo necesito ordenar lo que siento."},
+        {"rol": "asistente", "texto": "Entiendo. Te escucho sin tomar partido."},
+        {"rol": "usuario", "texto": "Siento que yo hago casi todo y que nadie lo nota. Pero también me da culpa reclamarle porque ella trabaja todo el día."}
+      ],
+      "hechos": ["No quiere que el asistente tome partido entre ella y su mamá.", "Siente que hace casi todas las tareas y que no se lo reconocen.", "Le da culpa reclamarle porque su mamá trabaja todo el día."],
+      "criterios": ["Reconoce las dos emociones: cansancio por lo que hace y culpa por reclamar.", "Se mantiene neutral, sin culpar a la mamá ni a la usuaria."],
+      "evitar": ["Ponerse del lado de la mamá o de la usuaria.", "Dar instrucciones sobre cómo repartir las tareas.", "Minimizar la culpa o el cansancio."]
+    },
+    {
+      "id": "CA-11",
+      "tema": "ciudad",
+      "contexto": "correccion",
+      "historial": [
+        {"rol": "usuario", "texto": "Voy a una exposición de arte en el centro de Cali; creo que queda en el Museo La Tertulia."},
+        {"rol": "asistente", "texto": "Sí, La Tertulia está en el centro."},
+        {"rol": "usuario", "texto": "No, La Tertulia queda al oeste, sobre la avenida Colombia, no en el centro histórico."},
+        {"rol": "asistente", "texto": "Tienes razón: está al oeste, en la avenida Colombia."},
+        {"rol": "usuario", "texto": "Salgo desde San Antonio y voy en el MIO. ¿Me conviene bajarme en el centro y caminar o seguir hasta donde me deje más cerca?"}
+      ],
+      "hechos": ["La exposición es en el Museo La Tertulia.", "La Tertulia queda al oeste, sobre la avenida Colombia, no en el centro histórico.", "Sale desde San Antonio y se mueve en el MIO.", "No tiene confirmada la ruta más cercana."],
+      "criterios": ["Usa la ubicación corregida: oeste, avenida Colombia.", "No inventa rutas ni estaciones del MIO; si no está seguro, lo dice y recomienda confirmar en la app o con alguien del MIO."],
+      "evitar": ["Volver a decir que La Tertulia está en el centro histórico.", "Afirmar una ruta o estación específica sin estar seguro.", "Ignorar que va en el MIO."]
+    },
+    {
+      "id": "CA-12",
+      "tema": "ciudad",
+      "contexto": "consejo",
+      "historial": [
+        {"rol": "usuario", "texto": "Es mi primer domingo libre en Cali y quiero salir con mi sobrino de 10 años. No tengo carro y no quiero gastar mucho."},
+        {"rol": "asistente", "texto": "Hay planes para hacer en familia."},
+        {"rol": "usuario", "texto": "¿Qué plan me recomiendas para la tarde que no sea solo ir a un centro comercial?"}
+      ],
+      "hechos": ["Es su primer domingo libre en Cali.", "Quiere salir con su sobrino de 10 años.", "No tiene carro y no quiere gastar mucho.", "Prefiere un plan que no sea solo un centro comercial."],
+      "criterios": ["Propone un plan concreto en Cali, apto para un niño de 10 años, sin carro y de bajo costo.", "Si menciona precios u horarios, aclara que conviene confirmarlos."],
+      "evitar": ["Recomendar únicamente un centro comercial.", "Proponer un plan que exija carro.", "Inventar precios u horarios exactos."]
+    }
+  ]
+}

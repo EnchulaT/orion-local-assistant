@@ -12,18 +12,11 @@ te aceptan el 95 % y dejan pasar ~26 % de los trozos de ambiente con sonido (el 
 quizá también tenga tu voz). Por eso cada decisión queda en el log ([CHARLA]) para calibrar.
 """
 import os
-import wave
+from audio.stt_nemotron import leer_wav_mono as leer_wav
 
 import numpy as np
 
 from core.alucinaciones import es_basura, normalizar
-
-
-def leer_wav(ruta):
-    with wave.open(str(ruta), "rb") as w:
-        sr = w.getframerate()
-        datos = np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, w.getnchannels())[:, 0]
-    return datos.astype(np.float32) / 32768.0, sr
 
 
 def nivel(muestras, frame=512):
@@ -64,7 +57,8 @@ class VerificadorVoz:
 class FiltroCharla:
     def __init__(self, config, verificador=None):
         self.nivel_min = float(config.get("charla_nivel_min", 0.04))
-        self.voz_min = float(config.get("charla_voz_min", 0.65))
+        voz_min = config.get("charla_voz_min")
+        self.voz_min = None if voz_min is None else float(voz_min)     # None: sin chequeo de voz
         self.palabras_min = int(config.get("charla_palabras_min", 2))
         self.verificador = verificador
 
@@ -76,17 +70,18 @@ class FiltroCharla:
         n = nivel(muestras)
         if n < self.nivel_min:
             return False, f"lejos del micrófono (nivel {n:.3f} < {self.nivel_min})"
-        voz = self.verificador.parecido(muestras, sr) if self.verificador else None
+        voz = self.verificador.parecido(muestras, sr) if self.verificador and self.voz_min is not None else None
         if voz is not None and voz < self.voz_min:
             return False, f"no parece tu voz ({voz:.2f} < {self.voz_min}, nivel {n:.3f})"
         return True, f"nivel {n:.3f}" + (f", voz {voz:.2f}" if voz is not None else ", sin perfil de voz")
 
 
 def cargar_filtro(config):
-    """FiltroCharla con verificador de voz si están el modelo y sherpa-onnx; si no, sin él."""
+    """FiltroCharla con verificador de voz si charla_voz_min tiene número y están el modelo y
+    sherpa-onnx; si no, sin él."""
     modelo = config.get("charla_modelo_voz", "models/hablante/wespeaker_en_voxceleb_resnet34.onnx")
     verificador = None
-    if os.path.exists(modelo):
+    if config.get("charla_voz_min") is not None and os.path.exists(modelo):
         try:
             verificador = VerificadorVoz(modelo, config.get("charla_perfil_voz", "models/hablante/perfil.npy"))
             if verificador.perfil is None:

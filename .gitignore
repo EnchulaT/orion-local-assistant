@@ -9,7 +9,6 @@ venv/
 .env
 
 # --- Submódulos / Repositorios externos grandes ---
-whisper.cpp/
 llama.cpp/
 models/
 piper/
@@ -24,8 +23,11 @@ config.local.json
 # Tu agenda (tools/recordatorios.py)
 recordatorios.json
 recordatorios.json.*
+recordatorios.db*
 
 # --- Archivos temporales generados en runtime ---
+# Prompt ya procesado por llama-server (llm/llamacpp.py), ~300 MB por archivo
+cache_llm/
 input.wav
 test_audio.wav
 camera_capture.jpg
@@ -51,6 +53,7 @@ voz_bmo/datos/
 voz_bmo/episodios/
 voz_bmo/.venv*/
 memoria_larga.json
+memoria_larga.db
 
 # Inspiración visual (imágenes de terceros)
 docs/diseno/inspiracion/*
@@ -66,3 +69,21 @@ benchmarks/corpus/corpus.csv
 
 # tus turnos reales: tu voz
 benchmarks/turnos/
+
+# Casos de evaluación sacados de tus turnos reales (lo que dijiste): no se publican
+benchmarks/privado/
+
+# Datos sintéticos del router (se regeneran con router_bmo/generar_datos.py)
+router_bmo/datos/
+# Frases reales de tus logs para el router (lo que dijiste): no se publican
+router_bmo/privado/
+router_bmo/.venv-kaggle/
+cache_remoto/
+
+# Credenciales, audio heredado y resultados privados de Orión
+google-client.json
+client_secret*.json
+cola.wav
+benchmarks/results/orion-privado/
+# Added by code-review-graph
+.code-review-graph/

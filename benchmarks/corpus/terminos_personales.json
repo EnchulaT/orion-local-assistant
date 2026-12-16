@@ -1,0 +1,516 @@
+{
+  "version": 1,
+  "grabaciones": 50,
+  "particiones": {
+    "entrenamiento": 50,
+    "validacion": 0,
+    "evaluacion": 0
+  },
+  "terminos": [
+    {
+      "termino": "Orión",
+      "categoria": "asistente",
+      "ejemplos": 0,
+      "ocurrencias": 0,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": []
+    },
+    {
+      "termino": "Jellyfin",
+      "categoria": "servidor",
+      "ejemplos": 0,
+      "ocurrencias": 0,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": []
+    },
+    {
+      "termino": "Omarchy",
+      "categoria": "aplicaciones",
+      "ejemplos": 0,
+      "ocurrencias": 0,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": []
+    },
+    {
+      "termino": "Hyprland",
+      "categoria": "aplicaciones",
+      "ejemplos": 0,
+      "ocurrencias": 0,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": []
+    },
+    {
+      "termino": "Spotify",
+      "categoria": "musica",
+      "ejemplos": 5,
+      "ocurrencias": 5,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 5,
+          "ocurrencias": 5
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": [
+        "001_comando.wav",
+        "020_comando.wav",
+        "037_pausa.wav",
+        "040_pausa.wav",
+        "047_tv.wav"
+      ]
+    },
+    {
+      "termino": "YouTube",
+      "categoria": "musica",
+      "ejemplos": 6,
+      "ocurrencias": 6,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 6,
+          "ocurrencias": 6
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": [
+        "004_comando.wav",
+        "005_comando.wav",
+        "006_comando.wav",
+        "007_comando.wav",
+        "036_pausa.wav",
+        "044_pausa.wav"
+      ]
+    },
+    {
+      "termino": "Samsung",
+      "categoria": "television",
+      "ejemplos": 0,
+      "ocurrencias": 0,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": []
+    },
+    {
+      "termino": "Kendrick Lamar",
+      "categoria": "musica",
+      "ejemplos": 0,
+      "ocurrencias": 0,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": []
+    },
+    {
+      "termino": "Bad Bunny",
+      "categoria": "musica",
+      "ejemplos": 2,
+      "ocurrencias": 2,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 2,
+          "ocurrencias": 2
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": [
+        "004_comando.wav",
+        "036_pausa.wav"
+      ]
+    },
+    {
+      "termino": "Shakira",
+      "categoria": "musica",
+      "ejemplos": 0,
+      "ocurrencias": 0,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": []
+    },
+    {
+      "termino": "Chrome",
+      "categoria": "aplicaciones",
+      "ejemplos": 0,
+      "ocurrencias": 0,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": []
+    },
+    {
+      "termino": "WhatsApp",
+      "categoria": "aplicaciones",
+      "ejemplos": 1,
+      "ocurrencias": 1,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 1,
+          "ocurrencias": 1
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": [
+        "002_comando.wav"
+      ]
+    },
+    {
+      "termino": "RAM",
+      "categoria": "servidor",
+      "ejemplos": 0,
+      "ocurrencias": 0,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": []
+    },
+    {
+      "termino": "CPU",
+      "categoria": "servidor",
+      "ejemplos": 0,
+      "ocurrencias": 0,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": []
+    },
+    {
+      "termino": "Workspace",
+      "categoria": "aplicaciones",
+      "ejemplos": 0,
+      "ocurrencias": 0,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": []
+    },
+    {
+      "termino": "Servidor",
+      "categoria": "servidor",
+      "ejemplos": 0,
+      "ocurrencias": 0,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": []
+    }
+  ],
+  "por_categoria": {
+    "aplicaciones": {
+      "terminos": [
+        "Chrome",
+        "Hyprland",
+        "Omarchy",
+        "WhatsApp",
+        "Workspace"
+      ],
+      "ejemplos": 1,
+      "ocurrencias": 1,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 1,
+          "ocurrencias": 1
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": [
+        "002_comando.wav"
+      ]
+    },
+    "asistente": {
+      "terminos": [
+        "Orión"
+      ],
+      "ejemplos": 0,
+      "ocurrencias": 0,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": []
+    },
+    "musica": {
+      "terminos": [
+        "Bad Bunny",
+        "Kendrick Lamar",
+        "Shakira",
+        "Spotify",
+        "YouTube"
+      ],
+      "ejemplos": 11,
+      "ocurrencias": 13,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 11,
+          "ocurrencias": 13
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": [
+        "001_comando.wav",
+        "004_comando.wav",
+        "005_comando.wav",
+        "006_comando.wav",
+        "007_comando.wav",
+        "020_comando.wav",
+        "036_pausa.wav",
+        "037_pausa.wav",
+        "040_pausa.wav",
+        "044_pausa.wav",
+        "047_tv.wav"
+      ]
+    },
+    "servidor": {
+      "terminos": [
+        "CPU",
+        "Jellyfin",
+        "RAM",
+        "Servidor"
+      ],
+      "ejemplos": 0,
+      "ocurrencias": 0,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": []
+    },
+    "television": {
+      "terminos": [
+        "Samsung"
+      ],
+      "ejemplos": 0,
+      "ocurrencias": 0,
+      "por_particion": {
+        "entrenamiento": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "evaluacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        },
+        "validacion": {
+          "ejemplos": 0,
+          "ocurrencias": 0
+        }
+      },
+      "archivos": []
+    }
+  },
+  "terminos_sin_ejemplos": [
+    "Orión",
+    "Jellyfin",
+    "Omarchy",
+    "Hyprland",
+    "Samsung",
+    "Kendrick Lamar",
+    "Shakira",
+    "Chrome",
+    "RAM",
+    "CPU",
+    "Workspace",
+    "Servidor"
+  ]
+}

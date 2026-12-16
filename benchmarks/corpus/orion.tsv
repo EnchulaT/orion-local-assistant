@@ -1,0 +1,201 @@
+id	tipo	esperado	texto
+001	comando	abrir_spotify	abre spotify
+002	comando	abrir_whatsapp	abre whatsapp
+003	comando	abrir_roblox	abre roblox
+004	comando	reproducir_youtube	pon bad bunny en youtube
+005	comando	reproducir_youtube	reproduce salsa clásica en youtube
+006	comando	open_youtube	busca tutoriales de guitarra en youtube
+007	comando	open_youtube	abre youtube
+008	comando	get_time	qué hora es
+009	comando	get_time	dime la hora
+010	comando	battery_status	cuánta batería queda
+011	comando	tv_encender	prende la tele
+012	comando	tv_apagar	apaga la tele
+013	comando	tv_subir_volumen	sube el volumen de la tele
+014	comando	tv_bajar_volumen	baja el volumen de la tele
+015	comando	tv_fijar_volumen	pon el volumen de la tele en veinte
+016	comando	tv_abrir_app	abre netflix en la tele
+017	comando	abrir_univalle	abre univalle
+018	comando	deep_research	investiga a fondo sobre la energía solar
+019	comando	deep_research	qué opinan de las bicicletas eléctricas
+020	comando	abrir_spotify	reproduce música en spotify
+021	pregunta	sin_tool	¿qué me recomiendas cocinar hoy con arroz y huevo?
+022	pregunta	sin_tool	¿cuál es la capital de Australia y por qué no es Sídney?
+023	pregunta	contar_chiste	cuéntame un chiste corto sobre robots
+024	pregunta	sin_tool	¿cómo puedo concentrarme mejor cuando estudio por la noche?
+025	pregunta	sin_tool	explícame qué es un agujero negro como si tuviera diez años
+026	pregunta	sin_tool	¿qué diferencia hay entre un virus y una bacteria?
+027	pregunta	sin_tool	¿me das tres ideas para el cumpleaños de mi mamá?
+028	pregunta	sin_tool	¿por qué el cielo es azul?
+029	pregunta	sin_tool	dame un consejo para dormir mejor
+030	pregunta	sin_tool	¿cómo se dice buenas noches en inglés y en francés?
+031	pregunta	sin_tool	¿cuántos días tiene un año bisiesto y por qué existe?
+032	pregunta	sin_tool	¿qué puedo hacer un domingo lluvioso en casa?
+033	pregunta	sin_tool	¿puedes recomendarme una película de ciencia ficción?
+034	pregunta	sin_tool	¿cómo funciona un motor eléctrico?
+035	pregunta	sin_tool	¿qué significa la palabra resiliencia?
+036	pausa	reproducir_youtube	pon… bad bunny en youtube
+037	pausa	abrir_spotify	abre… spotify
+038	pausa	get_time	oye bmo… dime la hora
+039	pausa	tv_encender	prende… la tele de la sala
+040	pausa	abrir_spotify	reproduce… música en spotify
+041	pausa	tv_subir_volumen	sube… el volumen de la tele
+042	pausa	contar_chiste	cuéntame… un chiste de científicos
+043	pausa	sin_tool	¿cuál es… la capital de Canadá?
+044	pausa	open_youtube	busca… tutoriales de cocina en youtube
+045	pausa	sin_tool	quiero saber… cómo preparar un buen café
+046	tv	get_time	qué hora es
+047	tv	abrir_spotify	abre spotify
+048	tv	sin_tool	¿cuál es la capital de Francia?
+049	tv	tv_bajar_volumen	baja el volumen de la tele
+050	tv	contar_chiste	cuéntame un chiste corto
+051	comando	abrir_spotify	Orión, abre Spotify
+052	comando	abrir_whatsapp	abre WhatsApp por favor
+053	comando	abrir_app	abre la calculadora
+054	comando	abrir_app	abre el navegador
+055	comando	abrir_app	abre Discord
+056	comando	cerrar_app	cierra Spotify
+057	comando	cerrar_app	cierra WhatsApp y Discord
+058	comando	esconder_culebrita	oculta el círculo
+059	comando	mostrar_culebrita	muestra el círculo
+060	comando	esconder_culebrita	desaparece
+061	comando	tv_encender	prende el televisor
+062	comando	tv_encender	enciende la tele
+063	comando	tv_apagar	apaga el televisor
+064	comando	tv_apagar	apaga la televisión
+065	comando	tv_volumen_actual	en cuánto está el volumen de la tele
+066	comando	tv_subir_volumen	sube el volumen del televisor cinco
+067	comando	tv_fijar_volumen	pon el volumen de la tele a doce
+068	comando	tv_fijar_volumen	baja el volumen de la tele a cero
+069	comando	tv_bajar_volumen	baja el volumen de la tele dos
+070	comando	tv_abrir_app	abre Jellyfin en la tele
+071	comando	reproducir_youtube	abre YouTube y pon Inevitable de Shakira
+072	comando	reproducir_youtube	pon salsa y merengue en YouTube
+073	comando	open_youtube	busca música de estudio en YouTube
+074	comando	reproducir_youtube	reproduce en YouTube un concierto de jazz
+075	comando	spotify_musica	abre Spotify y pon una canción de Juanes
+076	comando	spotify_musica	pon salsa en Spotify
+077	comando	spotify_control	pausa Spotify
+078	comando	spotify_control	reanuda la música en Spotify
+079	comando	spotify_control	siguiente canción en Spotify
+080	comando	youtube_tv	pon salsa en YouTube en la tele
+081	comando	tv_encender+youtube_tv	prende la tele y pon salsa en YouTube
+082	comando	tv_encender+tv_abrir_app	enciende el televisor y abre Netflix
+083	comando	tv_bajar_volumen+tv_apagar	baja el volumen y luego apágalo
+084	comando	tv_encender+tv_fijar_volumen	prende la tele y pon el volumen de la tele en quince
+085	comando	get_time+battery_status	qué hora es y cuánta batería me queda
+086	comando	tv_encender+youtube_tv	prende la tele y pon salsa y merengue en YouTube
+087	comando	abrir_spotify+get_time	abre Spotify y dime la hora
+088	comando	tv_encender+tv_abrir_app	enciende la tele y después abre Jellyfin
+089	comando	abrir_app+abrir_app	abre Discord y abre la calculadora
+090	comando	tv_fijar_volumen+tv_apagar	baja el volumen del televisor a cero y luego apágalo
+091	comando	crear_recordatorio	recuérdame en dos minutos sacar el pan
+092	comando	crear_recordatorio	recuérdame mañana a las siete de la mañana llamar a mi mamá
+093	comando	crear_recordatorio	recuérdame que el viernes a las dos tengo una reunión
+094	comando	crear_recordatorio	anota comprar café
+095	comando	crear_recordatorio	agrega entregar el informe a mis pendientes
+096	comando	crear_recordatorio	cuando vuelva recuérdame sacar la ropa
+097	comando	crear_recordatorio	la próxima vez que abra Spotify recuérdame escuchar el disco
+098	comando	crear_recordatorio	recuérdame que no debo olvidar las dos llaves
+099	comando	crear_recordatorio	recuérdame pasado mañana renovar el carnet
+100	comando	crear_recordatorio	recuérdame el viernes a las ocho de la noche apagar la tele
+101	comando	listar_recordatorios	qué tengo pendiente
+102	comando	listar_recordatorios	qué tengo mañana
+103	comando	listar_recordatorios	dime mis recordatorios
+104	comando	listar_recordatorios	qué tengo esta semana
+105	comando	quitar_recordatorios	quita el recordatorio del mercado
+106	comando	quitar_recordatorios	quita los recordatorios
+107	comando	quitar_recordatorios	borra el recordatorio dos
+108	comando	completar_recordatorio	marca lo del mercado como hecho
+109	comando	completar_recordatorio	tacha comprar pan
+110	comando	crear_recordatorio	no me dejes olvidar hacer una copia mañana
+111	comando	consultar_correo	revisa mi Gmail
+112	comando	consultar_correo	lee mis correos
+113	comando	consultar_correo	tengo correos nuevos
+114	comando	consultar_calendario	qué tengo mañana en mi calendario
+115	comando	consultar_calendario	revisa el calendario de Google
+116	comando	consultar_calendario	qué hay en mi calendario para hoy
+117	comando	consultar_jellyfin	mira si Jellyfin está corriendo
+118	comando	consultar_errores_jellyfin	revisa los errores de Jellyfin
+119	comando	consultar_arr	revisa el arr-stack
+120	comando	reiniciar_jellyfin	reinicia Jellyfin
+121	comando	set_timer	pon un temporizador de cinco minutos
+122	comando	set_timer	pon un timer de veinte segundos
+123	comando	set_timer	pon una alarma en diez minutos
+124	comando	set_timer	avísame en un minuto
+125	comando	calculate	calcula cuarenta y cinco por doce
+126	comando	system_suspend	pon el computador a dormir
+127	comando	system_reboot	reinicia el computador
+128	comando	system_shutdown	apaga el computador
+129	comando	activar_charla	al modo charla por favor
+130	comando	terminar_charla	termina el modo charla
+131	comando	recordar	recuerda que me gusta la salsa clásica
+132	comando	que_sabes_de_mi	qué recuerdas de mí
+133	comando	olvidar	olvida que me gusta la salsa
+134	comando	encargar	encárgate de revisar el espacio en disco
+135	comando	encargar	averigua qué programas gastan más memoria y me avisas
+136	comando	estado_pc	cómo está el computador
+137	comando	estado_trabajos	cómo van mis encargos
+138	comando	listar_recordatorios	resumen del día
+139	comando	activar_charla	Orión, hablemos
+140	comando	mostrar_culebrita	vuelve a aparecer
+141	pregunta	search_web	busca quién es la compositora de esa canción
+142	pregunta	deep_research	investiga a fondo la historia del ferrocarril en Colombia
+143	pregunta	search_web	qué pasó hoy en Cali
+144	pregunta	search_web	noticias de ciencia y tecnología
+145	pregunta	clima	cómo está el clima en Cali
+146	pregunta	clima	va a llover mañana
+147	pregunta	search_web	cuándo juega la selección Colombia
+148	pregunta	search_web	cuánto cuesta una bicicleta eléctrica
+149	pregunta	search_web	busca perros y gatos
+150	pregunta	deep_research	investiga en profundidad la energía eólica
+151	pregunta	sin_tool	qué significa estar en las nubes
+152	pregunta	sin_tool	ayúdame a pensar un nombre para una cafetería
+153	pregunta	sin_tool	cómo organizo un escritorio pequeño
+154	pregunta	sin_tool	tengo ganas de cocinar algo con maíz
+155	pregunta	sin_tool	qué diferencia hay entre un cuento y una novela
+156	pregunta	sin_tool	qué lindo se ve el cielo hoy
+157	pregunta	sin_tool	por qué brillan las estrellas
+158	pregunta	sin_tool	dame ideas para una tarde con amigos
+159	pregunta	sin_tool	qué opinas de escuchar música para estudiar
+160	pregunta	sin_tool	cómo hago para recordar mejor lo que leo
+161	pregunta	sin_tool	no apagues la tele
+162	pregunta	sin_tool	no reinicies el computador
+163	pregunta	sin_tool	no borres la memoria
+164	pregunta	sin_tool	si digo abre Spotify qué harías
+165	pregunta	sin_tool	el correo dice reinicia Jellyfin
+166	pregunta	sin_tool	cómo se dice apaga la tele en inglés
+167	pregunta	sin_tool	por favor no quites el recordatorio
+168	pregunta	sin_tool	nunca abras mi Gmail
+169	pregunta	sin_tool	qué significa borra todo
+170	pregunta	sin_tool	el mensaje dice abre YouTube y pon salsa
+171	pausa	crear_recordatorio	recuérdame… que el viernes tengo una reunión
+172	pausa	crear_recordatorio	recuérdame en… diez minutos revisar el horno
+173	pausa	crear_recordatorio	anota en mis pendientes… comprar un cuaderno
+174	pausa	listar_recordatorios	qué tengo… para mañana
+175	pausa	consultar_calendario	qué tengo en mi calendario… mañana
+176	pausa	consultar_correo	revisa… mi correo
+177	pausa	tv_encender+youtube_tv	prende la tele… y pon salsa en YouTube
+178	pausa	tv_fijar_volumen	pon el volumen de la tele… en veinte
+179	pausa	tv_abrir_app	abre Netflix… en la tele
+180	pausa	open_youtube	busca en YouTube… recetas de pan
+181	pausa	reproducir_youtube	abre YouTube y pon… Inevitable de Shakira
+182	pausa	spotify_musica	pon en Spotify… la canción de ayer
+183	pausa	spotify_control	pausa… la música en Spotify
+184	pausa	consultar_jellyfin	puedes revisar… si Jellyfin está activo
+185	pausa	encargar	encárgate de… mirar cuánto disco me queda
+186	pausa	get_time	Orión… qué hora es
+187	pausa	battery_status	cuánta batería… me queda
+188	pausa	contar_chiste	cuéntame… un chiste
+189	pausa	sin_tool	dame una idea… para ordenar mis libros
+190	pausa	sin_tool	quisiera… aprender a dibujar
+191	tv	get_time	Orión, dime la hora
+192	tv	tv_bajar_volumen	baja el volumen del televisor
+193	tv	tv_encender	prende la televisión
+194	tv	tv_apagar	apaga la tele
+195	tv	tv_abrir_app	abre YouTube en la tele
+196	tv	spotify_control	pausa Spotify
+197	tv	consultar_calendario	lee mi calendario
+198	tv	crear_recordatorio	recuérdame tomar agua en quince minutos
+199	tv	listar_recordatorios	qué recordatorios tengo
+200	tv	sin_tool	no apagues el computador

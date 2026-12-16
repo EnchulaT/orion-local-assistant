@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orión · Actividad local</title>
+<link rel="stylesheet" href="/tablero.css">
+<script src="/tablero.js" defer></script>
+</head>
+<body>
+<header><div class="marca"><span class="anillo"></span>Orión</div><span id="estado" role="status">Conectando…</span></header>
+<main>
+  <h1>Actividad local</h1>
+  <p id="muestra">Los turnos quedan en el portátil. No se muestra audio.</p>
+  <section class="cifras" aria-label="Métricas">
+    <article><span>RAM actual</span><strong id="ram">—</strong><progress id="uso" value="0" max="7600"></progress></article>
+    <article><span>Primer audio · mediana</span><strong id="audio">—</strong><small id="cantidad">Desde que terminaste de hablar</small></article>
+    <article><span>Voz a texto · mediana</span><strong id="stt">—</strong><small>Cierre de la transcripción</small></article>
+  </section>
+  <div class="columnas">
+    <section>
+      <div class="titulo"><h2>Turnos</h2><button id="pausa">Pausar</button></div>
+      <input type="search" id="filtro" placeholder="Filtrar por frase, origen o acción" aria-label="Filtrar turnos">
+      <div id="turnos"></div>
+    </section>
+    <aside>
+      <h2>Procesos</h2><div id="procesos"></div>
+      <h2>Trabajos</h2><div id="trabajos"></div>
+    </aside>
+  </div>
+</main>
+</body>
+</html>

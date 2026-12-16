@@ -1,0 +1,18 @@
+#!/bin/sh
+# Instalar como root:root en /usr/local/libexec/orion-ssh, modo 0755.
+set -eu
+export PATH=/usr/bin:/bin LC_ALL=C
+unset SYSTEMD_PAGER SYSTEMD_PAGERSECURE
+case "${SSH_ORIGINAL_COMMAND:-}" in
+    orion:v1:estado)
+        exec /usr/bin/systemctl --no-pager show jellyfin.service --property=LoadState,ActiveState,SubState
+        ;;
+    orion:v1:errores|orion:v1:arr|orion:v1:reiniciar)
+        accion=${SSH_ORIGINAL_COMMAND##*:}
+        exec /usr/bin/sudo -n /usr/local/libexec/orion-servicio "$accion"
+        ;;
+    *)
+        printf '%s\n' 'Acción de Orión no permitida.' >&2
+        exit 64
+        ;;
+esac

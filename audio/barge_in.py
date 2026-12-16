@@ -18,10 +18,12 @@ MODOS_VOZ = ("audifonos", "parlantes")
 
 
 class BargeInWatcher:
-    def __init__(self, ctx, bus, modo, vad, wake_feeder, decider, carpeta_activaciones=""):
+    def __init__(self, ctx, bus, modo, vad, wake_feeder, decider, carpeta_activaciones="",
+                 umbral_hablando=0.0):
         self.ctx = ctx
         self.bus = bus
         self.modo = modo
+        self.umbral_hablando = float(umbral_hablando)
         self.vad = vad
         self.wake_feeder = wake_feeder
         self.decider = decider
@@ -62,7 +64,8 @@ class BargeInWatcher:
             self._reiniciar()
             return
 
-        if self.wake_feeder is not None and self.wake_feeder.feed(frame):
+        minimo = self.umbral_hablando if self.ctx.current_state == BotStates.SPEAKING else 0.0
+        if self.wake_feeder is not None and self.wake_feeder.feed(frame, minimo=minimo):
             self.motivo = "wakeword"
             self._guardar_activacion()
             self.ctx.interrumpir("wakeword")

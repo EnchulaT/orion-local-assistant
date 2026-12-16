@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+  <title>Orión</title>
+  <meta name="theme-color" content="#111827">
+  <link rel="icon" href="/orion.svg">
+  <link rel="apple-touch-icon" href="/orion.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/celular.css">
+  <script src="/celular.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="/orion.svg" width="42" height="42" alt="">
+      <div><h1>Orión</h1><small>Portátil · Tailscale</small></div>
+      <button id="sonido" type="button" aria-pressed="false">Voz apagada</button>
+    </header>
+    <div id="chat" role="log" aria-label="Conversación" aria-live="polite">
+      <div id="inicio">
+        <img src="/orion.svg" width="80" height="80" alt="">
+        <h2>¿Qué necesitás?</h2>
+        <p>Mantené pulsado el botón para hablar o escribí abajo.</p>
+        <p>Las acciones se confirman en el portátil.</p>
+        <div class="ideas"><button type="button">¿Qué tengo pendiente?</button><button type="button">¿Cuánta batería queda?</button></div>
+      </div>
+    </div>
+    <div id="estado" role="status">Listo para conversar</div>
+    <form id="f"><input id="t" aria-label="Mensaje para Orión" placeholder="Escribí un mensaje…" maxlength="2000" autocomplete="off">
+      <button id="enviar" type="submit" aria-label="Enviar mensaje">Enviar</button>
+    </form>
+    <button id="hablar" type="button" aria-label="Mantén pulsado para hablar">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/>
+      </svg><span>Mantené pulsado para hablar</span>
+    </button>
+  </main>
+</body>
+</html>

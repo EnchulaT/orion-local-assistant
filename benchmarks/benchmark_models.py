@@ -107,7 +107,6 @@ TEST_CASES = [
     ("Search on the web for news in Cali, Colombia.", "search_web"),
     ("Who is Marielle Voskuijlen?", "search_web"),  # entidad desconocida -> no adivinar
     ("What is 122 x 895?", "calculate"),
-    ("What do you see right now?", "capture_image"),
     ("How much battery do I have left?", "battery_status"),
     ("Shut down the computer.", "system_shutdown"),
     ("SHUT DOWN THE COMPUTER!", "system_shutdown"),

@@ -1,50 +1,37 @@
-"""Qué motor de STT transcribe cada turno y cuándo se reintenta con whisper.
+"""Qué motor de STT transcribe cada turno.
 
-- whisper (whisper-server persistente, `WhisperSTT`) siempre está: es el respaldo y el de las
-  confirmaciones (con un prompt de sí/no).
-- Con "stt_engine": "parakeet" o "nemotron" se carga ese motor. Nemotron además transcribe
-  **mientras se graba**: `nuevo_oyente()` da un `TranscriptorEnVivo` que la grabación alimenta, y
-  `transcribir()` solo lo cierra.
-- Si el motor alterno no oyó nada, se reintenta con whisper solo si el audio tuvo nivel
-  (`stt_respaldo_pico_min`), y se descarta lo típico que whisper inventa con ruido.
+- "stt_engine": "nemotron" (por defecto) transcribe **mientras se graba**: `nuevo_oyente()` da un
+  `TranscriptorEnVivo` que la grabación alimenta, y `transcribir()` solo lo cierra.
+- "stt_engine": "parakeet" transcribe el WAV al terminar.
+- whisper se quitó del proyecto el 2026-12-12: como respaldo casi siempre inventaba texto con ruido
+  («¿Cuáles son las que se han hecho?») y gastaba 4–20 s de CPU. Si Nemotron no oyó nada, no hay turno.
 """
 import os
 
-from audio.stt_whisper import WhisperSTT
 from core.correcciones import corregir
-from core.alucinaciones import es_alucinacion_de_respaldo
 from core.timing import step_timer
-from core.turnos import pico, respaldo_permitido, respuesta_confirmacion
 
 
-def _pico_wav(ruta):
-    """Pico del WAV del turno (sin desfase de continua); 1.0 si no se puede leer (no bloquea)."""
-    try:
-        from audio.stt_nemotron import leer_wav_mono
-        return pico(leer_wav_mono(ruta)[0])
-    except Exception as e:
-        print(f"[STT] No se pudo medir el nivel de {ruta}: {e}", flush=True)
-        return 1.0
+class SinSTT(RuntimeError):
+    """No se pudo cargar ningún motor de STT: el agente no puede oír."""
 
 
 class Transcriptor:
-    def __init__(self, config, whisper=None):
+    def __init__(self, config):
         self.config = config
-        self.whisper = whisper if whisper is not None else WhisperSTT(config)
         self.parakeet = None
         self.nemotron = None
         self._oyente = None   # TranscriptorEnVivo del último turno grabado, pendiente de transcribir()
-        self.ultimo_motor = None  # qué motor dio el texto del último turno: "Nemotron", "Parakeet" o "whisper"
+        self.ultimo_motor = None  # qué motor dio el texto del último turno: "Nemotron" o "Parakeet"
 
-    def cargar_alterno(self):
-        """Carga Parakeet o Nemotron si stt_engine lo pide; si falta el modelo o falla, queda whisper."""
-        motor = self.config.get("stt_engine")
+    def cargar(self):
+        """Carga el motor de `stt_engine` (nemotron por defecto). Lanza SinSTT si no se puede."""
+        motor = self.config.get("stt_engine") or "nemotron"
         if motor not in ("parakeet", "nemotron"):
-            return
+            motor = "nemotron"
         ruta = self.config.get(f"{motor}_dir") or ""
         if not os.path.isdir(ruta):
-            print(f"[STT] Falta {ruta}; usando whisper.", flush=True)
-            return
+            raise SinSTT(f"falta el modelo de {motor} en {ruta} (bash scripts/descargar_modelos.sh)")
         try:
             with step_timer(f"Carga de {motor}"):
                 if motor == "parakeet":
@@ -52,11 +39,11 @@ class Transcriptor:
                     self.parakeet = ParakeetSTT(ruta)
                 else:
                     from audio.stt_nemotron import NemotronSTT
-                    self.nemotron = NemotronSTT(ruta, idioma=self.config.get("nemotron_idioma") or None)
-            print(f"[STT] {motor} activo (whisper queda de respaldo).", flush=True)
+                    self.nemotron = NemotronSTT(ruta, idioma=self.config.get("nemotron_idioma") or None,
+                                                cola_s=self.config.get("nemotron_cola_s"))
         except Exception as e:
-            print(f"[STT] No se pudo cargar {motor} ({e}); usando whisper.", flush=True)
-            self.parakeet = self.nemotron = None
+            raise SinSTT(f"no se pudo cargar {motor}: {e}") from e
+        print(f"[STT] {motor} activo.", flush=True)
 
     # --- transcripción en vivo (Nemotron + bus de audio) ---
 
@@ -85,24 +72,12 @@ class Transcriptor:
     # --- transcribir ---
 
     def transcribir(self, ruta, prompt_confirmacion=None):
-        """Texto del turno grabado en `ruta` (None si no hay nada que valga), con tus correcciones."""
-        return corregir(self._transcribir(ruta, prompt_confirmacion), self.config.get("stt_correcciones"))
+        """Texto del turno grabado en `ruta` (None si no hay nada), con tus correcciones.
+        `prompt_confirmacion` se acepta por compatibilidad y no se usa (era el sesgo de whisper)."""
+        return corregir(self._transcribir(ruta), self.config.get("stt_correcciones"))
 
-    def _transcribir(self, ruta, prompt_confirmacion=None):
+    def _transcribir(self, ruta):
         oyente, self._oyente = self._oyente, None
-        if prompt_confirmacion:
-            # Confirmación (sí/no): si Nemotron ya entendió una respuesta clara, no se espera a
-            # whisper (tardó 8,4 s en un «no» el 2026-12-03). Si no está claro, whisper con el prompt.
-            if oyente is not None:
-                with step_timer("Transcripción, Nemotron (en vivo)"):
-                    texto = oyente.terminar()
-                if texto and respuesta_confirmacion(texto) is not None:
-                    print(f"Heard (Nemotron): '{texto}'", flush=True)
-                    self.ultimo_motor = "Nemotron"
-                    return texto
-            self.ultimo_motor = "whisper"
-            return self.whisper.transcribe(ruta, prompt_override=prompt_confirmacion)
-
         texto, motor = None, None
         if oyente is not None:
             motor = "Nemotron"
@@ -114,23 +89,9 @@ class Transcriptor:
         elif self.parakeet is not None:
             motor = "Parakeet"
             texto = self.parakeet.transcribe(ruta)
+        self.ultimo_motor = motor
         if texto:
             print(f"Heard ({motor}): '{texto}'", flush=True)
-            self.ultimo_motor = motor
             return texto
-        if motor is None:
-            self.ultimo_motor = "whisper"
-            return self.whisper.transcribe(ruta)
-
-        pico_turno = _pico_wav(ruta)
-        if not respaldo_permitido(pico_turno, self.config.get("stt_respaldo_pico_min")):
-            print(f"[STT] {motor} no devolvió texto y el audio es muy bajo (pico {pico_turno:.3f}); "
-                  "sin reintento con whisper.", flush=True)
-            return None
-        print(f"[STT] {motor} no devolvió texto; reintento con whisper.", flush=True)
-        texto = self.whisper.transcribe(ruta)
-        self.ultimo_motor = "whisper"
-        if texto and es_alucinacion_de_respaldo(texto):
-            print(f"[STT] Whisper devolvió «{texto}» donde {motor} no oyó nada: se descarta (ruido).", flush=True)
-            return None
-        return texto
+        print(f"[STT] {motor or 'Sin motor'}: no oí nada.", flush=True)
+        return None

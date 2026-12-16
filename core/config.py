@@ -14,8 +14,21 @@ CONFIG_LOCAL = "config.local.json"
 FUENTE_AEC = "bmo_ec_source"
 
 DEFAULT_CONFIG = {
+    "internet": True,
+    "servidor_ssh": "",  # usuario@IPv4 privada de casa. Sin contraseñas.
+    "voz_orden_min": 0.90,
+    "turnos_jsonl": "logs/orion/turnos.jsonl",
+    "tablero_puerto": 8765,  # 0 para desactivar
+    "solo_orion": False,  # sin BMO u Oriel de respaldo
+    "wake_word_orion": "",  # candidato validado y elegido explícitamente
+    "wake_word_orion_threshold": None,  # sin ajuste local se usa el del modelo
+    "servidor_protocolo": "directo",
+    "servidor_identidad": "",
+    "servidor_reinicio_activo": False,
+    "trabajos_db": "logs/orion/trabajos.sqlite3",
+    "trabajador_hilos": 3,
+    "ram_limite_mib": 7600,
     "text_model": "gemma3:1b",
-    "vision_model": "gemma4:e2b",
     "voice_model": "piper/en_GB-semaine-medium.onnx",
     # Hablante dentro de un modelo multi-hablante de Piper (int). None = el único hablante,
     # o el por defecto del modelo. Ej.: es_ES-sharvard-medium tiene 1 = F (femenina).
@@ -23,6 +36,12 @@ DEFAULT_CONFIG = {
     # Idioma de los fonemas de Piper (ej. "es-419"). None = el del .onnx.json de la voz. Sirve para
     # que una voz entrenada en inglés (la de BMO original, piper/bmo.onnx) lea español.
     "voice_espeak": None,
+    # Motor de voz: "piper" o "phonon" (audio/tts_phonon.py, paquete ptts). Si Phonon falla, Piper.
+    "tts_motor": "piper",
+    "phonon_modelo": "hf://gradium/phonon-40m-es",
+    "phonon_quant": "q8",
+    "phonon_hilos": 6,         # hilos de CPU de Phonon (0 = todos; con todos va más lento)
+    "phonon_voz": "",          # .safetensors de la voz (p. ej. bajado de Gradium Studio); "" = la del modelo
     # El primer fragmento de una respuesta puede cortarse en una coma si ya tiene estas palabras,
     # para que BMO empiece a hablar antes. 0 = solo oraciones completas.
     "tts_first_chunk_words": 6,
@@ -31,23 +50,20 @@ DEFAULT_CONFIG = {
     # Apagado por defecto: el LLM casi siempre tarda más de 600 ms, así que sonaba en cada
     # turno y se mezclaba con los sonidos de «pensando» (al usuario le resultó fastidioso).
     "bridge_after_ms": 0,
-    # Motor de STT: "whisper", "parakeet" o "nemotron" (sherpa-onnx, CPU). Con los dos últimos,
-    # whisper-server sigue arrancando como respaldo y para los turnos de confirmación (usan prompt).
-    # Nemotron es streaming: transcribe mientras se graba (ver benchmarks/results/stt_corpus.md).
-    "stt_engine": "whisper",
+    # Motor de STT: "nemotron" (streaming: transcribe mientras se graba) o "parakeet" (sherpa-onnx, CPU).
+    # whisper se quitó el 2026-12-12. Sin motor que cargue, el agente no arranca (avisa el motivo).
+    "stt_engine": "nemotron",
     "parakeet_dir": "models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
     "nemotron_dir": "models/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11",
     "nemotron_idioma": "es",
+    "nemotron_cola_s": 0.64,  # mismo WER en 50 frases que 0.80, benchmarks/cola_nemotron.py
     # Sonidos de «pensando» mientras el LLM trabaja (sounds/thinking_sounds). Con respuestas
     # rápidas apenas aportan y al usuario le resultan molestos.
     "thinking_sounds": True,
     # Nemotron empieza a oír este tiempo antes de la voz que confirma Silero (que la confirma tarde).
-    # Medido con el endpointer real: 640 ms da WER 0,158 (whisper 0,151 en los mismos turnos);
+    # Medido con el endpointer real: 640 ms da WER 0,158;
     # 256 ms, 0,236; 1 s, 0,224.
     "nemotron_margen_ms": 640,
-    # Si Nemotron deja el turno vacío, se reintenta con whisper solo si el pico del audio llega a
-    # este nivel (0 = siempre). Con audio casi en silencio whisper solo inventa texto, en 3–24 s.
-    "stt_respaldo_pico_min": 0.05,
     # Cancelación de eco con PipeWire (config/pipewire/bmo-echo-cancel.conf, ver README): el
     # micrófono lee de bmo_ec_source y el audio de BMO sale por bmo_ec_sink. Para barge-in
     # con parlantes. No cancela el audio de la TV.
@@ -59,8 +75,10 @@ DEFAULT_CONFIG = {
     "tv_broadcast": "",
     # Dispositivo de salida de sounddevice (None = el por defecto; "pulse" con aec_enabled).
     "output_device": None,
+    # Interfaz: "orion" (círculo), "culebrita" (vista anterior) o "consola".
+    "interfaz": "consola",
     "chat_memory": True,
-    "chat_memory_turns": 2,
+    "chat_memory_turns": 3,
     "no_speech_timeout": 4.5,
     # Endpointer por energía (EnergyEndpointer / grabación sin bus): umbral de silencio (RMS),
     # cuánto silencio cierra el turno (s) y tope de grabación (s, también para whisper-cli).
@@ -77,24 +95,11 @@ DEFAULT_CONFIG = {
     # "cara": ventanita pixel art abajo a la izquierda (cara/ventana.py, WebKitGTK con el Python
     # del sistema) y la ventana tkinter oculta; atajos por cara/control.py (SUPER+ALT+B/I/H en
     # cara/hyprland.conf). "tk": la ventana vieja de 800×480. Si la cara no arranca, se usa "tk".
-    "interfaz": "cara",
-    "camera_rotation": 0,
     "system_prompt_extras": "",
     "input_device": None,
     "input_sample_rate": None,
-    # Speech-to-text (whisper.cpp). "stt_model" must be a MULTILINGUAL ggml
-    # model (no ".en" in the filename) for "stt_language" to have any
-    # effect — an ".en" model is English-only regardless of -l. Default
-    # here is Spanish since that's the daily-use language; set to "auto"
-    # to let whisper detect the language per-utterance (slightly slower,
-    # useful if you regularly mix English/Spanish in the same session).
-    "stt_model": "./whisper.cpp/models/ggml-base.bin",
+    # Idioma de uso (región de las búsquedas; "en" = us-en).
     "stt_language": "es",
-    # Biases whisper's decoder toward this vocabulary (proper nouns,
-    # acronyms, common commands) without slowing anything down — this is
-    # whisper.cpp's native "--prompt" flag, not an LLM call. Tune it to
-    # whatever names/words you say most and whisper keeps mangling.
-    "stt_initial_prompt": "BMO, Cali, Valle del Cauca, Universidad del Valle, Raspberry Pi, iPod, WhatsApp.",
     # Correcciones del STT: {"lo que oye": "lo que debe decir"}, por palabra completa y sin tildes
     # ni mayúsculas (core/correcciones.py). Lo tuyo va en config.local.json.
     "stt_correcciones": {},
@@ -123,15 +128,29 @@ DEFAULT_CONFIG = {
     # Decir «Déjame buscar eso» (audio/frases_cache.FRASES_BUSQUEDA) al empezar search_web. Apagado
     # hasta instalar la voz de BMO entrenada.
     "aviso_busqueda": False,
+    # Texto de las primeras páginas de la búsqueda (tools/paginas.py, trafilatura): cuántas, cuánto se
+    # espera en total y cuántos caracteres de cada una (las frases que más tienen que ver con la consulta).
+    # Cada página suma ~0,5 s al primer token de Bonsai en CPU (benchmarks/results/resumen.md).
+    "busqueda_paginas": 2,
+    "busqueda_paginas_timeout_s": 1.5,
+    "busqueda_paginas_chars": 1200,
     # Modo charla («BMO, hablemos»; core/charla.py, audio/hablante.py): escucha sin wake word en
     # tramos de charla_escucha_s y se apaga solo tras charla_inactividad_s sin un turno aceptado.
     # Un turno cuenta si tiene charla_palabras_min palabras, nivel ≥ charla_nivel_min (hablas cerca
     # del micrófono) y, con perfil de voz (scripts/perfil_voz.py), parecido ≥ charla_voz_min.
     "charla_inactividad_s": 120,
     "charla_escucha_s": 15,
-    "charla_nivel_min": 0.04,
-    "charla_voz_min": 0.65,
-    "charla_palabras_min": 2,
+    # Logs 2026-12-11: el chequeo de voz rechazó 13 veces a la usuaria (parecido 0,50–0,64) y el
+    # nivel 0,04 la rechazó 9 veces hablando bajo de noche (0,025–0,039). La voz queda apagada
+    # (None); para volver a usarla, un número (antes 0,65).
+    # 0,025 tiraba frases dichas a ~1 m (0,021–0,022 en los logs del 12-dic); la usuaria no usa el
+    # modo charla con mucho ruido, así que el riesgo de que se cuele la tele es menor.
+    "charla_nivel_min": 0.018,
+    "charla_voz_min": None,
+    "charla_palabras_min": 1,
+    # Mientras piensa, busca o habla en modo charla, sigue escuchando: lo que digas se anota y se hace al
+    # terminar el turno, en orden. Lo que se parezca a lo que él dice se descarta (eco del parlante).
+    "charla_cola": True,
     "charla_memoria_turnos": 6,
     "charla_modelo_voz": "models/hablante/wespeaker_en_voxceleb_resnet34.onnx",
     "charla_perfil_voz": "models/hablante/perfil.npy",
@@ -147,12 +166,24 @@ DEFAULT_CONFIG = {
     # los últimos presencia_ausente_min minutos); si no, esperan a que vuelvas. resumen_del_dia: la
     # primera vez que apareces cada día, BMO dice lo de hoy y los pendientes.
     "recordatorios": True,
-    "recordatorios_archivo": "recordatorios.json",
+    "recordatorios_archivo": "recordatorios.db",
     # Al guardar un recordatorio, el LLM lo reescribe en una nota corta en segundo plano (el texto de las
     # regex se dice al instante y se queda si la síntesis falla).
     "recordatorios_sintetizar": True,
     "presencia_ausente_min": 5,
+    # Además de decirlo, mostrar cada recordatorio como notificación de escritorio a su hora.
+    "aviso_visual": True,
     "resumen_del_dia": True,
+    # Timbre «ding-dong» (audio/ding_dong.py, generado) antes de decir un aviso del timer o de un
+    # recordatorio. False = el tono corto de sounds/ack_sounds, como antes.
+    "aviso_ding_dong": True,
+    # Al prenderlo, la primera vez que te ve, dice lo de hoy y los pendientes (aunque ya lo hubiera dicho hoy).
+    "resumen_al_arrancar": True,
+    # Los avisos y la lista se dicen con las palabras del LLM, no literales (si la respuesta pierde una
+    # hora o un día, se dice el texto literal). Para la lista no espera: se dice en streaming.
+    "recordatorios_con_sus_palabras": False,
+    # «Recuérdame comprar leche» sin fecha ni hora: pregunta «¿Y eso para cuándo?» antes de guardarlo.
+    "recordatorios_preguntar_cuando": True,
     # Cuántos resultados pedir a DDG (search_web pide 3 fijos).
     "deep_research_search_results": 8,
     # De esos resultados, a cuántos les baja la página completa (vía
@@ -173,6 +204,8 @@ DEFAULT_CONFIG = {
     # Cabeza entrenada con tu voz (benchmarks/entrenar_wakeword.py) sobre los
     # embeddings de openWakeWord: acepta «bmo», «hey bmo» y «oye bmo». Si el
     # archivo no existe (o "") se usa el wakeword.onnx original con umbral 0.5.
+    # Una lista de archivos (p. ej. ["./models/wakeword_cabeza.npz", "./models/wakeword_oriel.npz"])
+    # escucha varias palabras a la vez, cada una con su umbral (audio/wakeword_head.DetectorVarias).
     "wake_word_head": "./models/wakeword_cabeza.npz",
     # null = los que se guardaron al entrenar (umbral 0.9, 3 fragmentos de 80 ms).
     "wake_word_threshold": None,
@@ -204,6 +237,7 @@ DEFAULT_CONFIG = {
     # "off" por defecto: con parlantes y sin cancelación de eco (aec_enabled), el vigilante oía a
     # BMO mismo y lo interrumpía solo (log real del 2026-12-02). La barra espaciadora sigue sirviendo.
     "barge_in": "off",
+    "barge_in_umbral_hablando": 0.0,
     # Tiempos del ducking: bajar el volumen, confirmar la voz y restaurarlo si no era nada (ms).
     "barge_in_duck_ms": 150,
     "barge_in_restore_ms": 800,
@@ -216,13 +250,64 @@ DEFAULT_CONFIG = {
     # Prompt compacto: system, few-shots y descripciones de tools más cortos (menos tokens, el LLM
     # genera más rápido). Apagado: hay que medir que no baje la fidelidad (benchmark_tools.py).
     "prompt_compacto": False,
-    # Memoria de largo plazo («recuerda que…», «qué sabes de mí», «olvida que…»), en memoria_larga.json.
+    # Quién sirve el modelo de texto: "ollama" o "llamacpp" (llama-server propio, llm/llamacpp.py,
+    # que guarda en disco el prompt ya procesado: el arranque en frío pasa de ~30 s a ~1 s).
+    # La visión sigue siempre en Ollama. llamacpp_modelo "" = el GGUF que Ollama ya tiene de
+    # text_model (sin duplicarlo); también acepta la ruta de un .gguf. ngl 0 = CPU (generó más
+    # rápido que la iGPU: 10-11 frente a 8,3-8,7 tok/s). cache_ram_mb: RAM para recordar prompts
+    # desplazados (p. ej. el principal tras un resumen de búsqueda; ~300 MB cada uno).
+    "llm_backend": "ollama",
+    "llamacpp_server": "./llama.cpp/build/bin/llama-server",
+    "llamacpp_modelo": "",
+    "llamacpp_puerto": 8190,
+    "llamacpp_ctx": 8192,
+    "llamacpp_ngl": 0,
+    "llamacpp_cache_ram_mb": 1024,
+    "llamacpp_cache_dir": "cache_llm",
+    # Resúmenes de búsqueda con otro modelo (ruta a un GGUF; "" = el de siempre). Va en su propio
+    # llama-server, puerto llamacpp_puerto + 4 (benchmarks/benchmark_resumen.py lo compara).
+    "resumen_modelo": "",
+    # Modelo solo para conversar (ruta a un GGUF; "" = el de siempre): cuando el router dice «sin tool».
+    # Va en su propio llama-server, puerto llamacpp_puerto + 6. Si el archivo no está o falla, conversa
+    # el de siempre. Comparación: benchmarks/benchmark_charla.py (Tiny Aya ganó el 2026-12-12).
+    "charla_modelo": "",
+    # Filtro de lo dicho por el LLM (core/estilo.py): sin «¿en qué más te ayudo?» y como mucho una
+    # pregunta por respuesta (ninguna en resúmenes y recordatorios). Bonsai 2B ignora esa regla del prompt.
+    "filtro_preguntas": True,
+    # «Encárgate de ver cuánto disco me queda» (tools/encargar.py): un modelo más grande trabaja en segundo
+    # plano con herramientas de solo lectura (core/trabajador.py) y avisa con el ding-dong. Con llama.cpp,
+    # `encargar_modelo` es la ruta del GGUF (llama-server propio en llamacpp_puerto + 5, se apaga al
+    # terminar); con Ollama, el nombre del modelo. Vacío = el modelo de texto de siempre.
+    "encargar_activo": True,
+    "encargar_modelo": "models/llm/Qwen3.5-4B-Q4_K_M.gguf",
+    "encargar_max_pasos": 6,
+    "llamacpp_hilos": 0,          # 0 = los mismos que Ollama (OLLAMA_NUM_THREAD)
+    # Router de tools afinado (FunctionGemma 270M, router_bmo/): después de los atajos y antes del LLM
+    # elige la tool y sus argumentos; si dice «sin tool», responde el LLM. Corre en otro llama-server
+    # (puerto llamacpp_puerto + 2). Se reentrena con: bash router_bmo/reentrenar.sh
+    # Página para usar el asistente desde el celular por Tailscale (remoto/servidor.py):
+    # HTTPS con certificado autofirmado, solo IPs de la red local.
+    "remoto_activo": False,
+    "remoto_puerto": 8443,
+    "remoto_pares": [],  # IPv4 opcionales para limitar aún más los dispositivos del mismo usuario.
+    "router_tools": False,
+    "router_hilos": 3,            # hilos de CPU del llama-server del router (deja CPU al TTS)
+    "router_gguf": "models/llm/router-bmo-q8_0.gguf",
+    "router_metricas": "models/llm/metricas.json",
+    # Memoria de largo plazo («recuerda que…», «qué sabes de mí», «olvida que…»), en memoria_larga.db (SQLite).
     # Apagada: con false los tools ni se registran. Los datos entran al prompt al arrancar BMO.
     "memoria_larga": False,
+    # Con la memoria larga: después de responder, en segundo plano, guarda lo que cuentas de ti
+    # (core/memoria_auto.py), y en cada turno pega a tu mensaje los N datos que vienen al caso.
+    "memoria_auto": False,
+    # Con True, el LLM reescribe el dato en tercera persona (más lento y Bonsai 2B lo hace mal); con
+    # False se guarda tu frase tal cual.
+    "memoria_auto_llm": False,
+    "memoria_buscar_n": 3,
     # Guarda los ~2 s de audio de cada activación en esta carpeta (ignorada
     # por git). Las falsas se mueven a benchmarks/wakeword/falsas/ y se
     # reentrena: así aprende de sus errores. "" = no guardar.
-    "wake_word_save_activations": "./benchmarks/wakeword/activaciones",
+    "wake_word_save_activations": "",
     # --- PHONE BRIDGE ---
     # Servidor HTTP para (a) hablarle a BMO desde el celular y (b) el
     # puente de WhatsApp (webhook de notificaciones + tool send_whatsapp).

@@ -78,10 +78,32 @@ def _apps():
     return _cache["apps"]
 
 
+# Páginas que se piden como si fueran apps: «abre Google» abría Google Maps (el .desktop más corto
+# con «google» en el nombre).
+SITIOS = {"google": "https://www.google.com", "gmail": "https://mail.google.com", "google drive": "https://drive.google.com",
+          "drive": "https://drive.google.com", "chat gpt": "https://chatgpt.com", "chatgpt": "https://chatgpt.com",
+          "gemini": "https://gemini.google.com", "github": "https://github.com", "wikipedia": "https://es.wikipedia.org"}
+# Nombres mal transcritos → el que hay que buscar («Cloud Code» es Claude: la app de escritorio trae Claude Code).
+ALIAS = {"cloud code": "claude", "clod code": "claude", "claude code": "claude", "cloud": "claude", "clod": "claude"}
+_CORTESIA = re.compile(r"\b(?:por\s+fa(?:vor)?|porfa(?:vor)?|porfis|please)\b", re.I)
+
+
+def limpiar_pedido(pedido):
+    """«por favor Google» → «Google»; «me Discord» → «Discord»; «el programa de dibujo» → «de dibujo»."""
+    pedido = _CORTESIA.sub(" ", pedido or "")
+    pedido = re.sub(r"^\W*(?:me|nos|ma)\s+", "", pedido.strip(" ,.;:!?¿¡"), flags=re.I)   # «abrir Ma Discord» = ábreme
+    pedido = re.sub(r"^(?:el|la|los|las|mi)\s+(?:programa|aplicaci[oó]n|app)?\s*", "", pedido, flags=re.I)
+    return " ".join(pedido.split()).strip(" ,.;:!?¿¡")
+
+
 def handle_abrir_app(args=None, context=None):
-    pedido = ((args or {}).get("app") or "").strip()
-    pedido = re.sub(r"^(?:el|la|los|las|mi)\s+(?:programa|aplicaci[oó]n|app)?\s*", "", pedido, flags=re.I).strip()
-    app = buscar(pedido, _apps())
+    pedido = limpiar_pedido((args or {}).get("app") or "")
+    plano = _plegar(pedido)
+    if plano in SITIOS:
+        import webbrowser
+        webbrowser.open(SITIOS[plano])
+        return f"SAY::Listo, abrí {pedido} en el navegador."
+    app = buscar(ALIAS.get(plano, pedido), _apps())
     if app is None:
         _cache["apps"] = None                     # quizá la instalaste hace poco: se relee la próxima vez
         return f"SAY::No encontré ninguna aplicación que se llame {pedido}."
@@ -103,8 +125,8 @@ register_tool(
     handle_abrir_app,
     aliases=["open_app", "launch_app", "abrir_aplicacion", "abrir_programa", "open_application"],
     # Frase completa («abre discord», «BMO, ábreme la calculadora, por favor»), no «¿cómo abro…?».
-    patterns=[r"^\W*(?:(?:oye|hey|bmo|vimo|bimo)\W+)*(?:por\s+favor\s+)?(?:[aá]bre(?:me)?|abrir|ejecuta|inicia|lanza)"
+    patterns=[r"^\W*(?:(?:oye|hey|bmo|vimo|bimo|ori[oó]n|oriel|uriel|orien|oriol)\W+)*(?:por\s+favor\s+)?(?:[aá]bre(?:me)?|abrir|ejecuta|inicia|lanza|ma)"
               # El «por favor» final va en un lookahead: si contara como texto literal, «abre youtube,
               # por favor» ganaría a la frase propia «abre youtube» por especificidad.
-              r"\s+(?P<app>[^,.?!¿¡]+?)(?=(?:\W+(?:por\s+fa(?:vor)?|porfa|bmo))*\W*$)"],
+              r"\s+(?P<app>[^,.?!¿¡]+?)(?=(?:\W+(?:por\s+fa(?:vor)?|porfa|bmo|ori[oó]n|oriel|uriel|orien|oriol))*\W*$)"],
 )

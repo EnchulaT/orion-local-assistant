@@ -52,11 +52,12 @@ def encolar_frase(ctx, frase):
             ctx.tts_queue.append(frase)
 
 
-def consumir_stream(ctx, stream, tools_arg=None, tools_conocidas=(), img_path=None, puente=None,
-                    primeras_palabras=6):
+def consumir_stream(ctx, stream, tools_arg=None, tools_conocidas=(), puente=None,
+                    primeras_palabras=6, filtro=None):
     """Recorre el stream del LLM. Devuelve (tool_calls, None) si el modelo pidió tools, o
     (None, texto_completo) si habló. Con tools activas no habla hasta cerrar la primera frase, para
-    no decir texto suelto si al final el modelo pide un tool."""
+    no decir texto suelto si al final el modelo pide un tool. `filtro` (core/estilo.FiltroFrases) decide
+    qué frases se dicen; las que no, tampoco quedan en el texto devuelto (ni en la memoria)."""
     completo = ""
     pendiente = ""
     tool_calls = []
@@ -67,7 +68,7 @@ def consumir_stream(ctx, stream, tools_arg=None, tools_conocidas=(), img_path=No
         nonlocal hablando
         ctx.thinking_sound_active.clear()
         if not hablando:
-            ctx.set_state(BotStates.SPEAKING, "Hablando...", cam_path=img_path)
+            ctx.set_state(BotStates.SPEAKING, "Hablando...")
             ctx.vista.inicio_respuesta()
             hablando = True
             if puente is not None:
@@ -75,6 +76,19 @@ def consumir_stream(ctx, stream, tools_arg=None, tools_conocidas=(), img_path=No
         for frase in frases:
             ctx.vista.respuesta(frase + separador)
             encolar_frase(ctx, frase)
+
+    def filtrar(frases):
+        nonlocal completo
+        if filtro is None:
+            return frases
+        salen = []
+        for frase in frases:
+            if filtro.pasa(frase):
+                salen.append(frase)
+            else:
+                print(f"[ESTILO] No digo: {frase.strip()!r}", flush=True)
+                completo = completo.replace(frase, "", 1)
+        return salen
 
     cortado = False
     for chunk in stream:
@@ -93,6 +107,7 @@ def consumir_stream(ctx, stream, tools_arg=None, tools_conocidas=(), img_path=No
             continue
         completo += contenido
         frases, pendiente = dividir_para_tts(pendiente + contenido, not hablando, primeras_palabras)
+        frases = filtrar(frases)
         if frases:
             decir(frases, " ")
         elif not tools_arg and not hablando:
@@ -121,11 +136,11 @@ def consumir_stream(ctx, stream, tools_arg=None, tools_conocidas=(), img_path=No
         print(f"[LLM] Respuesta cortada por num_predict; no digo el pedazo final {resto!r}.", flush=True)
         completo = completo[:len(completo) - len(pendiente)]
         resto = ""
-    if resto and not ctx.interrupted.is_set():
+    if resto and not ctx.interrupted.is_set() and filtrar([resto]):
         decir([resto], "")
 
     if not hablando and not ctx.interrupted.is_set():
-        ctx._say("...", img_path=img_path, log_as_assistant=False)
+        ctx._say("...", log_as_assistant=False)
         completo = "..."
     elif hablando:
         ctx.vista.fin_respuesta()

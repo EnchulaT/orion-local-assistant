@@ -3,10 +3,9 @@
 #
 #   ./instalar.sh                 # todo
 #   ./instalar.sh --sin-sistema   # sin paquetes del sistema (si ya los instalaste a mano)
-#   ./instalar.sh --cpu           # whisper.cpp sin Vulkan
 #
 # Pasos: paquetes del sistema (pide sudo y confirma antes) → entorno de Python (venv/) →
-# whisper.cpp compilado → modelos (scripts/descargar_modelos.sh) → modelos de Ollama →
+# modelos (scripts/descargar_modelos.sh) → modelos de Ollama →
 # acceso directo en el menú de aplicaciones.
 # Probado en Arch Linux (Omarchy, Hyprland). Debian/Ubuntu y Fedora: lista de paquetes sin probar.
 set -euo pipefail
@@ -27,8 +26,8 @@ paso() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 aviso() { printf '\033[1;33m[!] %s\033[0m\n' "$*"; }
 
 # --- 1. Paquetes del sistema ----------------------------------------------------------------
-# Python con tkinter y venv, compilador + cmake (whisper.cpp), ffmpeg y aplay (audio), PortAudio
-# (micrófono), Vulkan + glslc (whisper.cpp en la GPU integrada), GTK3 + WebKit2 4.1 + PyGObject
+# Python con tkinter y venv, compilador + cmake, ffmpeg y aplay (audio), PortAudio
+# (micrófono), Vulkan + glslc, GTK3 + WebKit2 4.1 + PyGObject
 # (la cara de BMO, con el Python del sistema) y pactl (cancelación de eco).
 if [[ $SISTEMA == 1 ]]; then
     paso "Paquetes del sistema"
@@ -65,50 +64,22 @@ venv/bin/pip install -q -r requirements.txt -r requirements-dev.txt
 venv/bin/python -c "import tkinter, sounddevice, onnxruntime, sherpa_onnx, piper" \
     && echo "[OK] Paquetes de Python listos."
 
-# --- 3. whisper.cpp ------------------------------------------------------------------------
-paso "whisper.cpp (STT de respaldo)"
-if [[ -x whisper.cpp/build/bin/whisper-server && -x whisper.cpp/build/bin/whisper-cli ]]; then
-    echo "[OK] whisper.cpp ya está compilado."
-else
-    if [[ ! -f whisper.cpp/CMakeLists.txt ]]; then
-        ETIQUETA=$(git ls-remote --tags --refs --sort=-v:refname https://github.com/ggml-org/whisper.cpp 'v*' \
-                   | head -1 | sed 's#.*/##')
-        echo "Clonando whisper.cpp $ETIQUETA"
-        mkdir -p whisper.cpp
-        git clone -q --depth 1 --branch "$ETIQUETA" https://github.com/ggml-org/whisper.cpp whisper.cpp.tmp
-        cp -a whisper.cpp.tmp/. whisper.cpp/ && rm -rf whisper.cpp.tmp   # whisper.cpp/models puede existir ya
-    fi
-    if [[ $VULKAN == auto ]]; then
-        if command -v glslc >/dev/null && { command -v vulkaninfo >/dev/null || ls /usr/share/vulkan/icd.d/*.json >/dev/null 2>&1; }; then
-            VULKAN=1
-        else
-            VULKAN=0
-        fi
-    fi
-    echo "Compilando (Vulkan: $VULKAN). Tarda unos minutos."
-    cmake -S whisper.cpp -B whisper.cpp/build -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=$([[ $VULKAN == 1 ]] && echo ON || echo OFF) >/dev/null
-    cmake --build whisper.cpp/build -j"$(nproc)" --target whisper-server whisper-cli >/dev/null
-    echo "[OK] whisper.cpp compilado."
-fi
-
 # --- 4. Modelos ------------------------------------------------------------------------------
 paso "Modelos (VAD, fin de turno, STT, voz)"
 bash scripts/descargar_modelos.sh
 
 # --- 5. Ollama ----------------------------------------------------------------------------
 paso "Ollama (el cerebro)"
-LLM=$(venv/bin/python -c "from core.config import load_config; c = load_config(); print(c['text_model'], c['vision_model'])")
-read -r TEXTO VISION <<< "$LLM"
+LLM=$(venv/bin/python -c "from core.config import load_config; c = load_config(); print(c['text_model'])")
+TEXTO="$LLM"
 if ! command -v ollama >/dev/null; then
     aviso "Falta Ollama. Instálalo (Arch: sudo pacman -S ollama-vulkan | otras: https://ollama.com/download)"
-    aviso "y luego: ollama pull $TEXTO   (y, para la cámara, ollama pull $VISION)"
+    aviso "y luego: ollama pull $TEXTO"
 else
     if ! curl -s -m 2 http://127.0.0.1:11434/api/version >/dev/null; then
         (nohup ollama serve >/dev/null 2>&1 &) ; sleep 3
     fi
     ollama pull "$TEXTO"
-    read -r -p "¿Bajar también el modelo de visión ($VISION, ~1,7 GB, para «mira esto»)? [s/N] " r || r=n
-    [[ "$r" =~ ^[Ss] ]] && ollama pull "$VISION"
 fi
 
 # --- 6. Acceso directo y configuración local -----------------------------------------------
@@ -117,15 +88,15 @@ mkdir -p "$HOME/.local/share/applications"
 cat > "$HOME/.local/share/applications/bmo.desktop" <<E
 [Desktop Entry]
 Type=Application
-Name=BMO
+Name=Asistente
 Comment=Asistente de voz local
 Exec=$RAIZ/start_agent.sh
 Path=$RAIZ
-Icon=$RAIZ/faces/idle/idle_0.png
+Icon=audio-input-microphone
 Terminal=true
 Categories=Utility;
 E
-echo "[OK] BMO aparece en el menú de aplicaciones."
+echo "[OK] El asistente aparece en el menú de aplicaciones."
 [[ -f config.local.json ]] || echo '{}' > config.local.json
 
 paso "Comprobación"
@@ -134,7 +105,7 @@ venv/bin/python -m pytest tests -q 2>&1 | tail -1
 
 cat <<E
 
-Listo. Para hablar con BMO:   ./start_agent.sh
-  - Despiértalo diciendo «BMO» (o con el atajo de la cara / la tecla de la ventana).
+Listo. Para hablar con el asistente:   ./start_agent.sh
+  - Despiértalo diciendo «BMO» (o con el atajo SUPER+ALT+B).
   - Lo de tu máquina (micrófono, IP de la TV...) va en config.local.json (ver README).
 E

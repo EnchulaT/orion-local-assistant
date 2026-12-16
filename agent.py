@@ -8,6 +8,7 @@ faulthandler.enable()  # si el proceso muere por una señal (segfault), deja la 
 import atexit
 import math
 import os
+import re
 import threading
 import time
 import tkinter as tk
@@ -15,12 +16,13 @@ import traceback
 import warnings
 
 import ollama
+import audio  # noqa: F401  (antes que sounddevice: apaga el cliente JACK de PortAudio, audio/__init__.py)
 import sounddevice as sd
 
 warnings.filterwarnings("ignore", category=RuntimeWarning, module="ddgs")
 
 import tools
-from tools.web_search import extract_deep_research_query, extract_youtube_query
+from tools.web_search import dijo_no_encontre, extract_deep_research_query, extract_youtube_query, titulares
 from audio.transcripcion import Transcriptor
 from core.corpus_turnos import guardar_turno
 import audio.fast_wakeword as wakeword
@@ -30,14 +32,16 @@ from audio.bus import AudioBus
 from audio.endpointing import EnergyEndpointer, cargar_endpointer_vad, FRAME_MS
 from audio.vad import SileroVAD
 from audio.barge_in import BargeInWatcher
-from core.turnos import (MSG_CONFIRMACION_VENCIDA, BargeInDecider, BuzonAvisos, Confirmacion, PreguntaAbierta,
-                         elegir_disparador, elegir_frase_puente, preroll_para, texto_para_memoria)
+from core.turnos import (MSG_CONFIRMACION_VENCIDA, MSG_ORDEN_NO_ENTENDIDA, BargeInDecider, BuzonAvisos, Confirmacion,
+                         PreguntaAbierta, elegir_disparador, elegir_frase_puente, parece_orden, preroll_para,
+                         texto_para_memoria)
 from core.charla import ModoCharla
+from core.estilo import FiltroFrases
 from audio.frases_cache import FRASES_BUSQUEDA, FRASES_PUENTE
 import audio.fast_recorder as recorder
 import audio.fast_tts as fast_tts
-from core import pantalla
-from core.camara import Camara
+from core import bitacora, memoria_auto, memoria_larga
+from core.permisos import Permisos, SISTEMA
 from core.config import aplicar_aec, load_config
 
 from core.alucinaciones import es_basura
@@ -45,15 +49,15 @@ from core.latency import TurnLatency, marcar
 from core.state import BotStates
 from core.timing import step_timer
 from audio.device_utils import resolve_input_device
-from cara.cliente import CaraBMO
 from cara.control import ServidorControl
-from gui.ventana_tk import VistaTk
-from llm.client import ollama_chat_safe
+from gui.vista_consola import VistaConsola
+from llm import llamacpp
+from llm.client import configurar as configurar_llm, ollama_chat_safe
+from llm.router_fg import RouterFG
 from llm.contexto import preparar_llm
-from llm.modelos import aviso_modelo_ausente, es_modelo_ausente, modelo_instalado
-from llm.opciones import (OLLAMA_OPTIONS_CHAT, OLLAMA_OPTIONS_DEEP_RESEARCH, OLLAMA_OPTIONS_ROUTE,
-                           OLLAMA_OPTIONS_VISION)
-from llm.prompts import mensajes_resumen
+from llm.modelos import aviso_modelo_ausente, es_modelo_ausente
+from llm.opciones import OLLAMA_OPTIONS_CHAT, OLLAMA_OPTIONS_DEEP_RESEARCH, OLLAMA_OPTIONS_ROUTE
+from llm.prompts import PROMPT_CHARLA, mensajes_resumen
 from llm.stream_hablado import PuenteHablado, consumir_stream, encolar_frase
 from llm.memory import load_chat_history, save_chat_history, contexto_reciente
 from tools.resultados import interpretar as interpretar_resultado
@@ -63,11 +67,9 @@ from tools.resultados import interpretar as interpretar_resultado
 # =========================================================================
 
 MEMORY_FILE = "memory.json"
-BMO_IMAGE_FILE = "current_image.jpg"
 WAKE_WORD_MODEL = "./wakeword.onnx"     # modelo original (inglés, «hey bmo»): respaldo
 WAKE_WORD_THRESHOLD = 0.5
 
-greeting_sounds_dir = "sounds/greeting_sounds"
 ack_sounds_dir = "sounds/ack_sounds"
 thinking_sounds_dir = "sounds/thinking_sounds"
 
@@ -75,7 +77,12 @@ thinking_sounds_dir = "sounds/thinking_sounds"
 # del usuario y el system prompt) lo hace preparar() al arrancar, no al importar este módulo.
 CURRENT_CONFIG = load_config()
 TEXT_MODEL = CURRENT_CONFIG["text_model"]
-VISION_MODEL = CURRENT_CONFIG["vision_model"]
+# Resúmenes de búsqueda: otro GGUF en su propio llama-server (llm/llamacpp.servidor_resumen), o el de siempre.
+RESUMEN_MODEL = CURRENT_CONFIG["resumen_modelo"] or TEXT_MODEL
+# La charla (router: «sin tool») la contesta otro modelo si hay uno y está el archivo (core/config.py).
+CHARLA_MODEL = (CURRENT_CONFIG["charla_modelo"]
+                if CURRENT_CONFIG["charla_modelo"] and CURRENT_CONFIG["llm_backend"] == "llamacpp"
+                and os.path.isfile(CURRENT_CONFIG["charla_modelo"]) else TEXT_MODEL)
 INPUT_DEVICE_NAME = None
 TOOLS, TOOL_FEW_SHOT, SYSTEM_PROMPT = [], [], ""
 
@@ -95,23 +102,12 @@ def avisar_si_no_hay_tools(model_name):
         print("=" * 70, flush=True)
 
 
-def avisar_si_falta_vision(model_name):
-    """Avisa al arrancar si el modelo de visión no está instalado (si Ollama no responde, calla)."""
-    try:
-        instalados = [m.model for m in ollama.list().models]
-    except Exception:
-        return
-    if not modelo_instalado(model_name, instalados):
-        print(f"[VISION] El modelo de visión '{model_name}' no está instalado: la cámara no "
-              f"funcionará. Instálalo con: ollama pull {model_name}", flush=True)
-
-
 def preparar():
     """Arranque: cancelación de eco, avisos de modelos, micrófono, tools y system prompt."""
     global INPUT_DEVICE_NAME, TOOLS, TOOL_FEW_SHOT, SYSTEM_PROMPT
     aplicar_aec(CURRENT_CONFIG)   # antes de abrir cualquier stream de audio
-    avisar_si_no_hay_tools(TEXT_MODEL)
-    avisar_si_falta_vision(VISION_MODEL)
+    if CURRENT_CONFIG["llm_backend"] == "ollama":
+        avisar_si_no_hay_tools(TEXT_MODEL)
     INPUT_DEVICE_NAME = resolve_input_device(CURRENT_CONFIG)
     if INPUT_DEVICE_NAME is not None:
         try:
@@ -120,21 +116,36 @@ def preparar():
         except Exception:
             print(f"[AUDIO] Using input device index: {INPUT_DEVICE_NAME}", flush=True)
     TOOLS, TOOL_FEW_SHOT, SYSTEM_PROMPT = preparar_llm(CURRENT_CONFIG)
+    configurar_llm(CURRENT_CONFIG)
 
 
 # =========================================================================
 # 2. GUI CLASS
 # =========================================================================
 
+class _CtxCola:
+    """El agente visto por la grabación de la cola: sin latencia del turno y sin el tono de «te oí»
+    (sonaría con cada eco del parlante; el tono va solo si la frase se anota)."""
+    turn_latency = None
+
+    def __init__(self, agente):
+        self._agente = agente
+
+    def __getattr__(self, nombre):
+        return getattr(self._agente, nombre)
+
+    def get_random_sound(self, directorio):
+        return None
+
+
 class BotGUI:
-    vista = None     # CaraBMO o VistaTk: a dónde va el estado y el texto (ver _iniciar_vista)
+    vista = None     # a dónde va el estado y el texto (por ahora VistaConsola, sin interfaz)
     control = None   # ServidorControl de los atajos de teclado
     recordatorios = None   # tools.recordatorios.Vigilante (dice los recordatorios cuando tocan)
-    cara_escondida = False   # «BMO, desaparece»: la cara solo sale mientras le hablas
 
     def __init__(self, master):
         self.master = master
-        master.title("BMO")
+        master.title("Orión")
         master.bind('<Escape>', lambda event=None: self.safe_exit())
         # Inputs
         master.bind('<Return>', self.handle_ptt_toggle)
@@ -147,6 +158,7 @@ class BotGUI:
         
         self.permanent_memory = self.load_chat_history()
         self.session_memory = []
+        self.contexto_agenda = None
         self.thinking_sound_active = threading.Event()
         
         self.last_ptt_time = 0 
@@ -172,18 +184,19 @@ class BotGUI:
         self.current_audio_process = None 
         self.exiting = False
 
-        # whisper-server persistente (audio.stt_whisper): lo levanta warm_up_logic(); mientras
-        # tanto transcribe() cae a whisper-cli por turno.
         self.config = CURRENT_CONFIG
-        # whisper siempre (respaldo y confirmaciones); Parakeet o Nemotron según stt_engine, que se
-        # cargan en warm_up_logic, fuera del hilo de la GUI.
+        self.permisos = Permisos(self.config)
+        self.acciones = []
+        self.tablero = None
+        self.trabajos = None
+        self._lock_remoto = threading.RLock()
+        # Nemotron (o Parakeet) según stt_engine; se carga en warm_up_logic, fuera del hilo de la GUI.
         self.transcriptor = Transcriptor(CURRENT_CONFIG)
-        self.stt = self.transcriptor.whisper
+        self.router = None      # router de tools afinado (llm/router_fg.py), si "router_tools"
         # Bus de audio compartido: lo abre warm_up_logic() (_iniciar_bus_audio).
         self.audio_bus = None
         self.wake_feeder = None
 
-        self.camara = Camara(rotacion=CURRENT_CONFIG["camera_rotation"], archivo=BMO_IMAGE_FILE)
 
         # Apagar / reiniciar / suspender esperan un «sí» (ver core.turnos.Confirmacion).
         self.confirmacion = Confirmacion()
@@ -221,25 +234,24 @@ class BotGUI:
         self.master.after(250, self._latido)
 
     def _iniciar_vista(self):
-        """Interfaz "cara": ventanita aparte + atajos por socket, y la raíz de tkinter queda oculta
-        (su bucle sigue: todo el agente usa master.after). Con "tk", o si la cara no arranca, la
-        ventana tkinter clásica."""
-        if CURRENT_CONFIG["interfaz"] == "cara":
-            cara = CaraBMO()
-            if cara.iniciar():
-                self.vista = cara
-                self.master.withdraw()
-                try:
-                    self.control = ServidorControl({
-                        "ptt": lambda: self.master.after(0, self.handle_ptt_toggle),
-                        "interrumpir": lambda: self.master.after(0, self.handle_speaking_interrupt),
-                        "esconder": cara.alternar_escondida,
-                    }).iniciar()
-                except OSError as e:
-                    print(f"[CONTROL] Sin atajos de teclado: {e}", flush=True)
-                return
-            print("[CARA] Se usa la ventana tkinter.", flush=True)
-        self.vista = VistaTk(self.master, fullscreen=bool(CURRENT_CONFIG["fullscreen"]), al_salir=self.safe_exit)
+        """La culebrita (ui/, "interfaz": "culebrita") o solo la consola. La raíz de tkinter queda
+        oculta (su bucle sigue: todo el agente usa master.after) y los atajos de teclado van por socket."""
+        self.vista = VistaConsola()
+        if CURRENT_CONFIG["interfaz"] in ("orion", "culebrita"):
+            from ui.vista_culebrita import VistaCulebrita
+            culebrita = VistaCulebrita(orion=CURRENT_CONFIG["interfaz"] == "orion")
+            if culebrita.iniciar():
+                self.vista = culebrita
+            else:
+                print("[VISTA] No arrancó la ventana. Sigo en la consola.", flush=True)
+        self.master.withdraw()
+        try:
+            self.control = ServidorControl({
+                "ptt": lambda: self.master.after(0, self.handle_ptt_toggle),
+                "interrumpir": lambda: self.master.after(0, self.handle_speaking_interrupt),
+            }).iniciar()
+        except OSError as e:
+            print(f"[CONTROL] Sin atajos de teclado: {e}", flush=True)
 
     # --- HELPERS ---
 
@@ -254,6 +266,12 @@ class BotGUI:
         # hilo mientras el otro está bloqueado en stream.read() causa un segfault
         # (condición de carrera a nivel de PortAudio/C). El sd.stop() de abajo queda
         # solo como red de seguridad.
+        if self.tablero is not None:
+            self.tablero.detener()
+        if self.trabajos is not None:
+            self.trabajos.parar()
+        if self.recordatorios is not None:
+            self.recordatorios.parar()
         if self.barge_watcher is not None:
             self.barge_watcher.stop()
         if self.audio_bus is not None:
@@ -270,7 +288,6 @@ class BotGUI:
             except Exception:
                 pass
 
-        self.stt.stop_server()
         fast_tts.shutdown()
 
         self.recording_active.clear()
@@ -285,9 +302,15 @@ class BotGUI:
             self.vista.cerrar()
 
         try:
-            ollama.generate(model=TEXT_MODEL, prompt="", keep_alive=0)
+            if CURRENT_CONFIG["llm_backend"] == "ollama":
+                ollama.generate(model=TEXT_MODEL, prompt="", keep_alive=0)
         except Exception:
             pass
+        llamacpp.detener()
+        if self.remoto is not None:
+            self.remoto.detener()
+        if getattr(self, "router", None) is not None:
+            self.router.detener()
         try:
             sd.stop()
         except Exception:
@@ -363,16 +386,55 @@ class BotGUI:
     # 3. ACTION ROUTER
     # =========================================================================
     
+    def _registrar_accion(self, nombre, args, permiso, resultado):
+        accion = {"nombre": nombre, "args": args, "permiso": permiso, "resultado": resultado}
+        self.acciones.append(accion)
+        if permiso in ("denegado", "sin internet"):
+            self._cancelada = True
+        return accion
+
+    def confirmar_en_pantalla(self, nombre, args):
+        permiso = self.permisos.pedir(nombre, args)
+        self._registrar_accion(nombre, args, permiso, "autorizado" if permiso == "pantalla" else "cancelado")
+        return permiso == "pantalla"
+
     def execute_action_and_get_result(self, tool_name, args=None):
-        """Ejecuta un tool; las búsquedas y los timers además se muestran en la vista."""
+        """La misma autorización para atajos, router, modelo y teléfono."""
         nombre = tools.nombre_canonico(tool_name)
+        args = args or {}
+        permiso = self.permisos.decidir(nombre, args)
+        accion = self._registrar_accion(nombre, args, permiso, "pendiente")
+        if permiso in ("denegado", "sin internet"):
+            accion["resultado"] = "cancelado"
+            return ("SAY::Las consultas de internet están desactivadas." if permiso == "sin internet"
+                    else "SAY::No recibí confirmación en pantalla. Cancelé la acción.")
+        inicio = time.monotonic()
+        try:
+            resultado = self._ejecutar(nombre, args)
+            # No duplicar correos, eventos ni contenido web en el historial de acciones.
+            codigo = str(resultado).partition("::")[0]
+            accion["resultado"] = codigo if codigo.isupper() and len(codigo) < 40 else "respuesta"
+            if (codigo.endswith("_ERROR") or codigo == "INVALID_ACTION" or
+                    str(resultado).startswith(("SAY::No pude", "SAY::No entendí", "SAY::No sé dónde",
+                                                "SAY::Algo falló", "SAY::Mandé la señal de encendido",
+                                                "SAY::La tele está apagada", "SAY::La tele no confirmó"))):
+                self._fallo = True
+                accion["resultado"] = "error"
+            return resultado
+        except Exception:
+            accion["resultado"] = "error"
+            raise
+        finally:
+            accion["ms"] = round((time.monotonic() - inicio) * 1000)
+
+    def _ejecutar(self, nombre, args):
         busca = nombre in ("search_web", "deep_research")
         if busca:
             self.vista.buscar((args or {}).get("query") or "")
             if nombre == "search_web" and CURRENT_CONFIG["aviso_busqueda"]:
                 self._avisar_busqueda()
         try:
-            resultado = tools.execute_tool(tool_name, args=args, context=self)
+            resultado = tools.execute_tool(nombre, args=args, context=self)
         finally:
             if busca:
                 self.vista.fin_busqueda()
@@ -392,8 +454,9 @@ class BotGUI:
             
             while True:
                 # Fin del turno anterior: los avisos que llegaron mientras tanto (timer) se dicen ya.
-                if self.avisos.terminar_turno():
-                    self.wait_for_tts()
+                with self._lock_remoto:
+                    if self.avisos.terminar_turno():
+                        self.wait_for_tts()
                 # Una pregunta sin contestar se descarta aquí: si no, secuestraba la orden siguiente
                 # (sin relación) como si fuera una respuesta tardía.
                 if self.confirmacion.vencida():
@@ -405,7 +468,7 @@ class BotGUI:
                     self.pregunta.descartar()
                 if self.charla.vencida():
                     self.charla.desactivar()
-                    self._say("Me quedo callado. Dime BMO cuando me necesites.", log_as_assistant=False)
+                    self._say("Me quedo callado. Llámame cuando me necesites.", log_as_assistant=False)
                     self._cerrar_turno()
                     continue
 
@@ -435,130 +498,150 @@ class BotGUI:
                     trigger_source = "FOLLOW"
                 else:
                     self._hubo_respuesta = False
-                    if self.cara_escondida:
-                        self.vista.esconder(True)
                     trigger_source = self.detect_wake_word_or_ptt()
                     if trigger_source == "EXIT" or self.exiting:
                         break
-                    if self.cara_escondida:
-                        self.vista.esconder(False)      # lo llamaste: sale mientras te atiende
                     if self.interrupted.is_set():
                         self.interrupted.clear()
                         self.set_state(BotStates.IDLE, "Reiniciando...")
                         continue
 
-                self.avisos.empezar_turno()
-                if self.recordatorios:
-                    self.recordatorios.usuario_hablo()
-                if trigger_source == "CONFIRM":
-                    self.set_state(BotStates.LISTENING, f"¡Confirma! (~{self.confirmacion.segundos_restantes()}s)")
-                elif trigger_source == "CHARLA":
-                    self.set_state(BotStates.LISTENING, "Charlando...")
-                elif trigger_source in ("FOLLOW", "PREGUNTA"):
-                    self.set_state(BotStates.LISTENING, "Te sigo escuchando...")
-                else:
-                    self.set_state(BotStates.LISTENING, "¡Te escucho!")
-                
-                self.turn_latency = TurnLatency()
-                self.dicho_en_turno = []
-                self.tts_gain = 1.0
-                audio_file = None
-                if trigger_source == "PTT":
-                    audio_file = self.record_voice_ptt()
-                else:
-                    if trigger_source == "CONFIRM":
-                        no_speech_timeout = float(self.confirmacion.ventana_s)
-                    elif trigger_source == "PREGUNTA":
-                        no_speech_timeout = self.pregunta.ventana_s
-                    elif trigger_source == "CHARLA":
-                        no_speech_timeout = float(CURRENT_CONFIG["charla_escucha_s"])
-                    elif trigger_source == "FOLLOW":
-                        no_speech_timeout = float(CURRENT_CONFIG["follow_up_seconds"])  # > 0: si no, no habría FOLLOW
-                    else:
-                        no_speech_timeout = float(CURRENT_CONFIG["no_speech_timeout"])
-                    preroll_s = preroll_para(trigger_source, motivo_barge, self._barge_confirm_ms())
-                    audio_file = self.record_voice_adaptive(
-                        no_speech_timeout=no_speech_timeout, preroll_s=preroll_s)
-                if trigger_source == "BARGE":
-                    # Antes se bajaba la bandera al instante y la frase que sonaba seguía
-                    # hasta el final (7,9 s en un log real), encima de lo que decía el usuario.
-                    self._esperar_tts_callado(2.0)
-                    self.interrupted.clear()
-                
-                if not audio_file and trigger_source == "CHARLA":
-                    self.turn_latency = None
-                    continue            # nadie habló: se sigue escuchando hasta charla_inactividad_s
-                if not audio_file and trigger_source == "PREGUNTA":
-                    self.pregunta.descartar()
-                if not audio_file: 
-                    self.set_state(BotStates.IDLE, "No escuché nada.")
-                    self._hubo_respuesta = False
-                    self.turn_latency = None
-                    continue
-                
-                # En un turno de confirmación, sesga whisper hacia el
-                # vocabulario pequeño que realmente esperamos (sí/no/etc.)
-                # en vez del stt_initial_prompt genérico de config.json.
-                # Los clips de 1 palabra son el peor caso para STT (sin
-                # contexto para desambiguar) -- así fue como un "sí" claro
-                # se transcribió como "C." en pruebas reales.
-                confirm_prompt = (
-                    "sí, no, confirmo, cancela, dale, hazlo"
-                    if trigger_source == "CONFIRM" else None
-                )
-                if trigger_source in ("WAKE", "BARGE") and CURRENT_CONFIG["voz_puerta_min"] is not None:
-                    if not self._aceptar_voz_puerta(audio_file):
-                        self.transcriptor.descartar_oyente()
-                        self.set_state(BotStates.IDLE, "")
-                        self.turn_latency = None
-                        continue
-                user_text = self.transcriptor.transcribir(audio_file, prompt_confirmacion=confirm_prompt)
-                marcar(self, "stt_listo")
-                if trigger_source == "CHARLA" and not self._aceptar_en_charla(audio_file, user_text):
-                    self.turn_latency = None
-                    continue
-                if not user_text or es_basura(user_text):
-                    self.set_state(BotStates.IDLE, "No entendí eso.")
-                    self._hubo_respuesta = False
-                    self.turn_latency = None
-                    continue
-                if trigger_source != "CONFIRM" and CURRENT_CONFIG["guardar_turnos_dir"]:
-                    guardar_turno(CURRENT_CONFIG["guardar_turnos_dir"], audio_file, user_text,
-                                  self.transcriptor.ultimo_motor or "desconocido")
-                
-                self.vista.texto_usuario(user_text)
-                self.interrupted.clear()
-                self.chat_and_respond(user_text, img_path=None)
-                self._hubo_respuesta = True
-                self.wait_for_tts()
-                if self.interrupted.is_set() or (
-                    self.barge_watcher is not None and self.barge_watcher.evento.is_set()
-                ):
-                    self._ajustar_memoria_por_interrupcion()
-                if self.turn_latency is not None:
-                    print(self.turn_latency.linea_log(), flush=True)
-                self.turn_latency = None
-                    
+                with self._lock_remoto:
+                    self._procesar_disparo(trigger_source, motivo_barge)
         except Exception as e:
             traceback.print_exc()
             self.set_state(BotStates.ERROR, f"Error fatal: {str(e)[:40]}")
 
+    def _iniciar_medicion(self, origen):
+        self.permisos.iniciar(origen)
+        self._disparo_turno = None
+        if origen == "WAKE" and self.wake_feeder:
+            self._disparo_turno = self.wake_feeder.disparo
+        elif origen == "BARGE" and self.barge_watcher and self.barge_watcher.motivo == "wakeword":
+            # El detector asigna un diccionario nuevo en cada activación.
+            self._disparo_turno = self.barge_watcher.wake_feeder.disparo
+        self.acciones = []
+        self._cancelada = self._fallo = False
+        self.turn_latency = TurnLatency()
+        marcar(self, "inicio")
+
+    def _cerrar_medicion(self, estado, texto=None):
+        lat = self.turn_latency
+        origen = self.permisos.origen
+        self.permisos.iniciar("sin identificar")
+        self.turn_latency = None
+        if lat is None:
+            return
+        lat.mark("fin")
+        if self._fallo or self._cancelada:
+            estado = "error" if self._fallo else "cancelado"
+        print(lat.linea_log(), flush=True)
+        if CURRENT_CONFIG["turnos_jsonl"]:
+            disparo = self._disparo_turno
+            motor = self.transcriptor.ultimo_motor if origen != "REMOTO" and "stt_listo" in lat.deltas_ms() else None
+            dato = bitacora.registro(lat, origen, texto, motor, estado, self.acciones, disparo)
+            bitacora.guardar(CURRENT_CONFIG["turnos_jsonl"], dato)
+
+    def _procesar_disparo(self, trigger_source, motivo_barge):
+        self.avisos.empezar_turno()
+        if trigger_source == "CONFIRM":
+            self.set_state(BotStates.LISTENING, f"¡Confirma! (~{self.confirmacion.segundos_restantes()}s)")
+        elif trigger_source == "CHARLA":
+            self.set_state(BotStates.LISTENING, "Charlando...")
+        elif trigger_source in ("FOLLOW", "PREGUNTA"):
+            self.set_state(BotStates.LISTENING, "Te sigo escuchando...")
+        else:
+            self.set_state(BotStates.LISTENING, "¡Te escucho!")
+
+        self._iniciar_medicion(trigger_source)
+        self.dicho_en_turno = []
+        self.tts_gain = 1.0
+        audio_file = None
+        if trigger_source == "PTT":
+            audio_file = self.record_voice_ptt()
+        else:
+            if trigger_source == "CONFIRM":
+                no_speech_timeout = float(self.confirmacion.ventana_s)
+            elif trigger_source == "PREGUNTA":
+                no_speech_timeout = self.pregunta.ventana_s
+            elif trigger_source == "CHARLA":
+                no_speech_timeout = float(CURRENT_CONFIG["charla_escucha_s"])
+            elif trigger_source == "FOLLOW":
+                no_speech_timeout = float(CURRENT_CONFIG["follow_up_seconds"])  # > 0: si no, no habría FOLLOW
+            else:
+                no_speech_timeout = float(CURRENT_CONFIG["no_speech_timeout"])
+            preroll_s = preroll_para(trigger_source, motivo_barge, self._barge_confirm_ms())
+            audio_file = self.record_voice_adaptive(
+                no_speech_timeout=no_speech_timeout, preroll_s=preroll_s)
+        if trigger_source == "BARGE":
+            # Antes se bajaba la bandera al instante y la frase que sonaba seguía
+            # hasta el final (7,9 s en un log real), encima de lo que decía el usuario.
+            self._esperar_tts_callado(2.0)
+            self.interrupted.clear()
+
+        if not audio_file and trigger_source == "CHARLA":
+            self._cerrar_medicion("silencio")
+            return            # nadie habló: se sigue escuchando hasta charla_inactividad_s
+        if not audio_file and trigger_source == "PREGUNTA":
+            self.pregunta.descartar()
+        if not audio_file:
+            self.set_state(BotStates.IDLE, "No escuché nada.")
+            self._hubo_respuesta = False
+            self._cerrar_medicion("sin voz")
+            return
+
+        if trigger_source in ("WAKE", "BARGE") and CURRENT_CONFIG["voz_puerta_min"] is not None:
+            if not self._aceptar_voz_puerta(audio_file):
+                self.transcriptor.descartar_oyente()
+                self.set_state(BotStates.IDLE, "")
+                self._cerrar_medicion("voz rechazada")
+                return
+        marcar(self, "stt_cierre")
+        user_text = self.transcriptor.transcribir(audio_file)
+        marcar(self, "stt_listo")
+        if trigger_source == "CHARLA" and not self._aceptar_en_charla(audio_file, user_text):
+            self._cerrar_medicion("charla ignorada")
+            return
+        if not user_text or es_basura(user_text):
+            self.set_state(BotStates.IDLE, "No entendí eso.")
+            self._hubo_respuesta = False
+            self._cerrar_medicion("sin transcripción útil")
+            return
+        if self.recordatorios:
+            # «La próxima vez que hable contigo» espera a una voz aceptada, no al wake word ni a
+            # un turno vacío, rechazado por la puerta de voz o descartado por el filtro de charla.
+            self.recordatorios.usuario_hablo()
+        if trigger_source != "CONFIRM" and CURRENT_CONFIG["guardar_turnos_dir"]:
+            guardar_turno(CURRENT_CONFIG["guardar_turnos_dir"], audio_file, user_text,
+                          self.transcriptor.ultimo_motor or "desconocido")
+
+        # En modo charla, lo que digas mientras piensa, busca o habla se anota en una cola y se
+        # hace al terminar, en orden (audio/oyente_cola.py).
+        self.permisos.iniciar(trigger_source, audio_file)
+        pendientes = [user_text]
+        while pendientes:
+            texto_turno = pendientes.pop(0)
+            if self.turn_latency is None:
+                self._iniciar_medicion("COLA")
+                print(f"[COLA] Ahora: «{texto_turno}»", flush=True)
+                self.dicho_en_turno = []
+            self.vista.texto_usuario(texto_turno)
+            self.interrupted.clear()
+            oyente = self._iniciar_oyente_cola()
+            self.chat_and_respond(texto_turno)
+            self._hubo_respuesta = True
+            self.wait_for_tts()
+            if oyente is not None:
+                pendientes += oyente.parar()
+            if self.interrupted.is_set() or (
+                self.barge_watcher is not None and self.barge_watcher.evento.is_set()
+            ):
+                self._ajustar_memoria_por_interrupcion()
+            self._cerrar_medicion("interrumpido" if self.interrupted.is_set() else "completo", texto_turno)
+
     def warm_up_logic(self):
         self.set_state(BotStates.WARMUP, "Calentando el cerebro...")
 
-        # El arranque de whisper-server (hasta WHISPER_SERVER_STARTUP_TIMEOUT,
-        # sobre todo compilando shaders Vulkan la primera vez) y el warmup de
-        # Ollama (hasta ~35s en frío, ver [TIMING] en logs reales) son dos
-        # procesos completamente independientes -- uno habla con el server de
-        # whisper.cpp, el otro con el server de Ollama. Antes se esperaban en
-        # serie (uno después del otro), pagando la SUMA de ambos peores casos
-        # (hasta ~80s) antes de que el agente pudiera escuchar. No hay ninguna
-        # dependencia entre ellos, así que whisper-server arranca en un hilo
-        # de fondo mientras el hilo principal hace la llamada de warmup a
-        # Ollama, y se hace join() antes de seguir -- la espera total pasa a
-        # ser max(a, b) en vez de a + b.
-        whisper_thread = threading.Thread(target=self.stt.start_server, daemon=True)
-        whisper_thread.start()
         piper_thread = threading.Thread(target=fast_tts.warm_up, args=(CURRENT_CONFIG,), daemon=True)
         piper_thread.start()
 
@@ -570,10 +653,7 @@ class BotGUI:
             # shaders/kernels de la PRIMERA llamada real para la primera
             # pregunta del usuario: 35-36s medidos en logs [TIMING] reales
             # (dos sesiones distintas), contra 1.6-3.4s en todas las
-            # llamadas siguientes -- el mismo fenómeno de "primer load" que
-            # ya documentamos para whisper-server (ver
-            # WHISPER_SERVER_STARTUP_TIMEOUT más arriba), pero sin cubrirlo
-            # aquí.
+            # llamadas siguientes.
             #
             # Fix: calentar con una llamada REPRESENTATIVA de la real --
             # mismo system prompt + TOOL_FEW_SHOT + tools=TOOLS + las
@@ -587,26 +667,135 @@ class BotGUI:
                 *TOOL_FEW_SHOT,
                 {"role": "user", "content": "Hola"},
             ]
-            with step_timer(f"Warmup LLM, llamada real (tools, {TEXT_MODEL})"):
-                ollama_chat_safe(
-                    model=TEXT_MODEL,
-                    messages=warmup_messages,
-                    tools=TOOLS,
-                    stream=False,
-                    options=OLLAMA_OPTIONS_ROUTE,
-                )
+            if CURRENT_CONFIG["llm_backend"] == "llamacpp":
+                # llama-server: restaura del disco el prompt ya procesado (o lo procesa y lo guarda).
+                with step_timer(f"Warmup LLM, llama-server ({TEXT_MODEL})"):
+                    r = llamacpp.servidor(CURRENT_CONFIG).calentar(SYSTEM_PROMPT, TOOL_FEW_SHOT, TOOLS)
+                print(f"[LLM] Caché del prompt {'restaurada' if r['restaurado'] else 'creada'} "
+                      f"en {r['segundos']:.1f} s ({r['archivo']})", flush=True)
+            else:
+                with step_timer(f"Warmup LLM, llamada real (tools, {TEXT_MODEL})"):
+                    ollama_chat_safe(
+                        model=TEXT_MODEL,
+                        messages=warmup_messages,
+                        tools=TOOLS,
+                        stream=False,
+                        options=OLLAMA_OPTIONS_ROUTE,
+                    )
         except Exception as e:
             print(f"Failed to warm up {TEXT_MODEL}: {e}", flush=True)
 
-        whisper_thread.join()
+        if RESUMEN_MODEL != TEXT_MODEL and CURRENT_CONFIG["llm_backend"] == "llamacpp":
+            # El modelo de los resúmenes se carga en segundo plano: la primera búsqueda no lo espera.
+            def _cargar_resumen():
+                try:
+                    with step_timer(f"Warmup LLM de resúmenes ({os.path.basename(RESUMEN_MODEL)})"):
+                        llamacpp.servidor_resumen(CURRENT_CONFIG).chat(
+                            messages=[{"role": "user", "content": "Hola"}], options={"num_predict": 1})
+                except Exception as e:
+                    print(f"[LLM] No pude cargar el modelo de resúmenes ({e}); resumirá {TEXT_MODEL}.", flush=True)
+            threading.Thread(target=_cargar_resumen, daemon=True).start()
+
+        if CHARLA_MODEL != TEXT_MODEL:
+            # El modelo de la charla carga su system prompt en segundo plano (el de siempre ya está listo).
+            def _cargar_charla():
+                try:
+                    with step_timer(f"Warmup LLM de charla ({os.path.basename(CHARLA_MODEL)})"):
+                        llamacpp.servidor_charla(CURRENT_CONFIG).chat(
+                            messages=[{"role": "system", "content": PROMPT_CHARLA},
+                                      {"role": "user", "content": "Hola"}], options={"num_predict": 1})
+                except Exception as e:
+                    print(f"[LLM] No pude cargar el modelo de charla ({e}); conversa {TEXT_MODEL}.", flush=True)
+            threading.Thread(target=_cargar_charla, daemon=True).start()
+        elif CURRENT_CONFIG["charla_modelo"]:
+            print(f"[LLM] No encuentro charla_modelo {CURRENT_CONFIG['charla_modelo']!r}; conversa {TEXT_MODEL}.",
+                  flush=True)
+
+        if CURRENT_CONFIG["router_tools"]:
+            try:
+                with step_timer("Warmup router de tools"):
+                    self.router = RouterFG(CURRENT_CONFIG, CURRENT_CONFIG["router_gguf"],
+                                           CURRENT_CONFIG["router_metricas"])
+                    self.router.elegir("hola")
+            except Exception as e:
+                print(f"[ROUTER] No arrancó ({e}); las tools las elige el LLM.", flush=True)
+                self.router = None
+
         piper_thread.join()
         self._iniciar_bus_audio()
         self._iniciar_barge_in()
-        self.transcriptor.cargar_alterno()
+        self.transcriptor.cargar()          # sin STT no puede oír: SinSTT detiene el agente con el motivo
         # Precarga Smart Turn y deja el aviso de fallback (si falta un modelo) al arrancar.
         self._crear_endpointer(float(CURRENT_CONFIG["no_speech_timeout"]))
-        self.play_sound(self.get_random_sound(greeting_sounds_dir))
+        self._iniciar_servicios_locales()
+        if CURRENT_CONFIG["remoto_activo"]:
+            self._iniciar_remoto()
         print("Models loaded.", flush=True)
+
+    def _iniciar_servicios_locales(self):
+        from core.trabajos import ColaTrabajos, Procesador
+        from ui.tablero import Tablero
+        cfg = self.config
+        if cfg["trabajos_db"]:
+            try:
+                procesar = Procesador(cfg, tools.recordatorios._almacen(self))
+                self.trabajos = ColaTrabajos(cfg["trabajos_db"], procesar, self.avisos.avisar,
+                                              ocupado=lambda: self.turn_latency is not None).iniciar()
+            except Exception as exc:
+                print(f"[TRABAJOS] Cola no disponible ({exc}).", flush=True)
+        if cfg["tablero_puerto"]:
+            try:
+                self.tablero = Tablero(int(cfg["tablero_puerto"]), cfg["turnos_jsonl"], self.trabajos).iniciar()
+            except OSError as exc:
+                print(f"[TABLERO] No se pudo iniciar ({exc}).", flush=True)
+
+    # --- Celular (remoto/) ---
+    remoto = None
+    salida_remota = None      # lista: mientras atiende al celular, lo que diría va aquí (fast_tts)
+    _lock_remoto = threading.Lock()
+
+    def _iniciar_remoto(self):
+        from remoto.servidor import Servidor
+        try:
+            self.remoto = Servidor(CURRENT_CONFIG["remoto_puerto"], self.atender_remoto,
+                                   self._transcribir_remoto,
+                                   lambda texto: fast_tts._sintetizar(CURRENT_CONFIG, fast_tts.normalize_for_speech(texto)),
+                                   autorizados=CURRENT_CONFIG["remoto_pares"]).iniciar()
+        except Exception as e:
+            print(f"[REMOTO] No arrancó: {e}", flush=True)
+            self.remoto = None
+
+    def _transcribir_remoto(self, audio):
+        # No consumir ni descartar el stream del micrófono.
+        with self._lock_remoto:
+            remoto = Transcriptor(CURRENT_CONFIG)
+            remoto.nemotron, remoto.parakeet = self.transcriptor.nemotron, self.transcriptor.parakeet
+            return remoto.transcribir(audio)
+
+    def atender_remoto(self, texto):
+        with self._lock_remoto:
+            if self.confirmacion.accion or self.pregunta.pendiente() or self.exiting:
+                return "Tengo un turno pendiente en el portátil."
+            self.wait_for_tts()
+            self._iniciar_medicion("REMOTO")
+            self.dicho_en_turno = []
+            self.interrupted.clear()
+            self.salida_remota = []
+            self.avisos.empezar_turno()
+            try:
+                self.chat_and_respond(texto)
+                self.wait_for_tts()
+                if self.confirmacion.accion or self.pregunta.pendiente():
+                    self._cancelada = True
+                    self.confirmacion.descartar()
+                    self.pregunta.descartar()
+                    return "Esta acción necesita una respuesta en el portátil. Pedímela allí."
+                return " ".join(self.salida_remota)
+            finally:
+                self.salida_remota = None
+                self._cerrar_medicion("completo", texto)
+                self.avisos.terminar_turno()
+                self.set_state(BotStates.IDLE, "Esperando...")
 
     def _barge_confirm_ms(self):
         """Voz sostenida para confirmar un corte: configurable; automático según el modo."""
@@ -651,6 +840,7 @@ class BotGUI:
         carpeta = CURRENT_CONFIG["wake_word_save_activations"] or ""
         self.barge_watcher = BargeInWatcher(
             self, self.audio_bus, modo, vad, feeder, decider,
+            umbral_hablando=CURRENT_CONFIG["barge_in_umbral_hablando"],
             carpeta_activaciones=os.path.join(carpeta, "barge") if carpeta else "")
         self.barge_watcher.start()
         print(f"[BARGE-IN] Modo '{modo}' activo.", flush=True)
@@ -685,7 +875,7 @@ class BotGUI:
             self, self.audio_bus, self.wake_feeder,
             carpeta_activaciones=CURRENT_CONFIG["wake_word_save_activations"] or "")
 
-    def record_voice_adaptive(self, filename="input.wav", no_speech_timeout=None, preroll_s=0.3):
+    def record_voice_adaptive(self, filename=None, no_speech_timeout=None, preroll_s=0.3):
         nst = float(no_speech_timeout if no_speech_timeout is not None else CURRENT_CONFIG["no_speech_timeout"])
         oyente = self.transcriptor.nuevo_oyente()
         endpointer = self._crear_endpointer(nst)
@@ -697,29 +887,57 @@ class BotGUI:
         self.transcriptor.guardar_oyente(oyente, bool(ruta))
         return ruta
 
-    def record_voice_ptt(self, filename="input.wav"):
+    def _iniciar_oyente_cola(self):
+        """En modo charla (y con charla_cola), un OyenteCola que escucha mientras dura el turno."""
+        if not (self.charla.activa and CURRENT_CONFIG["charla_cola"]):
+            return None
+        from audio.oyente_cola import OyenteCola
+        if self.filtro_charla is None:
+            from audio.hablante import cargar_filtro
+            self.filtro_charla = cargar_filtro(CURRENT_CONFIG)
+
+        def dicho():
+            with self.tts_queue_lock:
+                return list(self.dicho_en_turno) + list(self.tts_queue)
+        return OyenteCola(self._grabar_para_cola, self.transcriptor.transcribir, self.filtro_charla.aceptar,
+                          dicho, al_encolar=lambda texto: self.play_sound(self.get_random_sound(ack_sounds_dir))
+                          ).iniciar()
+
+    def _grabar_para_cola(self, parar):
+        """Una frase para la cola del modo charla (sin tocar la latencia del turno ni sonar el tono)."""
+        oyente = self.transcriptor.nuevo_oyente()
+        ruta = recorder.record_from_bus(_CtxCola(self), self.audio_bus, self._crear_endpointer(5.0),
+                                        CURRENT_CONFIG, None, preroll_s=0.3, oyente=oyente,
+                                        oyente_margen_frames=round(float(CURRENT_CONFIG["nemotron_margen_ms"]) / 32),
+                                        parar=parar)
+        self.transcriptor.guardar_oyente(oyente, bool(ruta))
+        return ruta
+
+    def record_voice_ptt(self, filename=None):
         return recorder.record_voice_ptt_bus(self, self.audio_bus, filename)
 
     def _decir_aviso(self, msg):
-        """Dice un aviso fuera de turno: sonido de atención y el texto por la cola del TTS."""
+        """Dice un aviso fuera de turno (timer, recordatorios): primero el timbre y luego el texto.
+
+        El timbre termina antes de encolar el texto; antes el tono sonaba encima de la voz.
+        """
+        if CURRENT_CONFIG["aviso_ding_dong"]:
+            fast_tts.tocar_ding_dong(self)
+        else:
+            self.play_sound(self.get_random_sound(ack_sounds_dir))
         with self.tts_queue_lock:
             self.tts_queue.append(msg)
-        self.play_sound(self.get_random_sound(ack_sounds_dir))
-
-    def capture_image(self):
-        self.set_state(BotStates.CAPTURING, "Observando...")
-        return self.camara.capturar()
 
     # =========================================================================
     # 5. CHAT & RESPOND
     # =========================================================================
 
-    def _say(self, text, img_path=None, log_as_assistant=True):
+    def _say(self, text, log_as_assistant=True):
         """Speak `text` right now: pushes it to the on-screen log + TTS
         queue. Small helper so every response branch below doesn't repeat
         the same four lines."""
         self.thinking_sound_active.clear()
-        self.set_state(BotStates.SPEAKING, "Hablando...", cam_path=img_path)
+        self.set_state(BotStates.SPEAKING, "Hablando...")
         self.vista.inicio_respuesta()
         self.vista.respuesta(text)
         self.vista.fin_respuesta()
@@ -744,12 +962,15 @@ class BotGUI:
         print(f"[BUSQUEDA] Aviso: {frase}", flush=True)
         encolar_frase(self, frase)
 
-    def _stream_llm_to_tts(self, model_name, messages, options, img_path=None, tools_arg=None):
+    def _stream_llm_to_tts(self, model_name, messages, options, tools_arg=None, estricto=False):
         """Ejecuta ollama_chat_safe(..., stream=True) enviando oraciones completas al TTS en tiempo real.
 
         Si `tools_arg` se pasa y el modelo emite `tool_calls`, devuelve `(tool_calls, None)` sin hablar.
-        En caso contrario, devuelve `(None, full_text)`.
+        En caso contrario, devuelve `(None, full_text)`. Lo dicho pasa por core/estilo.FiltroFrases (con
+        `filtro_preguntas`): sin ofertas genéricas y como mucho una pregunta; con `estricto` (resúmenes,
+        recordatorios), ninguna pregunta ni muletilla inicial.
         """
+        marcar(self, "llm_inicio")
         call_kwargs = dict(
             model=model_name,
             messages=messages,
@@ -766,85 +987,135 @@ class BotGUI:
             puente = PuenteHablado(self, bridge_ms / 1000.0)
             puente.iniciar()
         try:
-            return consumir_stream(self, stream, tools_arg=tools_arg, tools_conocidas=TOOLS, img_path=img_path,
-                                   puente=puente, primeras_palabras=int(CURRENT_CONFIG["tts_first_chunk_words"] or 0))
+            return consumir_stream(self, stream, tools_arg=tools_arg, tools_conocidas=TOOLS,
+                                   puente=puente, primeras_palabras=int(CURRENT_CONFIG["tts_first_chunk_words"] or 0),
+                                   filtro=(FiltroFrases(0, sin_relleno=True) if estricto else FiltroFrases(1))
+                                   if CURRENT_CONFIG["filtro_preguntas"] else None)
         finally:
             if puente is not None:
                 puente.cancelar()
 
-    def _handle_tool_result(self, tool_name, args, text, img_path=None):
+    def _handle_tool_result(self, tool_name, args, text):
         """Ejecuta un tool call (por atajo o por LLM) y responde según lo que devuelva
         (ver tools/resultados.py)."""
+        tool_name, args = tools.registry.accion_final(tool_name, args, text)
         self.session_memory.append({"role": "user", "content": text})
         with step_timer(f"Tool call ({tool_name})"):
             resultado = interpretar_resultado(self.execute_action_and_get_result(tool_name, args))
 
-        if resultado.tipo == "camara":
-            new_img_path = self.capture_image()
-            if new_img_path:
-                self.chat_and_respond(text, img_path=new_img_path)
+        if resultado.tipo == "confirmar":
+            if resultado.valor not in SISTEMA or tools.nombre_canonico(tool_name) != resultado.valor:
+                self._cancelada = True
+                self._say("La respuesta de la herramienta no corresponde a esa acción.", log_as_assistant=False)
+                self._cerrar_turno()
                 return
-            self._say("No pude tomar la foto.", img_path=img_path, log_as_assistant=False)
-        elif resultado.tipo == "pantalla":
-            captura = pantalla.capturar()
-            if captura:
-                self.set_state(BotStates.THINKING, "Mirando tu pantalla...")
-                self._responder_con_vision(text, captura, es_pantalla=True)
-                return
-            self._say("No pude ver la pantalla.", log_as_assistant=False)
-        elif resultado.tipo == "confirmar":
             friendly = {
                 "system_shutdown": "apague el computador",
                 "system_reboot": "reinicie el computador",
                 "system_suspend": "ponga el computador a dormir",
+                "reiniciar_jellyfin": "reinicie Jellyfin en el servidor de casa",
             }.get(resultado.valor, resultado.valor)
             self._say(
                 f"¿Seguro que quieres que {friendly}? Di 'sí' dentro de "
-                f"{self.confirmacion.ventana_s} segundos para confirmar.",
-                img_path=img_path, log_as_assistant=False,
+                f"{self.confirmacion.ventana_s} segundos para confirmar.", log_as_assistant=False,
             )
             self.wait_for_tts()
             self.confirmacion.pedir(resultado.valor)   # la ventana corre desde que terminó la pregunta
             self.set_state(BotStates.IDLE, "Listo")
             return
         elif resultado.tipo == "decir":
-            self._say(resultado.valor, img_path=img_path, log_as_assistant=False)
+            self._say(resultado.valor, log_as_assistant=False)
+        elif resultado.tipo == "reformular":
+            self._decir_con_sus_palabras(resultado.valor)
         elif resultado.tipo in ("resumir", "resumir_profundo"):
             profundo = resultado.tipo == "resumir_profundo"
             self.set_state(BotStates.THINKING, "Investigando a fondo..." if profundo else "Leyendo...")
             self.thinking_sound_active.set()
-            with step_timer(f"LLM resumen de resultados ({TEXT_MODEL})"):
-                _, final_text = self._stream_llm_to_tts(
-                    TEXT_MODEL, mensajes_resumen(resultado.valor, text, profundo),
-                    OLLAMA_OPTIONS_DEEP_RESEARCH if profundo else OLLAMA_OPTIONS_CHAT, img_path=img_path)
+            mensajes = mensajes_resumen(resultado.valor, text, profundo)
+            opciones = OLLAMA_OPTIONS_DEEP_RESEARCH if profundo else OLLAMA_OPTIONS_CHAT
+            try:
+                with step_timer(f"LLM resumen de resultados ({os.path.basename(RESUMEN_MODEL)})"):
+                    _, final_text = self._stream_llm_to_tts(RESUMEN_MODEL, mensajes, opciones,
+                                                            estricto=not profundo)
+            except Exception as e:
+                if RESUMEN_MODEL == TEXT_MODEL:
+                    raise
+                print(f"[LLM] Falló el modelo de resúmenes ({e}); resume {TEXT_MODEL}.", flush=True)
+                with step_timer(f"LLM resumen de resultados ({TEXT_MODEL})"):
+                    _, final_text = self._stream_llm_to_tts(TEXT_MODEL, mensajes, opciones,
+                                                            estricto=not profundo)
+            if not profundo and dijo_no_encontre(final_text):
+                # Con resultados delante, el modelo chico decía «No encontré información» (logs del
+                # 11-12 dic.): al menos se leen los dos titulares principales.
+                principales = titulares(resultado.valor)
+                if principales:
+                    extra = "Aunque los titulares principales dicen: " + ". ".join(principales) + "."
+                    self.speak(extra)
+                    final_text = f"{final_text} {extra}".strip()
             if final_text:
                 self._guardar_respuesta_asistente(final_text)
 
         self._cerrar_turno()
+
+    def _decir_con_sus_palabras(self, texto):
+        """Dice `texto` (p. ej. la lista de recordatorios) con las palabras del LLM, en streaming,
+        detrás del system prompt de siempre (su caché sirve). Si el LLM falla, lo dice literal."""
+        from llm.prompts import PROMPT_DECIR_RECORDATORIO
+        mensajes = [self.permanent_memory[0],
+                    {"role": "user", "content": PROMPT_DECIR_RECORDATORIO.format(texto=texto)}]
+        try:
+            with step_timer(f"LLM con sus palabras ({TEXT_MODEL})"):
+                _, dicho = self._stream_llm_to_tts(TEXT_MODEL, mensajes,
+                                                   {**OLLAMA_OPTIONS_CHAT, "temperature": 0.4}, estricto=True)
+        except Exception as e:
+            print(f"[LLM] No pude reformular ({e}); lo digo literal.", flush=True)
+            dicho = None
+        if not dicho:
+            self._say(texto, log_as_assistant=False)
 
     # --- Un turno: chat_and_respond prueba los manejadores en orden; el primero que se encarga gana ---
 
     _FRASES_BORRAR_MEMORIA = ("forget everything", "reset memory", "olvida todo", "olvida la memoria",
                               "borra la memoria", "borra todo", "reinicia la memoria")
 
-    def chat_and_respond(self, text, img_path=None):
+    def _conservar_contexto_agenda(self, text):
+        """Solo un seguimiento de agenda o una interjección conservan tema y periodo."""
+        if not getattr(self, "contexto_agenda", None):
+            return False
+        if self.confirmacion.pendiente() or self.pregunta.pendiente():
+            return False
+        return bool(tools.recordatorios.periodo_de_seguimiento(text)
+                    or tools.recordatorios.es_reconocimiento(text))
+
+    def chat_and_respond(self, text):
+        if not self._conservar_contexto_agenda(text):
+            self.contexto_agenda = None
         manejadores = (
             ("confirmacion", self._turno_confirmacion),   # antes que nada (ni despierta al LLM)
             ("pregunta", self._turno_pregunta),
-            (None, self._turno_borrar_memoria),
+            ("agenda", self._turno_agenda_seguimiento),
+            ("mencion", self._turno_mencion),
+            ("historial", self._turno_borrar_memoria),
+            ("personalidad", self._turno_personalidad),
+            ("aprendizaje", self._turno_aprendizaje),
             ("atajo", self._turno_atajo),
+            ("varios", self._turno_varios),               # solo con "router_tools"
+            ("router", self._turno_router),               # solo con "router_tools"
             ("llm", self._turno_llm),                     # siempre se encarga
         )
         try:
             for ruta, manejar in manejadores:
-                if manejar(text, img_path):
+                if manejar(text):
                     if ruta and self.turn_latency:
                         self.turn_latency.set_ruta(ruta)
+                    if ruta == "llm":
+                        self._memoria_en_segundo_plano(text)
                     return
         except Exception as e:
             # Un fallo de un turno (Ollama caído, un tool roto...) no puede cortar el bucle principal:
             # BMO se queda en ERROR y vuelve a escuchar. Antes solo lo atrapaba el camino del LLM, y un
             # resumen de búsqueda fallido por atajo dejaba al agente sordo hasta reiniciar (issue #1).
+            self._fallo = True
             traceback.print_exc()
             self.thinking_sound_active.clear()
             self.set_state(BotStates.ERROR, f"¡Se colgó el cerebro! ({str(e)[:40]})")
@@ -876,7 +1147,7 @@ class BotGUI:
         print(f"[VOZ] {'Acepto' if ok else 'Ignoro'}: {motivo}", flush=True)
         return ok
 
-    def _turno_pregunta(self, text, img_path):
+    def _turno_pregunta(self, text):
         """Respuesta a una pregunta de un tool («¿Qué te recuerdo?», «¿Se la paso a Claude Code?»)."""
         responder = self.pregunta.tomar()
         if responder is None:
@@ -893,19 +1164,38 @@ class BotGUI:
         self.wait_for_tts()
         self.set_state(BotStates.IDLE, msg)
 
-    def _turno_confirmacion(self, text, img_path):
+    def _turno_confirmacion(self, text):
         """Respuesta a «¿Seguro que quieres que apague…?»."""
         if self.confirmacion.accion is None:
             return False
         respuesta, accion = self.confirmacion.resolver(text)
-        self._say({"vencida": MSG_CONFIRMACION_VENCIDA, "no": "Listo, cancelado."}.get(respuesta)
-                  or tools.system_tools.execute_confirmed_system_action(accion), img_path=img_path)
+        permiso = self.permisos.confirmar_sistema(accion) if respuesta == "si" else "denegado"
+        if permiso == "denegado":
+            mensaje = MSG_CONFIRMACION_VENCIDA if respuesta == "vencida" else "Listo, cancelado."
+        elif accion == "reiniciar_jellyfin":
+            from core.servidor_casa import reiniciar_confirmado
+            mensaje = reiniciar_confirmado(self.config)
+        else:
+            mensaje = tools.system_tools.execute_confirmed_system_action(accion)
+        self._registrar_accion(accion, {}, permiso, mensaje)
+        self._say(mensaje)
         self._cerrar_turno()
         return True
 
-    def _turno_borrar_memoria(self, text, img_path):
-        if not any(p in text.lower() for p in self._FRASES_BORRAR_MEMORIA):
+    def _turno_mencion(self, text):
+        if not tools.registry.es_mencion(text):
             return False
+        self._router_sin_tool = True
+        return self._turno_llm(text)
+
+    def _turno_borrar_memoria(self, text):
+        orden = re.sub(r"\s+por favor$", "", tools.registry.sin_vocativo(text).lower())
+        if orden not in self._FRASES_BORRAR_MEMORIA:
+            return False
+        if not self.confirmar_en_pantalla("borrar_historial", {}):
+            self._say("Conservé el historial.", log_as_assistant=False)
+            self._cerrar_turno()
+            return True
         self.session_memory = []
         self.permanent_memory = [{"role": "system", "content": SYSTEM_PROMPT}]
         self.save_chat_history()
@@ -913,20 +1203,102 @@ class BotGUI:
         self._cerrar_turno("Memoria borrada")
         return True
 
-    def _turno_atajo(self, text, img_path):
+    def _turno_personalidad(self, text):
+        from core.alucinaciones import normalizar
+        from core.estilo import es_curiosidad, pregunta_personal, respuesta_oferta
+        frase = tools.registry.sin_vocativo(text)
+        if normalizar(frase) in {"hola como estas", "hola como te va", "hola que tal"}:
+            self.session_memory.append({"role": "user", "content": text})
+            self._say("¡Hola! Muy bien, ¿y tú? Dime, ¿qué necesitas?")
+            self._cerrar_turno()
+            return True
+        curiosidad = es_curiosidad(frase)
+        if not curiosidad and not pregunta_personal(frase):
+            return False
+        if len(tools.partir_ordenes(frase)) > 1 and not curiosidad:
+            return False
+        temas = []
+        if curiosidad and CURRENT_CONFIG["memoria_larga"] and self.salida_remota is None:
+            try:
+                temas = memoria_larga.intereses(memoria_larga.ARCHIVO)
+            except Exception as exc:
+                print(f"[MEMORIA] Intereses no disponibles ({type(exc).__name__}).", flush=True)
+        # Sin preferencias previas, el tema sale de la personalidad, no de un supuesto recuerdo.
+        if curiosidad and not temas:
+            temas = ["cómo funcionan los modelos de inteligencia artificial"]
+        entrada = text
+        if temas:
+            entrada += f"\n(Tema: {temas[0]}. Cuenta un dato concreto sin terminar con una pregunta.)"
+        elif not curiosidad:
+            entrada += "\n(Responde desde tus propios gustos, en primera persona.)"
+        self.set_state(BotStates.THINKING, "Pensando...")
+        mensajes = [*self._recent_chat_context(), {"role": "user", "content": entrada}]
+        self.session_memory.append({"role": "user", "content": text})
+        dicho = self._conversar(mensajes, "Charla personal")
+        if dicho:
+            self._guardar_respuesta_asistente(dicho)
+        self._cerrar_turno()
+        if not temas or self.salida_remota is not None or not CURRENT_CONFIG.get("internet", True) or self.interrupted.is_set():
+            return True
+
+        def responder(respuesta):
+            decision = respuesta_oferta(respuesta)
+            if decision == "no":
+                return "Está bien."
+            if decision != "si":
+                return False
+            return self.execute_action_and_get_result(
+                "open_youtube", {"query": f"curiosidades sobre {temas[0]}"}).removeprefix("SAY::")
+
+        self._say(f"¿Busco un video sobre {temas[0]} en YouTube?")
+        self._cerrar_turno()
+        if not self.interrupted.is_set():
+            self.preguntar(responder)
+        return True
+
+    def _turno_aprendizaje(self, text):
+        from core.estilo import respuesta_oferta, tema_aprendizaje
+        tema = tema_aprendizaje(tools.registry.sin_vocativo(text))
+        if not tema or not CURRENT_CONFIG.get("internet", True) or self.salida_remota is not None:
+            return False
+
+        def responder(respuesta):
+            decision = respuesta_oferta(respuesta)
+            if decision == "no":
+                return "Está bien."
+            from core.alucinaciones import normalizar
+            if normalizar(respuesta) in {"cursos gratis", "cursos gratuitos", "mejor cursos gratuitos",
+                                        "mejor cursos gratis", "busca cursos gratuitos"}:
+                consulta = f"cursos gratuitos para aprender {tema}"
+                self._handle_tool_result("search_web", {"query": consulta}, consulta)
+                return None
+            if decision != "si" and normalizar(respuesta) not in {"busca", "si busca", "buscalos"}:
+                return False
+            consulta = f"tutoriales para aprender {tema} para principiantes"
+            return self.execute_action_and_get_result("open_youtube", {"query": consulta}).removeprefix("SAY::")
+
+        self._say(f"¡Excelente! ¿Quieres que busque tutoriales para aprender {tema} en YouTube?")
+        self._cerrar_turno()
+        if not self.interrupted.is_set():
+            self.preguntar(responder)
+        return True
+
+    def _turno_atajo(self, text):
         """Atajo determinístico ANTES del LLM (los modelos de 1-3B no siempre eligen bien el tool).
         Con "generic_tools_enabled" las frases las trae cada tool (tools.match_shortcut); si no, los
-        dos atajos fijos de antes. El flujo de visión no usa tools."""
-        if img_path is not None:
-            return False
+        dos atajos fijos de antes."""
         hit = None
         if CURRENT_CONFIG["generic_tools_enabled"]:
-            varios = tools.match_varios(text, CURRENT_CONFIG)
+            varios = tools.match_varios_con(text, lambda _: None, CURRENT_CONFIG)
             if varios:
                 print(f"[SHORTCUT] {len(varios)} órdenes: {varios}", flush=True)
-                for nombre, args in varios:     # en orden: «prende la tele y abre youtube»
-                    self._handle_tool_result(nombre, args, text)
+                for nombre, args, pedido in varios:
+                    self._handle_tool_result(nombre, args, pedido)
+                    if self._detener_secuencia():
+                        break
                 return True
+            if len(tools.partir_ordenes(text)) > 1:
+                return False
             hit = tools.match_shortcut(text, CURRENT_CONFIG)
             if hit:
                 print(f"[SHORTCUT] {hit[0]} {hit[1]}", flush=True)
@@ -942,35 +1314,87 @@ class BotGUI:
         self._handle_tool_result(hit[0], hit[1], text)
         return True
 
-    def _turno_llm(self, text, img_path):
-        self.set_state(BotStates.THINKING, "Pensando...", cam_path=img_path)
-        self._iniciar_sonidos_pensando()
-        if img_path:
-            self._responder_con_vision(text, img_path)
-        else:
-            self._responder_con_llm(text)
+    def _router_elige(self, text):
+        """(tool, args) que elige el router para `text`, con los argumentos corregidos. None = «sin
+        tool» (es charla); False = el router falló o eligió una tool que no está activa."""
+        try:
+            marcar(self, "router_inicio")
+            with step_timer("Router de tools"):
+                nombre, args, _ = self.router.elegir(text)
+            marcar(self, "router_fin")
+        except Exception as e:
+            print(f"[ROUTER] Falló ({e}); sigue el LLM.", flush=True)
+            return False
+        if not nombre:
+            return None
+        if nombre not in {t["function"]["name"] for t in TOOLS}:
+            print(f"[ROUTER] '{nombre}' no es una tool activa; sigue el LLM.", flush=True)
+            return False
+        return tools.registry.validar_propuesta(nombre, args, text, TOOLS)
+
+    def _detener_secuencia(self):
+        return (self._cancelada or getattr(self, "_fallo", False) or self.confirmacion.accion is not None or self.pregunta.pendiente()
+                or self.interrupted.is_set())
+
+    def _turno_varios(self, text):
+        """«baja el volumen a cero y luego apágalo»: la frase se parte (tools.partir_ordenes) y cada
+        pedazo va a un atajo o al router; se ejecutan en orden solo si TODOS tienen tool."""
+        partes = tools.partir_ordenes(text)
+        if len(partes) < 2:
+            return False
+        acciones = (tools.match_varios_con(text, self._router_elige, CURRENT_CONFIG)
+                    if getattr(self, "router", None) is not None else None)
+        if not acciones:
+            # Una búsqueda o un título puede contener una coma. Si el resto es otra
+            # orden y no se resuelve, no ejecutar solo una parte ni adivinar el destino.
+            if re.match(r"^busca\b", partes[0], re.I) and all(
+                    re.match(r"^(?:cu[eé]ntame|dime)\b", p, re.I) for p in partes[1:]):
+                return False
+            self._cancelada = True
+            self._say("No entendí todas las órdenes. Pedímelas de a una.", log_as_assistant=False)
+            self._cerrar_turno()
+            return True
+        print(f"[VARIOS] {len(acciones)} órdenes: {[(n, a) for n, a, _ in acciones]}", flush=True)
+        for nombre, args, pedazo in acciones:
+            self._handle_tool_result(nombre, args, pedazo)
+            if self._detener_secuencia():
+                break
         return True
 
-    def _responder_con_vision(self, text, img_path, es_pantalla=False):
-        que_es = "a screenshot of the user's computer screen" if es_pantalla else "a photo from your camera"
-        messages = [{"role": "system", "content": (
-                         f"You are BMO, a spoken assistant. The image is {que_es}. Answer the user's "
-                         "question about it in the same language as the question (usually Spanish), in "
-                         "1-3 short spoken sentences, plain text only (no markdown, no lists). Only say "
-                         "what you can actually see.")},
-                    {"role": "user", "content": text, "images": [img_path]}]
-        try:
-            with step_timer(f"LLM visión ({VISION_MODEL})"):
-                _, full_text = self._stream_llm_to_tts(VISION_MODEL, messages, OLLAMA_OPTIONS_VISION,
-                                                       img_path=None if es_pantalla else img_path)
-        except Exception as e:
-            if not es_modelo_ausente(e):
-                raise
-            full_text = aviso_modelo_ausente(VISION_MODEL)
-            self.speak(full_text)
-        if full_text:
-            self._guardar_respuesta_asistente(full_text)
-        self._cerrar_turno()
+    def _turno_router(self, text):
+        """El router afinado (FunctionGemma 270M) elige la tool y sus argumentos (los números y los
+        textos libres los corrige llm/router_fg.corregir_args). «sin tool» → el turno pasa al LLM."""
+        if getattr(self, "router", None) is None:
+            return False
+        elegido = self._router_elige(text)
+        if elegido is False:
+            return False
+        if elegido is None:
+            print("[ROUTER] sin_tool", flush=True)
+            self._router_sin_tool = True        # el LLM responde como charla, sin tools
+            return False
+        nombre, args = elegido
+        print(f"[ROUTER] {nombre} {args}", flush=True)
+        self._handle_tool_result(nombre, args, text)
+        return True
+
+    def _turno_agenda_seguimiento(self, text):
+        """«¿Y mañana?» después de una consulta de agenda: mismo tema, nuevo periodo, sin escribir."""
+        if not getattr(self, "contexto_agenda", None):
+            return False
+        periodo = tools.recordatorios.periodo_de_seguimiento(text)
+        if not periodo:
+            return False
+        consulta = tools.recordatorios.consulta_de_periodo(periodo)
+        print(f"[AGENDA] Seguimiento de agenda: {periodo}", flush=True)
+        self._handle_tool_result("listar_recordatorios", {"texto": consulta}, text)
+        return True
+
+    def _turno_llm(self, text):
+        self.set_state(BotStates.THINKING, "Pensando...")
+        self._iniciar_sonidos_pensando()
+        self._responder_con_llm(text)
+        return True
 
     def _recent_chat_context(self):
         """Los últimos turnos de session_memory (si chat_memory está activo)."""
@@ -981,22 +1405,74 @@ class BotGUI:
             return []
         return contexto_reciente(self.session_memory, max_turns)
 
+    def _con_recuerdos(self, text):
+        """Tu mensaje con los pocos datos de la memoria larga que vienen al caso (core/memoria_larga).
+        Van en el mensaje y no en el system prompt, para no romper la caché del prompt."""
+        n = int(CURRENT_CONFIG["memoria_buscar_n"] or 0)
+        if not CURRENT_CONFIG["memoria_larga"] or n <= 0:
+            return text
+        try:
+            recuerdos = memoria_larga.buscar(text, n)
+        except Exception as e:
+            print(f"[MEMORIA] No pude buscar ({e}).", flush=True)
+            return text
+        if recuerdos:
+            print(f"[MEMORIA] Al caso: {recuerdos}", flush=True)
+        return memoria_larga.con_recuerdos(text, recuerdos)
+
+    def _memoria_en_segundo_plano(self, text):
+        """Después de responder: si dijiste algo duradero sobre ti, se guarda (core/memoria_auto)."""
+        if CURRENT_CONFIG["memoria_larga"] and CURRENT_CONFIG["memoria_auto"]:
+            if memoria_auto.parece_dato(text):
+                # No interrumpir la conversación para preguntar por una memoria inferida.
+                if not self.permisos.verificar():
+                    return
+                self._registrar_accion("memoria_auto", {}, "voz", "solicitada")
+                if self.trabajos and not CURRENT_CONFIG["memoria_auto_llm"]:
+                    dato = memoria_auto.frase_limpia(text)
+                    if dato:
+                        self.trabajos.agregar("memoria", text, {"dato": dato})
+                    return
+            llamar = self._llm_corto if CURRENT_CONFIG["memoria_auto_llm"] else None
+            memoria_auto.guardar_en_segundo_plano(text, llamar)
+
+    def _llm_corto(self, contenido):
+        """Una llamada corta sin streaming detrás del system prompt de siempre (comparte su caché)."""
+        r = ollama_chat_safe(model=TEXT_MODEL, stream=False,
+                             messages=[self.permanent_memory[0], {"role": "user", "content": contenido}],
+                             options={**OLLAMA_OPTIONS_CHAT, "temperature": 0, "num_predict": 40})
+        mensaje = r["message"] if isinstance(r, dict) else r.message
+        return (mensaje["content"] if isinstance(mensaje, dict) else mensaje.content) or ""
+
     def _responder_con_llm(self, text):
         """Tools nativas con streaming: el LLM o habla (y se dice por frases) o pide un tool."""
         user_msg = {"role": "user", "content": text}
-        messages = [self.permanent_memory[0], *TOOL_FEW_SHOT, *self._recent_chat_context(), user_msg]
-        tool_calls, final_text = self._llamar_con_tools(messages)
+        user_llm = {"role": "user", "content": self._con_recuerdos(text)}   # lo que ve el LLM
+        messages = [self.permanent_memory[0], *TOOL_FEW_SHOT, *self._recent_chat_context(), user_llm]
+        if getattr(self, "_router_sin_tool", False):
+            # El router ya decidió que no hace falta tool: el LLM solo conversa, sin tools ni los
+            # few-shots de tools (Bonsai 2B, con ellos delante, contesta nombres de tools). El system
+            # prompt sigue en la caché de llama-server, así que el primer token sale en < 1 s.
+            self._router_sin_tool = False
+            charla = [*self._recent_chat_context(), user_llm]
+            tool_calls, final_text = None, self._conversar(charla, "LLM charla tras el router", text)
+        else:
+            tool_calls, final_text = self._llamar_con_tools(messages)
 
         # Guarda de certeza: un modelo de 3B elige un tool aunque la frase no tenga nada que ver (texto
         # mal transcrito, o una pregunta normal). Si lo que dijiste no menciona nada propio de ese
         # tool, no se ejecuta y se responde como conversación. Los atajos no pasan por aquí.
         if tool_calls:
             nombre, args = tools.leer_llamada(tool_calls[0])
-            if not tools.tiene_evidencia(nombre, text):
+            print(f"[TOOL_LLM] {nombre} {args}", flush=True)     # para reentrenar el router con los logs
+            propuesta = tools.registry.validar_propuesta(nombre, args, text, TOOLS)
+            if propuesta:
+                nombre, args = propuesta
+            else:
                 print(f"[GUARDA] El LLM eligió '{nombre}' pero '{text}' no menciona nada "
                       f"relacionado; no se ejecuta, se responde como conversación.", flush=True)
-                with step_timer(f"LLM chat plano tras guarda ({TEXT_MODEL})"):
-                    _, final_text = self._stream_llm_to_tts(TEXT_MODEL, messages, OLLAMA_OPTIONS_CHAT)
+                charla = [*self._recent_chat_context(), user_llm]
+                final_text = self._conversar(charla, "LLM chat plano tras guarda", text)
                 tool_calls = None
 
         self.thinking_sound_active.clear()
@@ -1007,6 +1483,28 @@ class BotGUI:
         if final_text:
             self._guardar_respuesta_asistente(final_text)
         self._cerrar_turno()
+
+    def _conversar(self, mensajes, etiqueta, texto=None):
+        """Responde hablando con el modelo de la charla (CHARLA_MODEL, con su prompt PROMPT_CHARLA); si ese
+        falla, con el de siempre (y su system prompt, que llama-server ya tiene en caché).
+        `mensajes` va sin system prompt: el contexto reciente y lo que dijiste. Si `texto` (lo que dijiste)
+        es una orden que ningún tool atendió, no se le pasa al LLM: se dice que no se entendió."""
+        if texto and parece_orden(texto):
+            print(f"[CHARLA] '{texto}' parece una orden sin tool: digo que no la entendí.", flush=True)
+            self._say(MSG_ORDEN_NO_ENTENDIDA, log_as_assistant=False)
+            return MSG_ORDEN_NO_ENTENDIDA
+        if CHARLA_MODEL != TEXT_MODEL:
+            try:
+                with step_timer(f"{etiqueta} ({os.path.basename(CHARLA_MODEL)})"):
+                    return self._stream_llm_to_tts(CHARLA_MODEL, [{"role": "system", "content": PROMPT_CHARLA},
+                                                                  *mensajes], OLLAMA_OPTIONS_CHAT)[1]
+            except Exception as e:
+                if self.interrupted.is_set():
+                    raise
+                print(f"[LLM] Falló el modelo de charla ({e}); conversa {TEXT_MODEL}.", flush=True)
+        with step_timer(f"{etiqueta} ({TEXT_MODEL})"):
+            return self._stream_llm_to_tts(TEXT_MODEL, [self.permanent_memory[0], *mensajes],
+                                           OLLAMA_OPTIONS_CHAT)[1]
 
     def _llamar_con_tools(self, messages):
         """(tool_calls, texto) de la llamada con tools. Si el modelo no soporta tools, lo recuerda y

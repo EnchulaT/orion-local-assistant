@@ -31,7 +31,7 @@ class Ctx:
     def set_state(self, estado, msg="", cam_path=None):
         self.estados.append(estado)
 
-    def _say(self, texto, img_path=None, log_as_assistant=True):
+    def _say(self, texto, log_as_assistant=True):
         self.dicho.append(texto)
 
 
@@ -87,3 +87,12 @@ def test_sin_texto_dice_puntos_y_si_se_interrumpe_calla():
     ctx = Ctx()
     ctx.interrupted.set()
     assert consumir_stream(ctx, trozos("Hola.")) == (None, "") and ctx.dicho == [] and ctx.tts_queue == []
+
+
+def test_filtro_no_dice_la_oferta_generica_ni_la_guarda():
+    from core.estilo import FiltroFrases
+    ctx = Ctx()
+    calls, texto = consumir_stream(ctx, trozos("Qué rico, la salsa es lo ", "máximo. ¿Hay algo más ",
+                                               "en lo que te ayude?"), primeras_palabras=0, filtro=FiltroFrases(1))
+    assert ctx.tts_queue == ["Qué rico, la salsa es lo máximo."]
+    assert texto == "Qué rico, la salsa es lo máximo."

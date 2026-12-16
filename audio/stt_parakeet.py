@@ -3,10 +3,8 @@
 Misma interfaz que `WhisperSTT.transcribe` para poder intercambiarlos. No usa prompt: el
 `prompt_override` de los turnos de confirmación se ignora (esos turnos siguen yendo a whisper).
 """
-import wave
+from audio.stt_nemotron import leer_wav_mono
 from pathlib import Path
-
-import numpy as np
 
 from core.timing import step_timer
 
@@ -28,11 +26,7 @@ class ParakeetSTT:
         """Transcribe un WAV mono int16. Devuelve el texto, o None si quedó vacío o falló."""
         try:
             with step_timer("Transcripción, Parakeet"):
-                with wave.open(str(filename), "rb") as wf:
-                    sr = wf.getframerate()
-                    canales = wf.getnchannels()
-                    datos = np.frombuffer(wf.readframes(wf.getnframes()), np.int16)
-                muestras = datos.reshape(-1, canales)[:, 0].astype(np.float32) / 32768.0
+                muestras, sr = leer_wav_mono(filename)
                 stream = self._reconocedor.create_stream()
                 stream.accept_waveform(sr, muestras)
                 self._reconocedor.decode_stream(stream)

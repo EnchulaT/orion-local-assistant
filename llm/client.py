@@ -16,6 +16,15 @@ import ollama
 THINKING_MODEL_HINTS = ("qwen3", "granite3.1-moe", "granite4", "gemma4", "deepseek-r1", "gpt-oss")
 # Modelos que rechazaron `think` (cliente viejo o modelo sin esa opción): no se vuelve a mandar.
 _SIN_THINK = set()
+# Config del backend (llm_backend...). Vacía = todo va a Ollama, como siempre.
+_CONFIG = {}
+
+
+def configurar(config):
+    """Guarda la config para decidir el backend: con "llm_backend": "llamacpp" el modelo de texto
+    va a llama-server (llm/llamacpp.py) y lo demás (visión) sigue en Ollama."""
+    _CONFIG.clear()
+    _CONFIG.update(config)
 
 
 def get_think_override(model_name):
@@ -56,6 +65,13 @@ def ollama_chat_safe(**kwargs):
     un ResponseError que lo menciona), se repite sin él y se recuerda para ese modelo."""
     kwargs = preparar_kwargs(kwargs)
     modelo = kwargs.get("model", "")
+    from llm import llamacpp
+    if llamacpp.es_resumen(_CONFIG, modelo):
+        return llamacpp.servidor_resumen(_CONFIG).chat(**kwargs)
+    if llamacpp.es_charla(_CONFIG, modelo):
+        return llamacpp.servidor_charla(_CONFIG).chat(**kwargs)
+    if llamacpp.le_toca(_CONFIG, modelo, kwargs.get("messages")):
+        return llamacpp.servidor(_CONFIG).chat(**kwargs)
     think = get_think_override(modelo)
     if think is None or modelo in _SIN_THINK:
         return ollama.chat(**kwargs)

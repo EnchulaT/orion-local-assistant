@@ -25,12 +25,25 @@ def es_alucinacion(texto):
     plano = normalizar(texto)
     if plano in FRASES_EXACTAS or any(f in plano for f in FRAGMENTOS):
         return True
-    # Una palabra corta («de», «la», «que») se repite 3+ veces en una frase normal («el viernes de
-    # dos a cuatro de la tarde… parcial de cálculo» se descartaba como basura): solo cuenta si es
-    # la mitad del texto («¿qué? ¿qué? ¿qué?»).
+    # Un bucle de whisper repite lo mismo seguido («qué qué qué», «y no sé y no sé y no sé») o una
+    # palabra llena medio texto. En habla real también se repiten palabras: «estoy» ×3 en 20 palabras,
+    # o las autocorrecciones («apaga el modo transcripción, el modo… perdón, el modo hablar»: «modo» ×3
+    # en 7 palabras, que con el umbral viejo de un tercio se tiraba como basura).
     palabras = [p for p in plano.split() if p not in REPETIBLES]
-    return any(palabras.count(p) >= 3 and (len(p) > 3 or 2 * palabras.count(p) >= len(palabras))
-               for p in set(palabras))
+    return _repite_seguido(palabras) or any(
+        palabras.count(p) >= 3 and 2 * palabras.count(p) >= len(palabras) for p in set(palabras))
+
+
+def _repite_seguido(palabras, veces=3):
+    """¿Algún trozo de 2 a 4 palabras se repite `veces` veces seguidas? Una sola palabra no cuenta aquí
+    («podrías ver qué, qué, qué proceso…» es tartamudeo normal, 12-dic): eso lo cubre la regla de la
+    palabra que es la mitad del texto."""
+    for n in range(2, 5):
+        for i in range(len(palabras) - n * veces + 1):
+            trozo = palabras[i:i + n]
+            if all(palabras[i + k * n:i + (k + 1) * n] == trozo for k in range(1, veces)):
+                return True
+    return False
 
 
 # Respaldo: Nemotron no oyó nada y whisper devolvió algo. En los logs reales casi siempre fue ruido

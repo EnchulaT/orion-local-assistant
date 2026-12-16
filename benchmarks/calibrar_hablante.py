@@ -27,7 +27,7 @@ from audio.hablante import VerificadorVoz, leer_wav, nivel  # noqa: E402
 
 MODELO = RAIZ / "models/hablante/wespeaker_en_voxceleb_resnet34.onnx"
 DIR_WAKE = RAIZ / "benchmarks/wakeword"
-UMBRALES = [round(0.40 + 0.05 * i, 2) for i in range(9)]  # 0,40 … 0,80
+UMBRALES = [round(0.40 + 0.05 * i, 2) for i in range(12)]  # 0,40 … 0,80
 
 
 def ventanas(audio, sr, segundos=3.0, nivel_min=0.04):
@@ -69,6 +69,8 @@ def _markdown(filas, n_pos, n_neg, perfil_n):
 def main():
     ap = argparse.ArgumentParser(description="Calibra el verificador de voz contra el ambiente.")
     ap.add_argument("--informe", help="ruta .md donde escribir la tabla (además de stdout)")
+    ap.add_argument("--instalado", action="store_true", help="usa perfil.npy y evalúa solo activaciones fuera del corpus")
+    ap.add_argument("--nivel", type=float, default=0.04)
     args = ap.parse_args()
 
     corpus = sorted(glob.glob(str(RAIZ / "benchmarks/corpus/*.wav")))
@@ -78,19 +80,25 @@ def main():
     if not perfil_rutas or not ambiente:
         sys.exit("Faltan grabaciones: benchmarks/corpus/*.wav y benchmarks/wakeword/ambiente_largo/*.wav.")
 
-    v = VerificadorVoz(MODELO)
-    embs_perfil = []
-    for r in perfil_rutas:
-        muestras, sr = leer_wav(r)
-        if nivel(muestras) < 0.01:
-            continue
-        e = v.embedding(muestras, sr)
-        if e is not None:
-            embs_perfil.append(e)
-    if len(embs_perfil) < 5:
-        sys.exit(f"Muy pocas grabaciones útiles para el perfil ({len(embs_perfil)}); hacen falta al menos 5.")
-    perfil = np.mean(embs_perfil, axis=0)
-    perfil /= np.linalg.norm(perfil)
+    if args.instalado:
+        v = VerificadorVoz(MODELO, MODELO.with_name("perfil.npy"))
+        if v.perfil is None or not activaciones:
+            sys.exit("Falta perfil o activaciones de prueba.")
+        perfil, eval_rutas, embs_perfil = v.perfil, [], []
+    else:
+        v = VerificadorVoz(MODELO)
+        embs_perfil = []
+        for r in perfil_rutas:
+            muestras, sr = leer_wav(r)
+            if nivel(muestras) < 0.01:
+                continue
+            e = v.embedding(muestras, sr)
+            if e is not None:
+                embs_perfil.append(e)
+        if len(embs_perfil) < 5:
+            sys.exit(f"Muy pocas grabaciones útiles para el perfil ({len(embs_perfil)}); hacen falta al menos 5.")
+        perfil = np.mean(embs_perfil, axis=0)
+        perfil /= np.linalg.norm(perfil)
 
     def coseno(muestras, sr):
         e = v.embedding(muestras, sr)
@@ -105,13 +113,16 @@ def main():
     neg = []
     for r in ambiente:
         muestras, sr = leer_wav(r)
-        for v_audio in ventanas(muestras, sr):
+        for v_audio in ventanas(muestras, sr, nivel_min=args.nivel):
             c = coseno(v_audio, sr)
             if c is not None:
                 neg.append(c)
 
     filas = tabla(pos, neg, UMBRALES)
     texto = _markdown(filas, len(pos), len(neg), len(embs_perfil))
+    if args.instalado:
+        texto = texto.replace("Perfil con 0 clips del corpus (mitad par).", "Perfil instalado, solo activaciones.")
+    texto += f"Nivel mínimo de ambiente {args.nivel}, máximo coseno de ambiente {max(neg, default=0):.4f}.\n"
     print(texto)
     if args.informe:
         Path(args.informe).write_text(texto, encoding="utf-8")

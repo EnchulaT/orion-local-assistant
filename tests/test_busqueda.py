@@ -145,3 +145,24 @@ def test_notas_juntan_fuentes(ddgs, monkeypatch):
     assert "today is" in salida
     salida = ws.handle_search_web({"query": "quién es el Rubius"})
     assert "[Wikipedia] El Rubius: Youtuber español." in salida
+
+
+def test_titulares_y_no_encontre():
+    resultado = ("SEARCH RESULTS for 'noticias de Cali' (today is 2026-12-12; prefer the most recent dates):\n"
+                 "[Noticia 2026-12-12] El País Cali: Cierran la Avenida Sexta por obras del MIO\n"
+                 "[Web] Alcaldía anuncia ciclovía nocturna: La Alcaldía de Cali anunció que el sábado...\n"
+                 "[Web] Tercero: algo")
+    assert ws.titulares(resultado) == ["Cierran la Avenida Sexta por obras del MIO", "Alcaldía anuncia ciclovía nocturna"]
+    assert ws.dijo_no_encontre("No encontré información sobre eso.")
+    assert ws.dijo_no_encontre("Lo siento, no hay datos.")
+    assert not ws.dijo_no_encontre("En Cali cierran la Avenida Sexta; no hay desvíos.")
+
+
+def test_paginas_se_pegan_a_su_nota(ddgs, monkeypatch):
+    ddgs.respuestas = {"news": [], "text": [{"title": "T", "body": "línea", "href": "https://x.org/a"}]}
+    monkeypatch.setattr(ws.paginas, "textos", lambda urls, timeout: {u: "Texto largo de la página. " * 10 for u in urls})
+
+    class Ctx:
+        config = {"busqueda_paginas": 1, "busqueda_paginas_chars": 100}
+    salida = ws.handle_search_web({"query": "gatos"}, Ctx())
+    assert "Texto largo de la página." in salida

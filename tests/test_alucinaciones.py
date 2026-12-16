@@ -11,12 +11,15 @@ CORPUS = Path(__file__).resolve().parents[1] / "benchmarks" / "corpus" / "corpus
 @pytest.mark.parametrize("texto", [
     "¿Cuáles son las que se han hecho?", "All right.", "¿Qué? ¿Qué? ¿Qué?", "Suscríbete al canal",
     "Gracias por ver el video.", "¿Cuáles son las que se han visto?", "Subtítulos realizados por la comunidad",
+    "y no sé y no sé y no sé", "la casa la casa la casa la casa", "hola hola hola",
 ])
 def test_detecta_alucinaciones(texto):
     assert es_alucinacion(texto)
 
 
-@pytest.mark.parametrize("texto", ["no, no, no, no quiero", "¿Qué hora es?", "Gracias, BMO, abre Spotify"])
+@pytest.mark.parametrize("texto", ["no, no, no, no quiero", "¿Qué hora es?", "Gracias, BMO, abre Spotify",
+                                   "apagal modo transcripción el modo perdón el modo hablar",
+                                   "Recomiéndame, recomiéndame canciones de salsa"])
 def test_no_rechaza_habla_real(texto):
     assert not es_alucinacion(texto)
 

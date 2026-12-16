@@ -6,7 +6,7 @@ dicen igual que `SAY::`. Cualquier otro texto se toma como notas de búsqueda qu
 """
 from collections import namedtuple
 
-# tipo: "nada" | "decir" | "camara" | "pantalla" | "confirmar" | "resumir" | "resumir_profundo"
+# tipo: "nada" | "decir" | "reformular" | "confirmar" | "resumir" | "resumir_profundo"
 # "SILENCIO" es la forma de que un tool actúe sin decir nada (tipo "nada").
 Resultado = namedtuple("Resultado", "tipo valor")
 
@@ -27,15 +27,13 @@ def interpretar(resultado):
         return Resultado("nada", None)
     if resultado == "SILENCIO":
         return Resultado("nada", None)
-    if resultado == "IMAGE_CAPTURE_TRIGGERED":
-        return Resultado("camara", None)
-    if resultado == "SCREEN_CAPTURE_TRIGGERED":
-        return Resultado("pantalla", None)
     if resultado.startswith("CONFIRM_ACTION::"):
         return Resultado("confirmar", resultado.split("::", 1)[1])
     codigo = resultado.split("::", 1)[0]
     if codigo in FRASES and (resultado == codigo or resultado.startswith(codigo + "::")):
         return Resultado("decir", FRASES[codigo])
+    if resultado.startswith("REFORMULAR::"):      # se dice con las palabras del LLM (recordatorios)
+        return Resultado("reformular", resultado.split("::", 1)[1])
     if resultado.startswith(DECIR_LO_QUE_SIGUE):
         return Resultado("decir", resultado.split("::", 1)[1])
     if resultado.startswith(INICIO_DEEP_RESEARCH):

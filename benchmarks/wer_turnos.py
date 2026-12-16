@@ -2,7 +2,6 @@
 """WER sobre TUS turnos corregidos (benchmarks/revisar_turnos.py) y los errores que se repiten.
 
     ./venv/bin/python benchmarks/wer_turnos.py                      # WER global y por motor
-    ./venv/bin/python benchmarks/wer_turnos.py --reprocesar-whisper # vuelve a transcribir con whisper
     ./venv/bin/python benchmarks/wer_turnos.py --reprocesar-nemotron
 """
 import argparse
@@ -48,9 +47,7 @@ def sustituciones(ref, hyp):
 def main():
     ap = argparse.ArgumentParser(description="WER y errores frecuentes sobre tus turnos corregidos.")
     ap.add_argument("--carpeta", default=str(RAIZ / "benchmarks/turnos"))
-    grupo = ap.add_mutually_exclusive_group()
-    grupo.add_argument("--reprocesar-whisper", action="store_true")
-    grupo.add_argument("--reprocesar-nemotron", action="store_true")
+    ap.add_argument("--reprocesar-nemotron", action="store_true")
     args = ap.parse_args()
 
     from benchmarks.revisar_turnos import leer_turnos
@@ -60,8 +57,8 @@ def main():
         sys.exit("No hay turnos corregidos todavía (benchmarks/revisar_turnos.py).")
 
     hyps = [t.get("texto", "") for t in turnos]
-    if args.reprocesar_whisper or args.reprocesar_nemotron:
-        hyps = reprocesar(turnos, Path(args.carpeta), nemotron=args.reprocesar_nemotron)
+    if args.reprocesar_nemotron:
+        hyps = reprocesar(turnos, Path(args.carpeta))
 
     refs = [t["correcto"] for t in turnos]
     print(f"Turnos corregidos: {len(turnos)}")
@@ -81,16 +78,12 @@ def main():
         print(f"  {n:3d}  «{oido}» → «{correcto}»")
 
 
-def reprocesar(turnos, carpeta, nemotron):
-    """Transcribe de nuevo los WAV con un motor (para comparar motores o prompts)."""
+def reprocesar(turnos, carpeta):
+    """Transcribe de nuevo los WAV con Nemotron."""
     from core.config import load_config
     CURRENT_CONFIG = load_config()
-    if nemotron:
-        from audio.stt_nemotron import NemotronSTT
-        motor = NemotronSTT(CURRENT_CONFIG["nemotron_dir"], idioma=CURRENT_CONFIG.get("nemotron_idioma") or None)
-    else:
-        from audio.stt_whisper import WhisperSTT
-        motor = WhisperSTT(CURRENT_CONFIG)
+    from audio.stt_nemotron import NemotronSTT
+    motor = NemotronSTT(CURRENT_CONFIG["nemotron_dir"], idioma=CURRENT_CONFIG.get("nemotron_idioma") or None)
     return [motor.transcribe(str(carpeta / t["archivo"])) or "" for t in turnos]
 
 

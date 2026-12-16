@@ -6,6 +6,7 @@ Es un reconocedor *online*: puede recibir el audio mientras se graba (`iniciar` 
 intercambiarlos. No usa prompt: `prompt_override` se ignora. `idioma` ("es", "en"…) se fija por
 stream con `set_option("language", …)`; None = detección automática.
 """
+import io
 import queue
 import threading
 import wave
@@ -22,7 +23,7 @@ COLA_SILENCIO_S = 0.8
 
 def leer_wav_mono(filename):
     """Devuelve (muestras float32 en [-1, 1], frecuencia) del primer canal de un WAV int16."""
-    with wave.open(str(filename), "rb") as wf:
+    with wave.open(io.BytesIO(filename) if isinstance(filename, bytes) else str(filename), "rb") as wf:
         sr = wf.getframerate()
         canales = wf.getnchannels()
         datos = np.frombuffer(wf.readframes(wf.getnframes()), np.int16)
@@ -30,8 +31,11 @@ def leer_wav_mono(filename):
 
 
 class NemotronSTT:
-    def __init__(self, model_dir, num_threads=4, idioma=None):
+    def __init__(self, model_dir, num_threads=4, idioma=None, cola_s=None):
         self.idioma = idioma
+        self.cola_s = COLA_SILENCIO_S if cola_s is None else float(cola_s)
+        if not 0 <= self.cola_s <= 2:
+            raise ValueError("El silencio final de Nemotron debe estar entre 0 y 2 segundos.")
         # Un solo hilo a la vez dentro del reconocedor: un transcriptor descartado puede seguir
         # decodificando mientras empieza el turno siguiente, y sherpa-onnx no garantiza que eso
         # sea seguro (hubo un segfault en la primera prueba en vivo, 2026-12-03).
@@ -70,7 +74,7 @@ class NemotronSTT:
     def terminar(self, stream, sr=FRECUENCIA):
         """Cierra el stream y devuelve el texto final ('' si no hubo nada)."""
         with self._candado:
-            stream.accept_waveform(sr, np.zeros(int(sr * COLA_SILENCIO_S), np.float32))
+            stream.accept_waveform(sr, np.zeros(int(sr * self.cola_s), np.float32))
             stream.input_finished()
             while self._reconocedor.is_ready(stream):
                 self._reconocedor.decode_stream(stream)

@@ -13,7 +13,7 @@ pytestmark = pytest.mark.skipif(not os.path.exists(MODELO), reason="falta modelo
 
 
 def cargar_voz_16k():
-    ruta = sorted(glob.glob("sounds/greeting_sounds/*.wav"))[0]
+    ruta = "tests/datos/voz_muestra.wav"
     with wave.open(ruta) as w:
         sr, n, ch = w.getframerate(), w.getnframes(), w.getnchannels()
         x = np.frombuffer(w.readframes(n), np.int16).reshape(-1, ch)[:, 0].astype(np.float32) / 32768

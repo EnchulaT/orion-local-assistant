@@ -92,7 +92,7 @@ def register_tool(name, schema, handler=None, aliases=None,
         con IGNORECASE. Los grupos con nombre pasan como argumentos; si no
         hay grupos y se indica ``text_arg``, se pasa la frase completa ahí.
     text_arg: nombre del argumento que recibe la frase completa.
-    frase_entera: el tool responde a TODA la frase (ver_pantalla: «mira mi pantalla y ayúdame a
+    frase_entera: el tool responde a TODA la frase (p. ej. «mira mi pantalla y ayúdame a
         buscar el chat con mi mamá» es una sola pregunta): match_varios no la parte.
     config_flag: si se indica, el atajo solo está activo mientras esa llave de
         config.json sea verdadera (p. ej. "deep_research_enabled").
@@ -145,34 +145,133 @@ def get_shortcuts():
     return [(s["tool"], s["source"], s["flag"]) for s in _SHORTCUTS]
 
 
-# «prende la tele y abre youtube», «abre spotify, luego sube el volumen de la tele».
-_CONECTORES_RE = re.compile(
-    r"\s*(?:,\s*)?(?:\by\s+(?:luego|despu[eé]s|tambi[eé]n)\b|\by\b|\bluego\b|\bdespu[eé]s\b|;)\s*",
-    re.IGNORECASE)
-
-
 _TELE_RE = re.compile(r"\b(?:tele|televisor|tv|televisi[oó]n)\b", re.IGNORECASE)
+_VOCATIVO = re.compile(r"^\W*(?:(?:oye|hey|ori[oó]n|oriel|bmo|bimo|vimo|por\s+favor|porfa)\b\W*)+", re.I)
+_DICTADO = re.compile(r"^(?:recuerda(?:me|nos)?|acuerdate de que|anota(?:me)?|apunta(?:me)?"
+                       r"|no me dejes olvidar|encargate de|(?:crea|pon|agrega)(?:me)? un recordatorio"
+                       r"|(?:abre|abrir) (?:youtube|spotify) y (?:pon(?:me)?|reproduce))\b")
+_MENCION = re.compile(r"^(?:no(?! me dejes olvidar| puedo entrar a (?:jelly|yeli)\s*fin\b)|nunca|tampoco"
+                      r"|(?:si|cuando) (?:yo )?(?:te )?(?:digo|diga|dijera)"
+                      r"|(?:que (?:pasa|significa|harias) si|que significa|como se dice|como se escribe)"
+                      r"|(?:el (?:correo|mensaje|video)|la (?:pagina|tele|cancion)) dice|repite|traduce)\b")
+
+
+def sin_vocativo(text):
+    return _VOCATIVO.sub("", text).strip(_STRIP_CHARS)
+
+
+def accion_final(nombre, args, texto):
+    """Buscar en YouTube abre los resultados. Pedir reproducción usa el primer video."""
+    if nombre == "open_youtube" and args.get("query") and re.match(
+            r"^(?:pon(?:me)?|toca(?:me)?|reprod[uú]ce(?:me)?|play)\b", sin_vocativo(texto), re.I):
+        return "reproducir_youtube", {"consulta": args["query"]}
+    return nombre, args
+
+
+def es_mencion(text):
+    """Un ejemplo o una negación no autoriza acciones, tampoco por el router o el LLM."""
+    plano = " ".join(_fold(sin_vocativo(text)).split())
+    return bool(_MENCION.match(plano) or re.search(
+        r"\b(?:no|nunca) (?:me )?(?:abr[ae]s?|enciendas?|prendas?|apagu?e?s?|borres?|borra|"
+        r"elimines?|quita|quites|reinicies?|reinicia|pongas?|pon|ejecutes?|mandes?|envies?|llames?)\b", plano)
+        and not _DICTADO.match(plano))
+
+# Para partir una frase cuando cada pedazo lo elige el router (no solo atajos): «luego», «después»,
+# «y luego», «;» parten siempre; «y» y «,» solo si lo que sigue empieza con una orden («baja el volumen
+# y apágalo» sí; «busca perros y gatos» o «pon salsa y merengue» no).
+_VERBOS_ORDEN = (r"pon|prende|enciende|apaga|abre|cierra|baja|sube|busca|dime|di|muestra|ensena|quita|borra"
+                 r"|para|pausa|sigue|continua|cambia|silencia|recuerda|crea|agrega|anota|apunta|lee|mira|revisa"
+                 r"|cuenta|reproduce|inicia|activa|desactiva|oculta|esconde|haz|toma|captura|manda|envia|llama"
+                 r"|calcula|traduce|programa|avisa|despierta|suspende|reinicia|minimiza|maximiza|vuelve|ve|sal")
+_ORDEN_AL_INICIO = re.compile(
+    rf"^[¿¡]*(?:(?:tambien|ademas|porfa|por\s+favor)\s+)*(?:{_VERBOS_ORDEN}|cuanta bateria|que hora es)"
+    r"(?:me|te|lo|la|los|las|le|les|nos|selo|sela)*\b")
+_CONECTOR_FUERTE_RE = re.compile(r"\s*(?:,\s*)?(?:\by\s+(?:luego|despu[eé]s)\b|\bluego\b|\bdespu[eé]s\b|;)\s*",
+                                 re.IGNORECASE)
+_CONECTOR_DEBIL_RE = re.compile(r"\s*(?:,\s*(?:y\s+)?|\by\s+(?:tambi[eé]n\s+)?)", re.IGNORECASE)
+
+
+def partir_ordenes(text):
+    """Pedazos de una frase con varias órdenes (ver _VERBOS_ORDEN). Una sola orden → [text]."""
+    if not text:
+        return []
+    text = sin_vocativo(text)
+    if _DICTADO.match(_fold(text)) or es_mencion(text):
+        return [text]
+    if (_TELE_RE.search(text) and re.fullmatch(
+            r"busca(?:me)? .+ y (?:pon|reproduce)(?:lo|la)(?: por favor)?", _fold(text))):
+        from tools.multimedia import pedido_youtube_tv
+        if pedido_youtube_tv(text):
+            return [text]
+    # El aviso final forma parte del encargo, incluso si lleva «luego».
+    if re.fullmatch(r"(?:(?:podrias|puedes)\s+)?(?:revisa|averigua|mira|fijate)\b[^;]+"
+                    r"\s+y\s+(?:luego|despues)\s+me\s+(?:avisas|cuentas|dices)", _fold(text)):
+        return [text]
+    pedazos = []
+    for trozo in _CONECTOR_FUERTE_RE.split(text):
+        trozo = trozo.strip(_STRIP_CHARS)
+        if not trozo:
+            continue
+        actual, inicio = [], 0
+        for m in _CONECTOR_DEBIL_RE.finditer(trozo):
+            siguiente = _fold(trozo[m.end():]).strip()
+            if m.start() > inicio and _ORDEN_AL_INICIO.match(siguiente):
+                actual.append(trozo[inicio:m.start()])
+                inicio = m.end()
+        actual.append(trozo[inicio:])
+        pedazos += [p.strip(_STRIP_CHARS) for p in actual if p.strip(_STRIP_CHARS)]
+    return pedazos
+
+
+def _en_tele(p, en_la_tele):
+    if not en_la_tele or _TELE_RE.search(p) or re.search(
+            r"\b(?:portatil|pc|computador[a]?|laptop|spotify|celular)\b", _fold(p)):
+        return None
+    if re.fullmatch(r"apaga(?:lo|la)(?: por favor)?", _fold(p)):
+        return "apaga la tele"
+    if re.match(r"^(?:abre|pon|reproduce)\b", _fold(p)):
+        return f"{p} en la tele"
+    return None
+
+
+def match_varios_con(text, elegir, config=None):
+    """Como match_varios, pero cada pedazo que no sea atajo lo elige `elegir(pedazo)` → (tool, args) o
+    None (el router afinado). Solo si TODOS los pedazos tienen tool; si no, None (va la frase entera).
+    Tras un pedazo de la tele, los siguientes prueban primero con «en la tele» («apágalo»)."""
+    pedazos = partir_ordenes(text)
+    if not 2 <= len(pedazos) <= 6:
+        return None
+    # Único dispositivo con control de volumen en el catálogo. Nunca inferir apagar la PC.
+    if (len(pedazos) == 2 and re.fullmatch(r"(?:baja|sube) el volumen(?: a \w+)?", _fold(pedazos[0]))
+            and re.fullmatch(r"apaga(?:lo|la)", _fold(pedazos[1]))):
+        pedazos[0] = re.sub(r"(?i)\bvolumen\b", "volumen de la tele", pedazos[0])
+    acciones, en_la_tele = [], False
+    for p in pedazos:
+        con_tele = _en_tele(p, en_la_tele)
+        accion = con_tele and match_shortcut(con_tele, config)
+        usado = con_tele if accion else p
+        accion = accion or match_shortcut(p, config)
+        if not accion:
+            if con_tele:
+                con_tele = f"{p} en la tele"
+            accion = con_tele and elegir(con_tele)
+            usado = con_tele if accion else p
+            accion = accion or elegir(p)
+        if not accion or not accion[0] or accion[0] in _FRASE_ENTERA:
+            return None
+        if accion[0].startswith("system_") and len(acciones) + 1 != len(pedazos):
+            return None
+        acciones.append((accion[0], accion[1] or {}, usado))
+        en_la_tele = accion[0].startswith("tv_") or accion[0] == "youtube_tv"
+    return acciones
 
 
 def match_varios(text, config=None):
     """Varias órdenes en una frase. Devuelve [(tool, args), ...] solo si la frase se parte en 2 o más
     pedazos y CADA pedazo es un atajo; si no, None (y se usa match_shortcut con la frase entera).
     Así «busca perros y gatos» sigue siendo una sola búsqueda («gatos» solo no es un atajo)."""
-    if not text:
-        return None
-    pedazos = [p.strip(_STRIP_CHARS) for p in _CONECTORES_RE.split(text)]
-    pedazos = [p for p in pedazos if p]
-    if len(pedazos) < 2:
-        return None
-    acciones, en_la_tele = [], False
-    for p in pedazos:
-        # «prende la tele y abre youtube»: el segundo pedazo hereda «en la tele» si así existe un atajo.
-        accion = (en_la_tele and match_shortcut(f"{p} en la tele", config)) or match_shortcut(p, config)
-        if not accion or accion[0] in _FRASE_ENTERA:
-            return None
-        acciones.append(accion)
-        en_la_tele = en_la_tele or bool(_TELE_RE.search(p))
-    return acciones
+    acciones = match_varios_con(text, lambda _: None, config)
+    return [(nombre, args) for nombre, args, _ in acciones] if acciones else None
 
 
 _ABRO_INICIAL = re.compile(r"^(\W*)([Aa]br(?:o|es))\b")
@@ -187,6 +286,22 @@ def _corregir_stt(text):
     return _ABRO_INICIAL.sub(cambiar, text, count=1)
 
 
+_ENERGIA_TV = {
+    "tv_encender": re.compile(r"(?:enciende|prende|encender|prender)(?:me|la|lo)?\b"),
+    "tv_apagar": re.compile(r"(?:apaga|apagar)(?:me|la|lo)?\b"),
+}
+
+
+def _orden_energia_tv(nombre, inicio):
+    # Mencionar la tele no basta para decidir entre encender y apagar.
+    if nombre == "tv_apagar" and re.fullmatch(
+            r"paga (?:el televisor|la (?:tele|tv|television))(?: por favor)?", inicio):
+        return True  # Atajo histórico para «apaga» sin la a inicial.
+    verbo = _ENERGIA_TV[nombre]
+    pedido = re.sub(r"^(?:puedes|podrias|quiero que|intenta)\s+", "", inicio)
+    return bool(verbo.match(pedido))
+
+
 def match_shortcut(text, config=None):
     """Busca si `text` dispara el atajo de algún tool registrado.
 
@@ -195,19 +310,59 @@ def match_shortcut(text, config=None):
     literal y menos {huecos}); en empate, el primero registrado. Así
     "abre youtube en la tele" gana a "abre youtube" sin importar el orden de carga.
     """
-    if not text or not text.strip():
+    if not text or not text.strip() or es_mencion(text):
         return None
     config = config or {}
+    text = re.sub(r"^\W*(?:oye\W+)?ori[oó]n\b[\s,.:!]*", "", text, flags=re.I)
     text = _corregir_stt(text)
+    if re.fullmatch(r"abre\s+y\s+spotify\W*", text, re.I):
+        text = "abre spotify"
     folded_text = _fold(text)
+    inicio = _fold(sin_vocativo(text))
+    if _TELE_RE.search(inicio) and re.search(r"you\s*tube", inicio):
+        from tools.multimedia import pedido_youtube_tv
+        pedido = pedido_youtube_tv(sin_vocativo(text))
+        if pedido:
+            return pedido
+    if (inicio.removeprefix("y ").startswith(("calcula", "cuanto ", "cual es ", "raiz ", "la raiz "))
+            or inicio[:1].isdigit() or " al cuadrado" in inicio or " al cubo" in inicio):
+        from core.numeros_habla import expresion_hablada
+        expresion = expresion_hablada(inicio)
+        if expresion:
+            return "calculate", {"expression": expresion}
+    # Una instrucción dictada dentro de otra es contenido. Solo compiten los manejadores
+    # compatibles con el verbo inicial, aunque una frase interna sea más específica.
+    permitidos = None
+    if re.match(r"^(?:recuerda(?:me|nos)?|anota(?:me)?|apunta(?:me)?|no me dejes olvidar"
+                r"|(?:crea|pon|agrega)(?:me)? un recordatorio)\b", inicio):
+        permitidos = {"crear_recordatorio", "listar_recordatorios", "recordar"}
+    elif re.match(r"^(?:busca(?:me|r)?|investiga|averigua)\b", inicio):
+        permitidos = {"search_web", "deep_research", "clima", "open_youtube", "spotify_musica"}
+        if inicio.startswith("averigua "):
+            permitidos.add("encargar")
+    elif re.match(r"^encargate de\b", inicio):
+        permitidos = {"encargar"}
+    elif re.match(r"^abre (?:youtube|spotify) y (?:pon(?:me)?|reproduce)\b", inicio):
+        permitidos = {"reproducir_youtube", "spotify_musica", "youtube_tv"}
 
     best = None  # (clave_de_especificidad, tool, args)
+    intencion_recordatorio = None
     for idx, sc in enumerate(_SHORTCUTS):
+        if permitidos is not None and sc["tool"] not in permitidos:
+            continue
+        if sc["tool"] == "crear_recordatorio":
+            if intencion_recordatorio is None:
+                from core.recordatorios import pide_recordatorio
+                intencion_recordatorio = pide_recordatorio(text)
+            if not intencion_recordatorio:
+                continue
         if sc["flag"] and not config.get(sc["flag"], True):
             continue
         haystack = folded_text if sc["folded"] else text
         m = sc["regex"].search(haystack)
         if not m:
+            continue
+        if sc["tool"] in _ENERGIA_TV and not _orden_energia_tv(sc["tool"], inicio):
             continue
 
         args = {}
@@ -221,13 +376,13 @@ def match_shortcut(text, config=None):
             if value:
                 args[gname] = value
         # Hueco vacío (p. ej. "pon   en youtube") -> no cuenta como coincidencia.
-        if sc["regex"].groupindex and not args:
+        if sc["regex"].groupindex and not args and m.lastindex:
             continue
         if not sc["regex"].groupindex and sc["text_arg"]:
             args[sc["text_arg"]] = text.strip()
 
         total = m.end() - m.start()
-        key = (total - captured, total, -idx)
+        key = (int(sc["tool"] == "consultar_calendario"), total - captured, total, -idx)
         if best is None or key > best[0]:
             best = (key, sc["tool"], args)
     return (best[1], best[2]) if best else None
@@ -272,6 +427,66 @@ def tiene_evidencia(tool_name, texto):
     if not vocab:
         return True
     return bool(vocab & _palabras(texto))
+
+
+def validar_propuesta(nombre, args, texto, esquemas):
+    """Contrastar la selección probabilística con la petición y el catálogo de este turno."""
+    from llm.router_fg import corregir_args
+    from core.numeros_habla import duracion_segundos, numero
+    from core.permisos import SISTEMA, WEB
+    nombre = nombre_canonico(nombre)
+    schema = next((s["function"] for s in esquemas if s["function"]["name"] == nombre), None)
+    if not schema or es_mencion(texto) or not tiene_evidencia(nombre, texto):
+        return None
+    if nombre == "crear_recordatorio":
+        from core.recordatorios import pide_recordatorio
+        if not pide_recordatorio(texto):
+            return None
+    # Los servicios y las cuentas personales solo se invocan desde sus patrones explícitos.
+    if nombre in {"consultar_jellyfin", "consultar_errores_jellyfin", "consultar_arr", "reiniciar_jellyfin"}:
+        return None
+    plano = _fold(sin_vocativo(texto))
+    # Una petición de ideas o consejos no basta para inferir una acción del modelo.
+    if nombre in WEB | {"listar_recordatorios"} and re.match(
+            r"^(?:dame (?:una idea|ideas)|que puedo hacer|(?:puedes |podrias )?"
+                r"recomendarme|recomiendame|quiero saber\W+como (?:preparar|hacer))\b", plano):
+        return None
+    if nombre in SISTEMA:
+        verbos = {"system_shutdown": r"apaga(?:r|me)?", "system_reboot": r"reinicia(?:r|me)?",
+                  "system_suspend": r"suspende(?:r|me)?|dormir|reposo"}
+        if not (re.search(r"\b(?:" + verbos[nombre] + r")\b", plano)
+                and re.search(r"\b(?:computador[a]?|pc|equipo|portatil|laptop|compu|ordenador)\b", plano)
+                and not _TELE_RE.search(texto)):
+            return None
+    if nombre in {"youtube_tv", "buscar_youtube_tv"}:
+        # Los modelos no eligen el destino ni el identificador de video.
+        from tools.multimedia import pedido_youtube_tv
+        pedido = pedido_youtube_tv(sin_vocativo(texto))
+        return pedido if pedido and pedido[0] == nombre else None
+    if nombre in {"open_youtube", "reproducir_youtube"} and _TELE_RE.search(texto):
+        return None
+    if nombre.startswith("tv_") and not _TELE_RE.search(texto):
+        return None
+    if nombre in _ENERGIA_TV and not _orden_energia_tv(nombre, plano):
+        return None
+    if nombre == "set_timer" and not duracion_segundos(texto):
+        return None
+    if nombre == "tv_fijar_volumen" and numero(texto) is None:
+        return None
+    # Una sugerencia del modelo no puede ampliar el acceso a la cuenta ni emitir un mensaje.
+    if nombre in {"consultar_correo", "consultar_calendario", "send_whatsapp", "olvidar",
+                  "quitar_recordatorios", "completar_recordatorio"}:
+        return None
+    parametros = schema.get("parameters", {})
+    corregidos = corregir_args(nombre, args, texto)
+    limpios = {k: v for k, v in corregidos.items() if k in parametros.get("properties", {})}
+    if not all(k in limpios for k in parametros.get("required", [])):
+        return None
+    if nombre in WEB | {"open_youtube", "reproducir_youtube", "spotify_musica", "youtube_tv",
+                        "recordar", "encargar", "abrir_app", "crear_recordatorio"}:
+        if any(not isinstance(v, str) or not _palabras(v) <= _palabras(texto) for v in limpios.values()):
+            return None
+    return nombre, limpios
 
 
 def nombre_canonico(tool_name):

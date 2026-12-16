@@ -30,7 +30,10 @@ def guardar_turno(carpeta, ruta_wav, texto, motor, ahora=None):
         while (dir_turnos / nombre).exists():   # dos turnos en el mismo segundo no se pisan
             nombre = f"{base}-{n}.wav"
             n += 1
-        shutil.copyfile(ruta_wav, dir_turnos / nombre)
+        if isinstance(ruta_wav, bytes):
+            (dir_turnos / nombre).write_bytes(ruta_wav)
+        else:
+            shutil.copyfile(ruta_wav, dir_turnos / nombre)
         linea = {"archivo": nombre, "texto": texto, "motor": motor, "fecha": ahora.isoformat(timespec="seconds")}
         with open(dir_turnos / "turnos.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(linea, ensure_ascii=False) + "\n")

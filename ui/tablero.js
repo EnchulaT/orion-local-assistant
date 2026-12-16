@@ -1,0 +1,78 @@
+"use strict";
+const porId = id => document.getElementById(id);
+const nodo = (etiqueta, texto, clase) => {
+  const el = document.createElement(etiqueta);
+  if (texto != null) el.textContent = texto;
+  if (clase) el.className = clase;
+  return el;
+};
+function fila(nombre, valor) {
+  const el = nodo("div", null, "fila");
+  el.append(nodo("span", nombre), nodo("span", valor));
+  return el;
+}
+const formato = ms => Number.isFinite(ms) ? (ms / 1000).toLocaleString("es-CO", {maximumFractionDigits: 2}) + " s" : "—";
+const ram = mib => (mib / 1024).toLocaleString("es-CO", {maximumFractionDigits: 2}) + " GiB";
+function mediana(xs) {
+  xs.sort((a,b) => a-b);
+  return (xs[Math.floor(xs.length/2)] + xs[Math.floor((xs.length-1)/2)]) / 2;
+}
+let datos, pausa = false, ocupado = false, ultima = "";
+function detalle(t) {
+  const el = nodo("details"), titulo = nodo("summary"), centro = nodo("div");
+  el.dataset.id = [t.fecha,t.origen,t.texto].join("|");
+  centro.append(nodo("div",t.texto || t.estado),nodo("small",[t.origen,t.motor,t.ruta].filter(Boolean).join(" · ")));
+  titulo.append(nodo("time",t.fecha.slice(11,19)),centro,nodo("span", t.estado, "badge" + (t.estado === "completo" ? "" : " alerta")));
+  el.append(titulo,fila("Fecha", new Date(t.fecha).toLocaleString("es-CO")));
+  for (const a of t.acciones) {
+    el.append(fila(a.nombre, [a.permiso, a.resultado, formato(a.ms)].join(" · ")));
+    if (Object.keys(a.args).length) el.append(fila("Parámetros", JSON.stringify(a.args)));
+  }
+  if (t.despertar) el.append(fila("Activación", JSON.stringify(t.despertar.puntajes)));
+  el.append(fila("RAM al terminar", ram(t.rss_mib)), nodo("small", "Milisegundos desde " + ("fin_habla" in t.ms ? "el fin del habla" : "el inicio")));
+  for (const [nombre, ms] of Object.entries(t.ms).sort((a,b) => a[1]-b[1])) el.append(fila(nombre, ms + " ms"));
+  for (const p of t.procesos) el.append(fila(p.nombre, p.rss_mib + " MiB"));
+  return el;
+}
+function turnos() {
+  if (!datos) return;
+  const busqueda = porId("filtro").value.toLowerCase();
+  const items = datos.turnos.filter(t => [t.texto,t.origen,t.ruta,t.estado,...t.acciones.map(a=>a.nombre)].join(" ").toLowerCase().includes(busqueda));
+  const abiertos = new Set([...document.querySelectorAll("details[open]")].map(el=>el.dataset.id));
+  const nodos = items.map(t=>{const el=detalle(t); el.open=abiertos.has(el.dataset.id); return el;});
+  porId("turnos").replaceChildren(...(nodos.length ? nodos : [nodo("p", busqueda ? "Sin coincidencias." : "Todavía no hay turnos registrados.")]));
+}
+async function refrescar() {
+  if (pausa || ocupado) return;
+  ocupado = true;
+  try {
+    const r = await fetch("/datos", {cache:"no-store"});
+    if (!r.ok) throw Error();
+    const nuevo = await r.json();
+    if (pausa) return;
+    datos = nuevo;
+    const total = datos.procesos.reduce((n,p)=>n+p.rss_mib,0);
+    porId("ram").textContent = ram(total);
+    porId("uso").value = total;
+    const marcas = datos.turnos.map(t=>t.ms);
+    const tiempos = marcas.filter(m=>"fin_habla" in m).map(m=>m.tts_primer_audio).filter(Number.isFinite);
+    porId("audio").textContent = formato(mediana(tiempos));
+    porId("cantidad").textContent = tiempos.length + " turnos con primer audio";
+    porId("stt").textContent = formato(mediana(marcas.map(m=>m.stt_listo-m.stt_cierre).filter(Number.isFinite)));
+    porId("procesos").replaceChildren(...datos.procesos.sort((a,b)=>b.rss_mib-a.rss_mib).map(p=>fila(p.nombre,p.rss_mib+" MiB")));
+    porId("trabajos").replaceChildren(...(datos.trabajos.length ? datos.trabajos.map(j=>fila(j.tipo+" · "+j.texto,j.estado)) : [nodo("p","Sin trabajos recientes.")]));
+    const clave = JSON.stringify(datos.turnos);
+    if (ultima !== clave) { turnos(); ultima = clave; }
+    porId("estado").textContent = "En vivo · " + new Date().toLocaleTimeString("es-CO");
+  } catch { porId("estado").textContent = "Sin conexión local"; }
+  finally { ocupado = false; }
+}
+porId("filtro").oninput = turnos;
+porId("pausa").onclick = () => {
+  pausa = !pausa;
+  porId("pausa").textContent = pausa ? "Reanudar" : "Pausar";
+  if (pausa) porId("estado").textContent = "En pausa";
+  else refrescar();
+};
+refrescar();
+setInterval(refrescar, 2500);

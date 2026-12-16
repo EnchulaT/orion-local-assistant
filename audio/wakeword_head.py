@@ -161,6 +161,49 @@ class DetectorCabeza:
         return np.array(datos, np.int16)
 
 
+class DetectorVarias:
+    """Varias cabezas (una por palabra de despertar: «bmo», «oriel») sobre un solo extractor de
+    features. Cada una tiene su confirmador y su umbral (`umbrales`, que lee fast_wakeword); publica
+    un puntaje por nombre en `prediction_buffer`, así que dispara la que supere el suyo."""
+
+    sin_compuerta = True
+
+    def __init__(self, cabezas, features=None, calentamiento=FRAMES_CONTEXTO):
+        """cabezas: lista de (nombre, CabezaWakeWord, frames, umbral)."""
+        self.cabezas = [(n, c, ConfirmadorPersistente(fr)) for n, c, fr, _ in cabezas]
+        self.umbrales = {n: float(u) for n, _, _, u in cabezas}
+        self.features = features if features is not None else crear_features()
+        self.calentamiento = calentamiento
+        self.audio = deque(maxlen=16000 * 4)
+        self.reset()
+
+    def predict(self, chunk_int16):
+        chunk = np.asarray(chunk_int16, np.int16).reshape(-1)
+        self.audio.extend(chunk.tolist())
+        self.features(chunk)
+        x = None
+        if self._por_calentar > 0:
+            self._por_calentar -= 1
+        else:
+            x = self.features.get_features(FRAMES_CONTEXTO)[0].reshape(-1)
+        out = {}
+        for nombre, cabeza, conf in self.cabezas:
+            puntaje = 0.0 if x is None else conf.actualizar(cabeza.probabilidad(x)[0])
+            self.prediction_buffer[nombre].append(float(puntaje))
+            out[nombre] = float(puntaje)
+        return out
+
+    def reset(self):
+        for _, _, conf in self.cabezas:
+            conf.reset()
+        self._por_calentar = self.calentamiento
+        self.prediction_buffer = {n: deque([0.0], maxlen=30) for n, _, _ in self.cabezas}
+
+    def audio_reciente(self, segundos=2.0):
+        n = int(segundos * 16000)
+        return np.array(list(self.audio)[-n:], np.int16)
+
+
 def guardar_activacion(detector, directorio, puntaje, segundos=2.0):
     """Guarda el audio que disparó el wake word (16 kHz mono int16) y devuelve la ruta.
     Devuelve None si el detector no guarda audio (modelo original de openWakeWord)."""
@@ -190,6 +233,33 @@ def _modelo_original(ruta):
         return Model(wakeword_models=[ruta])
 
 
+def _cargar_varias(config, rutas, log):
+    """DetectorVarias con cada cabeza de `rutas`. `wake_word_threshold`/`wake_word_frames`, si
+    están, valen para todas; si no, cada una usa los guardados en su archivo."""
+    umbral_cfg, frames_cfg = config.get("wake_word_threshold"), config.get("wake_word_frames")
+    cabezas = []
+    for r in rutas:
+        cabeza = CabezaWakeWord.cargar(r)
+        nombre = os.path.splitext(os.path.basename(r))[0]
+        umbral = float(umbral_cfg if umbral_cfg is not None else cabeza.meta.get("umbral", 0.9))
+        frames = int(frames_cfg or cabeza.meta.get("frames", 3))
+        cabezas.append((nombre, cabeza, frames, umbral))
+        log(f"[INIT] Wake word personal cargado ({r}, umbral {umbral}, {frames} fragmentos, "
+            f"frases: {cabeza.meta.get('frases')}).")
+    detector = DetectorVarias(cabezas)
+    return detector, min(detector.umbrales.values())
+
+
+def umbral_orion(config, detector):
+    valor = config.get("wake_word_orion_threshold")
+    if valor is None:
+        valor = detector.cabeza.meta.get("umbral", 0.9)
+    valor = float(valor)
+    if not 0 < valor < 1:
+        raise ValueError("El umbral de Orión debe estar entre cero y uno")
+    return valor
+
+
 def cargar_detector(config, modelo_original, umbral_original=0.5, avisar=True):
     """(detector, umbral) del wake word: la cabeza personal de `wake_word_head` si existe y carga;
     si no, el modelo original de openWakeWord. (None, umbral) si no hay ninguno.
@@ -201,6 +271,31 @@ def cargar_detector(config, modelo_original, umbral_original=0.5, avisar=True):
             print(msg, flush=True)
 
     cabeza = config.get("wake_word_head") or ""
+    orion = config.get("wake_word_orion")
+    if orion and os.path.isfile(orion):
+        try:
+            detector = DetectorCabeza.cargar(orion, frames=config.get("wake_word_frames"))
+            detector.nombre = "orion"
+            detector.reset()
+            umbral = umbral_orion(config, detector)
+            log(f"[INIT] Orión activo (umbral {umbral}).")
+            return detector, umbral
+        except Exception as e:
+            log(f"[WAKE] No se pudo cargar Orión ({e}).")
+    if config.get("solo_orion"):
+        log("[WAKE] Orión aún no está disponible. Solo activación por teclado.")
+        return None, umbral_original
+    if isinstance(cabeza, (list, tuple)):     # varias palabras de despertar a la vez
+        existentes = [r for r in cabeza if r and os.path.exists(r)]
+        for r in cabeza:
+            if r and r not in existentes:
+                log(f"[WAKE] No existe {r}; sigo sin esa palabra.")
+        if len(existentes) > 1:
+            try:
+                return _cargar_varias(config, existentes, log)
+            except Exception as e:
+                log(f"[WAKE] No se pudieron cargar las cabezas ({e}); pruebo solo la primera.")
+        cabeza = existentes[0] if existentes else ""
     if cabeza:
         if not os.path.exists(cabeza):
             log(f"[WAKE] No existe {cabeza}; uso el modelo original (entrénalo con "

@@ -151,3 +151,58 @@ def test_sintesis_vacia_o_fallida_no_deja_tts_active_pegado():
         assert streams == []
     finally:
         cola.detener()
+
+
+class Pedazos:
+    """Iterador de pedazos como el de Phonon: registra si se cerró."""
+
+    def __init__(self, n, valor=7, pausa_s=0.0):
+        self.restantes, self.valor, self.pausa_s, self.cerrado = n, valor, pausa_s, False
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.cerrado or self.restantes == 0:
+            raise StopIteration
+        self.restantes -= 1
+        time.sleep(self.pausa_s)
+        return np.full(80, self.valor, np.int16)
+
+    def close(self):
+        self.cerrado = True
+
+
+def test_pedazos_en_streaming_suenan_todos_y_se_cierran():
+    ctx, streams = Ctx(), []
+    fuentes = []
+
+    def sintetizar(texto):
+        fuentes.append(Pedazos(5))
+        return texto, fuentes[-1], RATE
+    cola = ColaTTS(ctx, sintetizar, lambda rate: Stream(streams, rate), bloque=50, cerrar_tras_s=0.3)
+    ctx.tts_queue.extend(["uno", "dos"])
+    cola.iniciar()
+    try:
+        assert esperar(lambda: not ctx.tts_active.is_set() and ctx.dicho_en_turno == ["uno", "dos"])
+        assert esperar(lambda: streams and streams[-1].cierre == "drenado")
+        assert len(streams) == 1 and len(streams[0].muestras()) == 2 * 5 * 80
+        assert all(f.cerrado for f in fuentes)
+    finally:
+        cola.detener()
+
+
+def test_interrumpir_a_mitad_corta_la_generacion():
+    ctx, streams = Ctx(), []
+    fuente = Pedazos(1000, pausa_s=0.005)
+    cola = ColaTTS(ctx, lambda texto: (texto, fuente, RATE), lambda rate: Stream(streams, rate),
+                   bloque=50, cerrar_tras_s=0.3)
+    ctx.tts_queue.append("largo")
+    cola.iniciar()
+    try:
+        assert esperar(lambda: streams and streams[0].escrito)
+        ctx.interrupted.set()
+        assert esperar(lambda: fuente.cerrado and not ctx.tts_active.is_set())
+        assert streams[0].cierre == "cortado" and fuente.restantes > 0
+    finally:
+        cola.detener()

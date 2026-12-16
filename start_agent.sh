@@ -13,31 +13,33 @@ done
 BASE_DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
 
 cd "$BASE_DIR"
+# PortAudio sin cliente JACK (cortaba el audio de las demás apps; ver audio/__init__.py).
+export PIPEWIRE_NOJACK=1
 source venv/bin/activate
-
-# whisper-cli necesita saber dónde están sus librerías compartidas
-# (libwhisper.so.1, libggml*.so), que viven junto al binario en build/bin.
-export LD_LIBRARY_PATH="$BASE_DIR/whisper.cpp/build/bin:${LD_LIBRARY_PATH:-}"
 
 # Guarda la salida de cada ejecución en logs/ (ignorado por git: contiene lo que dices),
 # además de mostrarla en la terminal.
 mkdir -p logs
-LOG="logs/bmo-$(date +%Y%m%d-%H%M%S).log"
-export PYTHONUNBUFFERED=1
+LOG="logs/bmo-$(date +%Y%m%d-%H%M%S)-$$.log"
+export PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1
+umask 077
 echo "[LOG] Guardando la salida en $LOG"
-exec > >(tee -a "$LOG") 2>&1
+exec > >(python -m core.registro_sesion "$LOG" --consola) 2>&1
 
 # Ollama: si no está corriendo, lo arranca con Vulkan en la Iris Xe. Procesa el prompt nuevo ~3,5×
 # más rápido que la CPU (resumen de search_web: primera frase en 3,6–5,9 s frente a 7,1–9,5 s); genera
 # algo más lento (~11 frente a ~15 tok/s), que igual va más rápido que la voz.
 # BMO_OLLAMA_VULKAN=0 ./start_agent.sh lo arranca en CPU. Su salida va a logs/ollama.log.
+if [ "$(python -c 'from core.config import load_config; print(load_config()["llm_backend"])')" = "llamacpp" ]; then
+  exec python agent.py
+fi
 OLLAMA_URL="http://127.0.0.1:11434"
 if ! curl -s -m 1 "$OLLAMA_URL/api/version" >/dev/null; then
   if [ "${BMO_OLLAMA_VULKAN:-1}" = "1" ]; then
     export OLLAMA_VULKAN=1 OLLAMA_IGPU_ENABLE=1
   fi
-  echo "[OLLAMA] Arrancando ollama serve (Vulkan: ${BMO_OLLAMA_VULKAN:-1}); salida en logs/ollama.log"
-  nohup ollama serve >> logs/ollama.log 2>&1 &
+  echo "[OLLAMA] Arrancando ollama serve (Vulkan: ${BMO_OLLAMA_VULKAN:-1}); salida en el registro de Ollama de esta sesión"
+  nohup ollama serve > >(nohup python -m core.registro_sesion "${LOG/bmo-/ollama-}" >/dev/null) 2>&1 &
   for _ in $(seq 30); do
     curl -s -m 1 "$OLLAMA_URL/api/version" >/dev/null && break
     sleep 0.5

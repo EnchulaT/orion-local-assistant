@@ -34,9 +34,9 @@ class FeederFalso:
         self.oww_model = ModeloFalso()
         self.ultimo_puntaje = 0.97
 
-    def feed(self, frame):
+    def feed(self, frame, *, minimo=0.0):
         self.n += 1
-        return self.n == self.en
+        return self.n == self.en and self.ultimo_puntaje >= minimo
 
     def reset(self):
         self.n = 0
@@ -66,3 +66,15 @@ def test_wake_word_mientras_habla_interrumpe_y_guarda(tmp_path):
 def test_fuera_de_speaking_no_hace_nada():
     ctx, w, _ = correr(BotStates.IDLE, FeederFalso(en=1))
     assert ctx.motivos == [] and not w.evento.is_set()
+
+
+def test_umbral_adicional_solo_mientras_habla():
+    for estado, valor, esperado in [(BotStates.SPEAKING, 0.916, False),
+                                    (BotStates.SPEAKING, 0.97, True),
+                                    (BotStates.THINKING, 0.916, True)]:
+        feeder = FeederFalso(en=1)
+        feeder.ultimo_puntaje = valor
+        watcher = BargeInWatcher(Ctx(estado), None, "solo_wakeword", None, feeder,
+                                 BargeInDecider(2, 4, 50), umbral_hablando=0.96)
+        watcher._procesar(None)
+        assert watcher.evento.is_set() == esperado

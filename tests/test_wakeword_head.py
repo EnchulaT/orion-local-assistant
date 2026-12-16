@@ -135,3 +135,99 @@ def test_cargar_detector_usa_la_cabeza_y_su_umbral(tmp_path, monkeypatch):
     det2, umbral2 = wh.cargar_detector({"wake_word_head": str(ruta), "wake_word_threshold": 0.7}, "nada.onnx",
                                        avisar=False)
     assert det2 is not det and umbral2 == 0.7          # instancia nueva; el umbral de config manda
+
+
+class CabezaFija:
+    """Probabilidad 0.99 si el último vector supera `corte`, 0.01 si no."""
+    def __init__(self, corte):
+        self.corte, self.meta = corte, {}
+
+    def probabilidad(self, x):
+        return np.array([0.99 if x[-1] > self.corte else 0.01])
+
+
+def test_detector_varias_cada_cabeza_con_su_umbral_y_su_puntaje():
+    from audio.fast_wakeword import _puntaje_supera
+    from audio.wakeword_head import DetectorVarias
+    det = DetectorVarias([("bmo", CabezaFija(500), 1, 0.9), ("oriel", CabezaFija(100), 1, 0.995)],
+                         features=FeaturesFalsas(), calentamiento=1)
+    medio = np.full(1280, 300, np.int16)
+    assert det.predict(medio) == {"bmo": 0.0, "oriel": 0.0}          # calentamiento
+    assert det.predict(medio) == {"bmo": 0.01, "oriel": 0.99}
+    # «oriel» pasa 0.9 pero no su propio umbral 0.995: no dispara
+    assert _puntaje_supera(det, medio, 0.5) is False
+    det.umbrales["oriel"] = 0.9
+    assert _puntaje_supera(det, medio, 0.5) is True
+    det.reset()
+    assert det.predict(medio) == {"bmo": 0.0, "oriel": 0.0}
+    assert len(det.audio_reciente(0.08)) == 1280
+
+
+def test_cargar_detector_con_lista_carga_las_que_existan(tmp_path, monkeypatch):
+    import audio.wakeword_head as wh
+    monkeypatch.setattr(wh, "crear_features", lambda: FeaturesFalsas())
+    rutas = []
+    for nombre, umbral in (("wakeword_cabeza", 0.8), ("wakeword_oriel", 0.9)):
+        r = tmp_path / f"{nombre}.npz"
+        guardar_cabeza(r, np.zeros(DIM_ENTRADA), np.ones(DIM_ENTRADA), np.zeros(DIM_ENTRADA), 0.0,
+                       umbral=umbral, frames=3)
+        rutas.append(str(r))
+    det, umbral = wh.cargar_detector({"wake_word_head": rutas}, "nada.onnx", avisar=False)
+    assert isinstance(det, wh.DetectorVarias)
+    assert det.umbrales == {"wakeword_cabeza": 0.8, "wakeword_oriel": 0.9} and umbral == 0.8
+    # si falta una, sigue con la otra sola
+    det, _ = wh.cargar_detector({"wake_word_head": [rutas[0], str(tmp_path / "no.npz")]}, "nada.onnx",
+                                avisar=False)
+    assert isinstance(det, wh.DetectorCabeza)
+
+
+def test_solo_orion_no_activa_cabezas_anteriores(tmp_path, monkeypatch):
+    from audio.wakeword_head import cargar_detector
+    vieja = tmp_path / "oriel.npz"
+    vieja.touch()
+    nueva = tmp_path / "orion.npz"
+    cfg = {"solo_orion": True, "wake_word_head": [str(vieja)], "wake_word_orion": str(nueva)}
+    intentos = []
+
+    def fallar(ruta, **kw):
+        intentos.append(ruta)
+        raise ValueError("incompleto")
+
+    monkeypatch.setattr(DetectorCabeza, "cargar", fallar)
+    assert cargar_detector(cfg, "bmo.onnx")[0] is None
+    assert not intentos
+    nueva.touch()
+    assert cargar_detector(cfg, "bmo.onnx")[0] is None
+    assert intentos == [str(nueva)]
+
+
+def test_umbral_orion_local_y_del_modelo(tmp_path, monkeypatch):
+    import audio.wakeword_head as wh
+    monkeypatch.setattr(wh, "crear_features", lambda: FeaturesFalsas())
+    ruta = tmp_path / "orion.npz"
+    guardar_cabeza(ruta, np.zeros(DIM_ENTRADA), np.ones(DIM_ENTRADA),
+                   np.zeros(DIM_ENTRADA), 0.0, umbral=0.9, frames=3)
+    cfg = {"solo_orion": True, "wake_word_orion": str(ruta), "wake_word_threshold": 0.8}
+    assert wh.cargar_detector(cfg, None)[1] == 0.9
+    cfg["wake_word_orion_threshold"] = 0.65
+    detector, umbral = wh.cargar_detector(cfg, None)
+    assert umbral == 0.65 and detector.cabeza.meta["umbral"] == 0.9
+    assert wh.umbral_orion(cfg, detector) == umbral
+
+
+def test_orion_escucha_desde_el_primer_bloque_sin_disparar_por_el_historial():
+    from audio.fast_wakeword import WakeWordFeeder, _preparar_contexto
+
+    for cantidad in (0, 3, 40):
+        detector = DetectorCabeza(CabezaUmbral(), features=FeaturesFalsas(), nombre="orion")
+        feeder = WakeWordFeeder(detector, 0.65, pico_min=0.05)
+        anterior = [np.tile([0.9, -0.9], 256)] * cantidad
+        _preparar_contexto(detector, anterior)
+        assert not any(detector.prediction_buffer["orion"])
+        assert not feeder.feed(np.tile([0.01, -0.01], 1920))  # el pico anterior no habilita voz débil
+        detector.reset()
+        _preparar_contexto(detector, anterior)
+        fuerte = np.tile([0.2, -0.2], 640)
+        assert not feeder.feed(fuerte)
+        assert not feeder.feed(fuerte)
+        assert feeder.feed(fuerte)

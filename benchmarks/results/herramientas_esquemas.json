@@ -1,0 +1,831 @@
+{
+  "version": 1,
+  "total": 52,
+  "esquemas": [
+    {
+      "type": "function",
+      "function": {
+        "name": "abrir_app",
+        "description": "Opens any application installed on the computer by its name (e.g. Discord, calculator).",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "app": {
+              "type": "string",
+              "description": "Name of the application to open."
+            }
+          },
+          "required": [
+            "app"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "abrir_roblox",
+        "description": "Abre el cliente de Roblox (Sober) Use when the user says things like: \"abre roblox\"; \"abre roblox porfavor\"; \"abrir sober\".",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "abrir_spotify",
+        "description": "Abre la aplicación de música Spotify Use when the user says things like: \"abre spotify\"; \"reproduce música en spotify\"; \"pon spotify\".",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "abrir_univalle",
+        "description": "Abre la página de la Univalle Use when the user says things like: \"abre univalle\"; \"abre la página de la univalle\".",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "abrir_whatsapp",
+        "description": "Abre la aplicación web de WhatsApp en una ventana independiente Use when the user says things like: \"abre whatsapp\"; \"abrir whatsapp\"; \"pon whatsapp por favor\".",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "activar_charla",
+        "description": "Starts conversation mode: keeps listening without the wake word",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "battery_status",
+        "description": "Check the remaining battery charge. Safe and read-only.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "buscar_youtube_tv",
+        "description": "Find a YouTube video for the TV and ask before playing it",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "consulta": {
+              "type": "string",
+              "description": "consulta"
+            }
+          },
+          "required": [
+            "consulta"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "calculate",
+        "description": "Evaluate an arithmetic or math expression. Supports + - * / // % ** and functions like sqrt(), sin(), cos(), log(), abs(), round(), pi, e. Never compute the answer yourself.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "expression": {
+              "type": "string",
+              "description": "Arithmetic expression, e.g. '542*3'."
+            }
+          },
+          "required": [
+            "expression"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "cerrar_app",
+        "description": "Closes open applications or windows on the computer by name (e.g. Spotify, Discord).",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "app": {
+              "type": "string",
+              "description": "Name(s) of the application(s) to close."
+            }
+          },
+          "required": [
+            "app"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "check_whatsapp",
+        "description": "Check recent WhatsApp messages forwarded from the phone. Use when the user asks if they have new messages, or what someone wrote them on WhatsApp.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "sender": {
+              "type": "string",
+              "description": "Optional: filter to messages from this person only."
+            }
+          },
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "clima",
+        "description": "Current weather and today's or tomorrow's forecast for a city (real data).",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "texto": {
+              "type": "string",
+              "description": "What the user said, word for word."
+            },
+            "lugar": {
+              "type": "string",
+              "description": "City, if the user named one."
+            }
+          },
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "completar_recordatorio",
+        "description": "Marks a reminder or pending task as done or deletes it",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "texto": {
+              "type": "string",
+              "description": "What the user said, word for word (in Spanish)."
+            }
+          },
+          "required": [
+            "texto"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "consultar_arr",
+        "description": "Read Docker Compose status for the arr-stack project",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "consultar_calendario",
+        "description": "Read today's or tomorrow's Google Calendar events",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "dia": {
+              "type": "string",
+              "description": "dia"
+            }
+          },
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "consultar_correo",
+        "description": "Read the senders and subjects of up to three unread inbox messages Use when the user says things like: \"revisa mi correo\"; \"lee mi correo\"; \"lee mis correos\".",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "consultar_errores_jellyfin",
+        "description": "Count accessible Jellyfin error records from the last hour",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "consultar_jellyfin",
+        "description": "Read Jellyfin's systemd status on the home server",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "contar_chiste",
+        "description": "Tells a joke (chiste) when the user asks for one Use when the user says things like: \"cuentame un chiste\"; \"cuentame otro chiste\"; \"dime un chiste\".",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "crear_recordatorio",
+        "description": "Creates a reminder or pending task from what the user said (e.g. 'recuérdame que mañana a las 3 tengo cita')",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "texto": {
+              "type": "string",
+              "description": "What the user said, word for word (in Spanish)."
+            }
+          },
+          "required": [
+            "texto"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "deep_research",
+        "description": "Perform a DEEPER, multi-source investigation instead of a quick lookup -- more sources, full page content when possible, and a longer synthesized answer. Use this instead of search_web when the user asks for opinions about someone/something, a detailed analysis, or explicitly asks to research/investigate a topic in depth (e.g. 'investiga...', 'busca en profundidad...', 'opiniones sobre...', 'qué se dice de...'). For a quick fact or a simple question, use search_web instead.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "The topic or question to research in depth."
+            }
+          },
+          "required": [
+            "query"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "encargar",
+        "description": "Hands a task to a background helper that checks the computer (disk space, RAM, heavy processes, network, big files, reminders, memory) and reports back later.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "tarea": {
+              "type": "string",
+              "description": "The task, in the user's words."
+            }
+          },
+          "required": [
+            "tarea"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "esconder_culebrita",
+        "description": "Hides the assistant's floating window",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "estado_pc",
+        "description": "Tells how much RAM, disk space or CPU the computer is using and which programs use the most.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "texto": {
+              "type": "string",
+              "description": "What the user asked (ram, disco, cpu)."
+            }
+          },
+          "required": [
+            "texto"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "estado_trabajos",
+        "description": "Read the status of the user's last background task Use when the user says things like: \"cómo van mis encargos\"; \"cómo va mi encargo\"; \"estado de mis encargos\".",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_time",
+        "description": "Get the current time on this device.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "listar_recordatorios",
+        "description": "Tells the user's reminders and pending tasks (today, tomorrow, this week or all)",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "texto": {
+              "type": "string",
+              "description": "What the user said, word for word (in Spanish)."
+            }
+          },
+          "required": [
+            "texto"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "mostrar_culebrita",
+        "description": "Shows the assistant's floating window",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "olvidar",
+        "description": "Forget a remembered fact. Use when the user says things like: \"olvida que {dato}\"; \"olvida lo de {dato}\".",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "dato": {
+              "type": "string",
+              "description": "dato"
+            }
+          },
+          "required": [
+            "dato"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "open_youtube",
+        "description": "Open YouTube in the browser, optionally with a search already typed in (e.g. to play a song or video the user asked for). Use this when the user asks to play, watch, or search something on YouTube.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "What to search for on YouTube. Omit to just open the YouTube homepage."
+            }
+          },
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "que_sabes_de_mi",
+        "description": "Say what you remember about the user. Use when the user says things like: \"qué sabes de mí\"; \"qué recuerdas de mí\"; \"qué te he dicho que recuerdes\".",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "quitar_recordatorios",
+        "description": "Deletes one or several reminders: by name, by number, or asks which ones (e.g. 'quita los recordatorios', 'borra el recordatorio del médico y el de la luz')",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "texto": {
+              "type": "string",
+              "description": "What the user said, word for word (in Spanish)."
+            }
+          },
+          "required": [
+            "texto"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "recordar",
+        "description": "Remember a fact the user asks to remember. Use when the user says things like: \"recuerda que {dato}\"; \"acuerdate de que {dato}\".",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "dato": {
+              "type": "string",
+              "description": "dato"
+            }
+          },
+          "required": [
+            "dato"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "reiniciar_jellyfin",
+        "description": "Ask to confirm a Jellyfin restart on the home server",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "reproducir_youtube",
+        "description": "Play a requested video on YouTube on the computer Use when the user says things like: \"abre youtube y pon {consulta}\"; \"abre youtube y ponme {consulta}\"; \"abre youtube y reproduce {consulta}\".",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "consulta": {
+              "type": "string",
+              "description": "consulta"
+            }
+          },
+          "required": [
+            "consulta"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "search_web",
+        "description": "Search the web for information you don't clearly know, including any person, place, product, game, or term you don't recognize with certainty, and any current events/news/prices/scores question. Use this instead of guessing whenever you are not 100% sure.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "The search query, in a few plain keywords."
+            }
+          },
+          "required": [
+            "query"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "send_whatsapp",
+        "description": "Open a WhatsApp chat on the user's phone with a message pre-typed, ready to send. The user still has to tap send on their phone -- this does NOT send automatically.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "contact": {
+              "type": "string",
+              "description": "Contact name (must be configured in whatsapp_contacts) or a raw phone number with country code."
+            },
+            "message": {
+              "type": "string",
+              "description": "The message text to pre-fill."
+            }
+          },
+          "required": [
+            "contact",
+            "message"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "set_timer",
+        "description": "Set a countdown timer that will speak an alert when it finishes. Convert whatever duration the user says (minutes, seconds, hours) into total seconds.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "seconds": {
+              "type": "integer",
+              "description": "Total duration in seconds, e.g. 600 for 10 minutes."
+            },
+            "label": {
+              "type": "string",
+              "description": "Short description of what the timer is for, e.g. 'pasta'. Optional."
+            }
+          },
+          "required": [
+            "seconds"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "spotify_control",
+        "description": "Pause, resume, skip or go back on Spotify via MPRIS",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "accion": {
+              "type": "string",
+              "description": "accion"
+            }
+          },
+          "required": [
+            "accion"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "spotify_musica",
+        "description": "Search for a song in the Spotify desktop app Use when the user says things like: \"abre spotify y pon {consulta}\"; \"abre spotify y ponme {consulta}\"; \"abre spotify y reproduce {consulta}\".",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "consulta": {
+              "type": "string",
+              "description": "consulta"
+            }
+          },
+          "required": [
+            "consulta"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "system_reboot",
+        "description": "Restart the computer. DESTRUCTIVE. Only call when the user clearly and explicitly asks to restart/reboot the machine. The system will ask the user to confirm before this actually runs.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "system_shutdown",
+        "description": "Shut down the computer. DESTRUCTIVE. Only call when the user clearly and explicitly asks to shut down / turn off the machine. The system will ask the user to confirm before this actually runs.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "system_suspend",
+        "description": "Suspend/sleep the computer. DESTRUCTIVE. Only call when the user clearly and explicitly asks to suspend/sleep the machine. The system will ask the user to confirm before this actually runs.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "terminar_charla",
+        "description": "Ends conversation mode: waits for the wake word again",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "tv_abrir_app",
+        "description": "Opens an app on the Samsung TV: netflix, youtube or jellyfin Use when the user says things like: \"abre {app} en la tele\"; \"abre {app} en el televisor\"; \"abre {app} en la tv\".",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "app": {
+              "type": "string",
+              "description": "App to open on the TV: netflix, youtube or jellyfin"
+            }
+          },
+          "required": [
+            "app"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "tv_apagar",
+        "description": "Turns OFF the Samsung TV (televisor) Use when the user says things like: \"apaga la tele\"; \"apaga el televisor\"; \"apaga la tv\".",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "tv_bajar_volumen",
+        "description": "Lowers the TV volume by N steps (relative, not an absolute level) Use when the user says things like: \"baja el volumen de la tele\"; \"baja el volumen del televisor\"; \"baja el volumen de la tv\".",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "cantidad": {
+              "type": "integer",
+              "description": "Number of volume steps to lower"
+            }
+          },
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "tv_encender",
+        "description": "Turns ON the Samsung TV (televisor) Use when the user says things like: \"prende la tele\"; \"enciende la tele\"; \"prende el televisor\".",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "tv_fijar_volumen",
+        "description": "Sets the TV volume to an absolute level from 0 to 100 Use when the user says things like: \"pon el volumen de la tele en {nivel}\"; \"pon el volumen del televisor en {nivel}\"; \"pon el volumen de la tv en {nivel}\".",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "nivel": {
+              "type": "integer",
+              "description": "Target volume level from 0 to 100"
+            }
+          },
+          "required": [
+            "nivel"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "tv_subir_volumen",
+        "description": "Raises the TV volume by N steps (relative, not an absolute level) Use when the user says things like: \"sube el volumen de la tele\"; \"sube el volumen del televisor\"; \"sube el volumen de la tv\".",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "cantidad": {
+              "type": "integer",
+              "description": "Number of volume steps to raise"
+            }
+          },
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "tv_volumen_actual",
+        "description": "Tells the current TV volume level Use when the user says things like: \"en cuanto esta el volumen de la tele\"; \"en cuanto esta el volumen del televisor\"; \"en cuanto esta el volumen de la tv\".",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "youtube_tv",
+        "description": "Send a requested YouTube video to the Samsung TV Use when the user says things like: \"pon {consulta} en youtube en la tele\"; \"pon {consulta} en youtube en el televisor\"; \"pon {consulta} en youtube en la tv\".",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "consulta": {
+              "type": "string",
+              "description": "consulta"
+            },
+            "video_id": {
+              "type": "string",
+              "description": "video id"
+            }
+          },
+          "required": [
+            "consulta"
+          ]
+        }
+      }
+    }
+  ]
+}

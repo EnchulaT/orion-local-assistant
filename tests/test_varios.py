@@ -3,7 +3,6 @@ import pytest
 
 import tools
 import tools.mis_tools.control_tv  # noqa: F401 (registra los tools de la tele)
-import tools.ventana_bmo  # noqa: F401
 
 CONFIG = {"generic_tools_enabled": True, "busqueda_atajo": True, "deep_research_enabled": True}
 
@@ -16,7 +15,7 @@ def _nombres(texto):
 @pytest.mark.parametrize("texto, esperado", [
     ("Prende la tele y abre YouTube", ["tv_encender", "tv_abrir_app"]),
     ("prende la tele y luego pon netflix", ["tv_encender", "tv_abrir_app"]),
-    ("pon el volumen de la tele en 10, después escóndete", ["tv_fijar_volumen", "esconder_cara"]),
+    ("pon el volumen de la tele en 10, después abre youtube", ["tv_fijar_volumen", "tv_abrir_app"]),
     ("¿qué hora es y cuánta batería me queda?", ["get_time", "battery_status"]),
     ("abre youtube y prende la tele", ["open_youtube", "tv_encender"]),
 ])

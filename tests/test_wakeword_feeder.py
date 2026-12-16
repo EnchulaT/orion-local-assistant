@@ -73,3 +73,13 @@ def test_pico_considera_los_ultimos_dos_segundos():
     baja = np.tile(np.float32([0.01, -0.01]), 256)
     res = [f.feed(alta) for _ in range(5)] + [f.feed(baja) for _ in range(25)]
     assert res.count(True) == 1
+
+
+def test_interrupcion_espera_el_puntaje_alto_sin_reiniciar():
+    modelo = OwwFalso([0.71, 0.97])
+    feeder = WakeWordFeeder(modelo, 0.65)
+    frame = np.full(1280, 0.1, np.float32)
+    assert not feeder.feed(frame, minimo=0.96)
+    assert modelo.resets == 0
+    assert feeder.feed(frame, minimo=0.96)
+    assert modelo.resets == 1

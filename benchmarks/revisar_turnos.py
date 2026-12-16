@@ -56,6 +56,7 @@ def main():
     ap = argparse.ArgumentParser(description="Revisa y corrige tus turnos guardados.")
     ap.add_argument("--carpeta", default=str(RAIZ / "benchmarks/turnos"))
     args = ap.parse_args()
+    import audio  # noqa: F401,E402  (antes que sounddevice: sin cliente JACK)
     import sounddevice as sd
     from audio.hablante import leer_wav
 

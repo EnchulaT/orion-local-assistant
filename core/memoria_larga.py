@@ -1,49 +1,169 @@
-"""Memoria de largo plazo: datos que el usuario pide recordar («mi hermana se llama Ana»).
+"""Memoria de largo plazo, 100 % local en SQLite (`memoria_larga.db`, ignorado por git).
 
-Archivo JSON propio (`memoria_larga.json`, ignorado por git). Lógica pura y con la ruta como
-parámetro, para probarla sin tocar datos reales. Los tools están en tools/mis_tools/memoria_larga.py.
+Dos clases de datos:
+  - «pedido»: lo que dices con «recuerda que…» (tools/mis_tools/memoria_larga.py).
+  - «auto»: lo que el agente saca solo de la conversación, en segundo plano DESPUÉS de responder
+    (`core/memoria_auto.py`), para no demorar la respuesta.
+
+Para cada turno se buscan los pocos datos que tienen que ver con lo que dijiste (`buscar`, índice
+FTS5 de SQLite: sin modelos de embeddings ni descargas, < 1 ms) y van pegados a tu mensaje, no al
+system prompt, para no romper la caché del prompt de llama-server.
+
+Lógica pura con la ruta como parámetro, para probarla sin tocar datos reales. Si existe el
+`memoria_larga.json` de antes (lista de textos), se importa la primera vez.
 """
 import json
+import re
+import sqlite3
+import threading
+import time
+import unicodedata
 from pathlib import Path
 
-ARCHIVO = "memoria_larga.json"
+ARCHIVO = "memoria_larga.db"
+JSON_VIEJO = "memoria_larga.json"
 MAX_EN_PROMPT = 10
+_LOCK = threading.Lock()     # el guardado automático corre en otro hilo
+
+# Palabras que no sirven para buscar (artículos, pronombres, verbos comodín).
+_VACIAS = set("""
+a al algo ahora ante antes asi aun bien como con contra cual cuales cuando de del desde donde dos e el
+ella ellas ellos en entre era eres es esa ese eso esta este esto estoy fue ha hace hay la las le les lo
+los me mi mis muy mas nada ni no nos o otra otro para pero poco por porque que quien se sea ser si sin
+sobre son su sus tambien te tengo ti tiene todo tu tus un una uno unos y ya yo oye dime sabes puedes
+quiero hola gracias bueno vale eh
+""".split())
 
 
-def _leer(ruta):
+def _fold(texto):
+    t = unicodedata.normalize("NFD", texto.lower())
+    return "".join(c for c in t if unicodedata.category(c) != "Mn")
+
+
+def _conectar(ruta):
+    con = sqlite3.connect(str(ruta), timeout=5)
+    con.execute("CREATE TABLE IF NOT EXISTS hechos (id INTEGER PRIMARY KEY, texto TEXT NOT NULL UNIQUE, "
+                "origen TEXT NOT NULL DEFAULT 'pedido', creado REAL NOT NULL)")
+    con.execute("CREATE VIRTUAL TABLE IF NOT EXISTS hechos_fts USING fts5(texto, content='hechos', "
+                "content_rowid='id', tokenize='unicode61 remove_diacritics 2')")
+    con.execute("CREATE TRIGGER IF NOT EXISTS hechos_ai AFTER INSERT ON hechos BEGIN "
+                "INSERT INTO hechos_fts(rowid, texto) VALUES (new.id, new.texto); END")
+    con.execute("CREATE TRIGGER IF NOT EXISTS hechos_ad AFTER DELETE ON hechos BEGIN "
+                "INSERT INTO hechos_fts(hechos_fts, rowid, texto) VALUES ('delete', old.id, old.texto); END")
+    return con
+
+
+def _importar_json(con, ruta):
+    viejo = Path(ruta).with_name(JSON_VIEJO)
+    if Path(ruta).name != ARCHIVO or not viejo.exists():
+        return
+    if con.execute("SELECT COUNT(*) FROM hechos").fetchone()[0]:
+        return
     try:
-        datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
+        datos = [d for d in json.loads(viejo.read_text(encoding="utf-8")) if isinstance(d, str)]
     except (OSError, ValueError):
-        return []
-    return [d for d in datos if isinstance(d, str)]
+        return
+    for d in datos:
+        con.execute("INSERT OR IGNORE INTO hechos(texto, origen, creado) VALUES (?, 'pedido', ?)",
+                    (d, time.time()))
 
 
-def _guardar(ruta, datos):
-    Path(ruta).write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
+def _con(ruta):
+    """Conexión lista. Si el archivo no es una base SQLite (roto), se aparta a `.roto` y se empieza
+    otra vacía: perder la memoria es mejor que dejar al agente sin responder."""
+    try:
+        con = _conectar(ruta)
+    except sqlite3.DatabaseError:
+        Path(ruta).replace(Path(str(ruta) + ".roto"))
+        print(f"[MEMORIA] {ruta} no era una base SQLite; lo aparté como {ruta}.roto.", flush=True)
+        con = _conectar(ruta)
+    _importar_json(con, ruta)
+    return con
 
 
-def recordar(dato, ruta=ARCHIVO):
-    dato = dato.strip().rstrip(".")
-    datos = _leer(ruta)
-    if dato and dato not in datos:
-        _guardar(ruta, datos + [dato])
-    return datos + [dato] if dato and dato not in datos else datos
+def recordar(dato, ruta=ARCHIVO, origen="pedido"):
+    """Guarda `dato` (si no estaba). Devuelve True si era nuevo."""
+    dato = (dato or "").strip().rstrip(".").strip()
+    if not dato:
+        return False
+    with _LOCK, _con(ruta) as con:
+        cur = con.execute("INSERT OR IGNORE INTO hechos(texto, origen, creado) VALUES (?, ?, ?)",
+                          (dato, origen, time.time()))
+        return cur.rowcount > 0
 
 
-def listar(ruta=ARCHIVO):
-    return _leer(ruta)
+def listar(ruta=ARCHIVO, origen=None):
+    with _LOCK, _con(ruta) as con:
+        if origen:
+            filas = con.execute("SELECT texto FROM hechos WHERE origen = ? ORDER BY id", (origen,))
+        else:
+            filas = con.execute("SELECT texto FROM hechos ORDER BY id")
+        return [f[0] for f in filas]
 
 
 def olvidar(texto, ruta=ARCHIVO):
-    """Borra los datos que contengan `texto` (sin distinguir mayúsculas). Devuelve cuántos."""
-    datos = _leer(ruta)
-    quedan = [d for d in datos if texto.strip().lower() not in d.lower()]
-    if len(quedan) != len(datos):
-        _guardar(ruta, quedan)
-    return len(datos) - len(quedan)
+    """Borra los datos que contengan `texto` (sin distinguir mayúsculas ni tildes). Devuelve cuántos."""
+    buscado = _fold(texto.strip())
+    if not buscado:
+        return 0
+    with _LOCK, _con(ruta) as con:
+        ids = [i for i, t in con.execute("SELECT id, texto FROM hechos") if buscado in _fold(t)]
+        for i in ids:
+            con.execute("DELETE FROM hechos WHERE id = ?", (i,))
+        return len(ids)
+
+
+def palabras_clave(texto):
+    return [p for p in re.findall(r"\w+", _fold(texto)) if len(p) > 2 and p not in _VACIAS]
+
+
+def buscar(texto, n=3, ruta=ARCHIVO):
+    """Los `n` datos que más tienen que ver con `texto` (ranking bm25 de FTS5), o []."""
+    claves = palabras_clave(texto)
+    if not claves or n <= 0 or not Path(ruta).exists():
+        return []
+    consulta = " OR ".join(f'"{p}"*' for p in dict.fromkeys(claves))
+    with _LOCK, _con(ruta) as con:
+        try:
+            filas = con.execute("SELECT h.texto FROM hechos_fts JOIN hechos h ON h.id = hechos_fts.rowid "
+                                "WHERE hechos_fts MATCH ? ORDER BY bm25(hechos_fts) LIMIT ?", (consulta, n))
+            return [f[0] for f in filas]
+        except sqlite3.OperationalError:
+            return []
+
+
+def con_recuerdos(texto, recuerdos):
+    """El mensaje del usuario con los datos que vienen al caso, para el LLM (no se guarda así)."""
+    if not recuerdos:
+        return texto
+    return f"{texto}\n\n(Cosas que te he contado antes, úsalas solo si vienen al caso: {'; '.join(recuerdos)}.)"
 
 
 def para_prompt(ruta=ARCHIVO):
-    """Una línea compacta con los últimos datos, o '' si no hay."""
-    datos = _leer(ruta)[-MAX_EN_PROMPT:]
+    """Una línea compacta con los últimos datos pedidos, o '' si no hay (va al system prompt al arrancar)."""
+    if not Path(ruta).exists() and not Path(ruta).with_name(JSON_VIEJO).exists():
+        return ""
+    datos = listar(ruta, origen="pedido")[-MAX_EN_PROMPT:]
     return ("Things the user asked you to remember: " + "; ".join(datos) + ".") if datos else ""
+
+
+def intereses(ruta=ARCHIVO, limite=3):
+    """Temas de gustos afirmados por la persona, recientes primero, solo para charla."""
+    if limite <= 0 or not Path(ruta).exists():
+        return []
+    temas, vistos = [], set()
+    for hecho in reversed(listar(ruta)):
+        m = re.fullmatch(r"(?:(?:no )?(?:me|le) (?:gustan?|encantan?|interesan?)|prefiero|prefiere) "
+                         r"(?:mucho )?([\w áéíóúñü-]{2,65})[.!]?", hecho.strip(), re.I)
+        if not m:
+            continue
+        tema = m[1].strip()
+        clave = _fold(tema)
+        if clave in vistos or re.search(r"\b(?:pero|aunque|porque|excepto|salvo|ahora|ya no)\b", clave):
+            continue
+        vistos.add(clave)
+        if not _fold(hecho.strip()).startswith("no "):
+            temas.append(tema)
+        if len(temas) == limite:
+            break
+    return temas

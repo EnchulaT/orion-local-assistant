@@ -21,7 +21,7 @@ import threading
 import unicodedata
 import uuid
 
-from llm.prompts import PROMPT_RECORDATORIO
+from llm.prompts import PROMPT_DECIR_RECORDATORIO, PROMPT_RECORDATORIO
 
 DIAS = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"]
 DIAS_HABLADOS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
@@ -81,14 +81,155 @@ _HABLAR = re.compile(r"\b(?:la\s+)?proxima\s+vez\s+que\s+(?:hable\s+contigo|te\s
 
 # --- Lo que sobra al sacar el «qué» --------------------------------------------------------------
 _PEDIDO = re.compile(
-    r"^\W*(?:(?:oye|hey|bmo|vimo|bimo)\W+)*(?:por\s+favor\s+)?"
-    r"(?:recuerdame|recuerdanos|recuerda|no\s+me\s+dejes\s+olvidar|anota(?:me)?|apunta(?:me)?"
+    r"^\W*(?:(?:oye|hey|bmo|vimo|bimo|ori[oó]n|oriel|uriel|orien|oriol)\W+)*(?:por\s+favor\s+)?"
+    r"(?:recuerdame|recuerdanos|(?:necesito\s+que\s+)?me\s+recuerdes|recuerda|no\s+me\s+dejes\s+olvidar"
+    r"|anota(?:me)?|apunta(?:me)?"
     r"|(?:necesito\s+que\s+)?(?:me\s+)?(?:agrega(?:me|s)?|pon(?:me)?|pongas|crea(?:me|s)?)\s+un\s+recordatorio"
     r"(?:\s+para)?|agrega(?:me)?)"
     r"\W*(?:(?:que|de|a|en\s+mis\s+pendientes)\s+)?")
+
+# D02: intención afirmativa explícita de crear un recordatorio. Se evalúa antes de escribir y
+# también antes de dejar que el router o un atajo activen la herramienta. Una cita, una negación o
+# una mención del tipo «creado por quién» no piden crear nada.
+_CITAS = re.compile(r'"[^"\n]*"|«[^»\n]*»|“[^”\n]*”|\'[^\'\n]{2,}\'')
+_ORDEN_RECORDATORIO = re.compile(
+    r"\b(?:recuerdame|recuerdanos|(?:necesito\s+que\s+)?me\s+recuerdes|"
+    r"no\s+me\s+dejes\s+olvidar|anota(?:me)?|apunta(?:me)?|"
+    r"(?:agrega(?:me|s)?|pon(?:me)?|pongas|crea(?:me|s)?|programa(?:me)?)\s+un\s+recordatorio|"
+    r"agrega(?:me)?\b[^.!?]*\b(?:a|en)\s+(?:mis\s+)?pendientes|"
+    r"recuerda\s+que\b[^.!?]*\b(?:manana|hoy|a\s+las?|en\s+\d+|lunes|martes|miercoles|jueves"
+    r"|viernes|sabado|domingo|esta\s+(?:noche|tarde)|proxima)\b)\b")
+_NEGADO = re.compile(r"\bno\s+(?:quiero|necesito|hace\s+falta|quieras|necesites)\b"
+                     r"|\bno\s+me\s+(?:recuerdes|anotes|apuntes|pongas|crees|agregues)\b")
+_REPORTE_PREVIO = re.compile(r"\b(?:dijo|dice|decia|pregunto|pregunta|escribio|menciono|comento|conto"
+                             r"|leyo|segun)\b[^.!?]*(?:[:;]|que)\s*(?:por\s+favor\s+)?$")
+
+
+def pide_recordatorio(texto):
+    """¿La frase pide de forma afirmativa que se cree un recordatorio?
+
+    No basta con que aparezca la palabra «recordatorio»: una pregunta, una cita, una mención o una
+    negación no autorizan a escribir. Una petición válida puede ser «recuérdame…», «necesito que me
+    recuerdes…», «ponme un recordatorio…», «anota…» o «agrega … a mis pendientes»."""
+    plano = plegar(texto or "")
+    if not plano.strip() or _NEGADO.search(plano):
+        return False
+    sin_citas = _CITAS.sub(" ", plano)
+    for m in _ORDEN_RECORDATORIO.finditer(sin_citas):
+        if not _REPORTE_PREVIO.search(sin_citas[:m.start()][-100:]):
+            return True
+    return False
+
+
+# D06: contexto de agenda en la sesión. Un seguimiento breve («¿Y mañana?», «para mañana»)
+# hereda el tema de la consulta anterior y cambia solo el periodo; una interjección de
+# reconocimiento no borra ese contexto. Cualquier otro turno lo invalida en agent.py.
+_SEGUIMIENTO_AGENDA = re.compile(
+    r"^\W*(?:y\s+)?(?:para\s+)?(?P<p>hoy|manana|(?:esta|la)\s+semana|la\s+proxima\s+semana"
+    r"|pendientes?|lo\s+pendiente)\W*$")
+_RECONOCIMIENTO = re.compile(
+    r"^\W*(?:si|no|ok|okay|vale|seguro|claro|de\s+acuerdo|entendido|entiendo|perfecto|bien|aja"
+    r"|gracias|listo|dale)\W*$")
+
+
+def periodo_de_consulta(texto):
+    """Periodo de una consulta de agenda: hoy, manana, semana o todo."""
+    plano = plegar(texto or "")
+    if "semana" in plano:
+        return "semana"
+    if "manana" in plano and "pasado" not in plano:
+        return "manana"
+    if "hoy" in plano:
+        return "hoy"
+    return "todo"
+
+
+def intervalo_de_periodo(texto, ahora):
+    """(inicio, fin) del periodo pedido, en hora local, con el inicio incluido y el fin excluido.
+    Semana = lunes 00:00 a lunes 00:00. None si la frase no pide un periodo."""
+    plano = plegar(texto or "")
+    hoy = datetime_dia(ahora)
+    if "semana" in plano:
+        lunes = hoy - dt.timedelta(days=hoy.weekday())
+        if "proxima" in plano or "que viene" in plano:
+            lunes += dt.timedelta(days=7)
+        inicio, fin = lunes, lunes + dt.timedelta(days=7)
+    elif "pasado manana" in plano:
+        inicio, fin = hoy + dt.timedelta(days=2), hoy + dt.timedelta(days=3)
+    elif "manana" in plano:
+        inicio, fin = hoy + dt.timedelta(days=1), hoy + dt.timedelta(days=2)
+    elif "hoy" in plano:
+        inicio, fin = hoy, hoy + dt.timedelta(days=1)
+    else:
+        return None
+    return (dt.datetime.combine(inicio, dt.time()), dt.datetime.combine(fin, dt.time()))
+
+
+def datetime_dia(ahora):
+    """El día de quien habla: antes de las 5 todavía es «ayer»."""
+    return ahora.date() - dt.timedelta(days=1) if ahora.hour < 5 else ahora.date()
+
+
+def periodo_de_seguimiento(texto):
+    """Periodo de un seguimiento breve de agenda, o None si la frase no es un seguimiento."""
+    m = _SEGUIMIENTO_AGENDA.match(plegar(texto or ""))
+    if not m:
+        return None
+    p = m["p"]
+    if "semana" in p:
+        return "semana"
+    if p.startswith(("pendiente", "lo pendiente")):
+        return "todo"
+    return "hoy" if p == "hoy" else "manana"
+
+
+def consulta_de_periodo(periodo):
+    """Frase canónica para volver a consultar la agenda en un periodo heredado."""
+    return {"hoy": "¿qué tengo hoy?", "manana": "¿qué tengo mañana?",
+            "semana": "¿qué tengo esta semana?", "todo": "¿qué tengo pendiente?"}.get(
+                periodo, "¿qué tengo pendiente?")
+
+
+def es_reconocimiento(texto):
+    """«seguro», «sí», «ok»… no cambian el tema de la agenda."""
+    return bool(_RECONOCIMIENTO.match(plegar(texto or "")))
 _PENDIENTES_COLA = re.compile(r"\s*(?:a|en)\s+(?:mis\s+)?(?:pendientes|recordatorios|lista)\s*$")
 _SOBRA_INICIO = re.compile(r"^(?:[\W_]|(?:que|de|y|el|para|recuerdame|a)\b)+")
 _SOBRA_FIN = re.compile(r"(?:[\W_]|\b(?:que|y|de|el|para|recuerdame|a|las?))+$")
+
+
+def plazo_de_posponer(texto, ahora=None, por_defecto_min=10):
+    """Cuándo vuelve a avisar un recordatorio pospuesto: «en diez minutos», «media hora», «mañana a las 9».
+    Sin plazo dicho, `por_defecto_min` minutos."""
+    ahora = ahora or dt.datetime.now()
+    plano = plegar(texto or "")
+    plano = re.sub(r"\b(?:y\s+)?media\s+hora\b", "30 minutos", plano)
+    plano = re.sub(r"^(?:.*?\b)?(?:(?:en|dentro\s+de|por)\s+)?(?=\d|(?:un|una|dos|tres|cinco|diez|quince|veinte|treinta)\b)",
+                   "en ", plano) if "minuto" in plano or "hora" in plano else plano
+    c = interpretar("recuerdame x " + plano, ahora).get("cuando")
+    if isinstance(c, str):
+        c = dt.datetime.fromisoformat(c)
+    return c if c and c > ahora else ahora + dt.timedelta(minutes=por_defecto_min)
+
+
+_DIJO_HORA = re.compile(r"\ba\s+las?\b|\bde\s+la\s+(?:manana|tarde|noche|madrugada)\b|\bmediodia\b|\bmedianoche\b"
+                        r"|\ben\s+(?:\d+|\w+)\s+(?:minutos?|horas?)\b|\b\d{1,2}:\d{2}\b")
+
+
+def nueva_fecha(texto, ahora, anterior=None):
+    """La fecha a la que se pasa un recordatorio. Si solo se dijo el día, conserva la hora de `anterior`;
+    si solo se dijo la hora, conserva su día. None si no se dijo cuándo."""
+    plano = plegar(texto or "")
+    c = interpretar("recuerdame x " + plano, ahora).get("cuando")
+    if c is None:
+        return None
+    dijo_hora = bool(_DIJO_HORA.search(plano))
+    if anterior and not dijo_hora:
+        return c.replace(hour=anterior.hour, minute=anterior.minute)
+    if anterior and dijo_hora and not re.search(
+            r"\b(?:hoy|manana|pasado|lunes|martes|miercoles|jueves|viernes|sabado|domingo|\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)|proxim|semana|en\s+\w+\s+(?:minutos?|horas?|dias?))", plano):
+        return anterior.replace(hour=c.hour, minute=c.minute)
+    return c
 
 
 class Recordatorio(dict):
@@ -117,6 +258,20 @@ def _hora_de(m):
     return h % 24, max(0, min(59, minuto))
 
 
+_REPITE = re.compile(
+    rf"\b(?:todos\s+los\s+(?:dias|(?P<d1>{'|'.join(DIAS)}))|cada\s+(?:dia|(?P<d2>{'|'.join(DIAS)}))"
+    r"|diariamente|todas\s+las\s+semanas|cada\s+semana|semanalmente)\b")
+
+
+def siguiente_ocurrencia(cuando, repite, ahora):
+    """La primera ocurrencia de la serie posterior a `ahora` (las perdidas durante una suspensión no se acumulan)."""
+    paso = dt.timedelta(days=7 if repite.get("tipo") == "semanal" else 1)
+    n = max(1, -((cuando - ahora) // paso) if ahora >= cuando else 1)
+    while cuando + paso * n <= ahora:
+        n += 1
+    return cuando + paso * n
+
+
 def interpretar(texto, ahora=None):
     """Recordatorio a partir de lo dicho: texto (el qué), cuando (datetime o None), app, al_volver,
     al_hablar. `cuando` None y sin disparador = pendiente sin hora."""
@@ -130,6 +285,12 @@ def interpretar(texto, ahora=None):
 
     for m in _RELLENO.finditer(plano):
         usar(m)
+    repite, dia_serie = None, None
+    if m := _REPITE.search(plano):
+        usar(m)
+        dia_serie = m["d1"] or m["d2"]
+        semanal = bool(dia_serie) or "semana" in m[0]
+        repite = {"tipo": "semanal" if semanal else "diaria"}
     # De madrugada (antes de las 5) todavía es «ayer» para quien habla: a las 00:30 del viernes,
     # «mañana» y «el viernes» son este viernes, no el sábado ni el de la otra semana.
     base = ahora.date() - dt.timedelta(days=1) if ahora.hour < 5 else ahora.date()
@@ -187,6 +348,15 @@ def interpretar(texto, ahora=None):
             if dia is None and cuando <= ahora:
                 cuando += dt.timedelta(days=1)
 
+    if repite:        # la primera ocurrencia: hoy/su día si la hora aún no pasó, si no la siguiente
+        hora = (cuando.hour, cuando.minute) if cuando else (HORA_POR_DEFECTO, 0)
+        dia = ahora.date()
+        if dia_serie:
+            dia += dt.timedelta(days=(DIAS.index(dia_serie) - dia.weekday()) % 7)
+        cuando = dt.datetime.combine(dia, dt.time(*hora))
+        if cuando <= ahora:
+            cuando += dt.timedelta(days=7 if repite["tipo"] == "semanal" else 1)
+
     app = al_volver = al_hablar = None
     if m := _HABLAR.search(plano):
         usar(m)
@@ -199,7 +369,7 @@ def interpretar(texto, ahora=None):
         app = m["app"]
 
     return Recordatorio(texto=_que(texto, quitar), cuando=cuando, app=app, al_volver=al_volver,
-                        al_hablar=al_hablar)
+                        al_hablar=al_hablar, repite=repite)
 
 
 def _que(texto, quitar):
@@ -259,6 +429,43 @@ def sintetizar_texto(texto, llamar):
     return limpio
 
 
+def _numeros_y_horas(texto):
+    """Lo que no se puede perder al reformular: cifras y palabras de hora/día."""
+    p = plegar(texto)
+    return set(re.findall(r"\d+", p)) | (set(re.findall(r"\w+", p)) & (
+        set(DIAS) | set(MESES) | {"hoy", "manana", "pasado", "tarde", "noche", "mediodia", "medianoche"}
+        | set(_NUMEROS)))
+
+
+_NEGACIONES = frozenset({"no", "sin", "nunca", "jamas", "tampoco", "ninguno", "ninguna", "nadie", "nada", "ni"})
+
+
+def _datos_protegidos(texto):
+    """Fechas, cifras y negaciones que deben coincidir al reformular (ni faltar ni añadirse)."""
+    return _numeros_y_horas(texto), frozenset(re.findall(r"\w+", plegar(texto))) & _NEGACIONES
+
+
+def con_sus_palabras(texto, llamar):
+    """El aviso `texto` dicho con naturalidad por el LLM (`llamar(prompt) -> str`), o None si la
+    respuesta no sirve (vacía, larguísima, o cambió una fecha, cifra o negación)."""
+    crudo = (llamar(PROMPT_DECIR_RECORDATORIO.format(texto=texto)) or "").strip().strip("\"«»“”'").strip()
+    if not crudo or len(crudo) > 2 * len(texto) + 60 or "\n\n" in crudo:
+        return None
+    crudo = " ".join(crudo.split())
+    # Sin «Entiendo.» al principio ni «¿Qué necesitas hacer hoy?» al final (core/estilo.py).
+    from core.estilo import FiltroFrases
+    filtro = FiltroFrases(0, sin_relleno=True)
+    crudo = " ".join(f for f in re.split(r"(?<=[.!?])\s+", crudo) if filtro.pasa(f)).strip()
+    if not crudo:
+        return None
+    if _datos_protegidos(texto) != _datos_protegidos(crudo):
+        return None
+    contenido = {plegar(w) for w in re.findall(r"\w+", texto) if len(w) >= 5}
+    if contenido and not contenido & {plegar(w) for w in re.findall(r"\w+", crudo)}:
+        return None
+    return crudo
+
+
 def a_segunda_persona(texto):
     """«tengo que llamar a mi mamá» -> «tienes que llamar a tu mamá» (para decírtelo de vuelta)."""
     def cambiar(m):
@@ -287,9 +494,7 @@ def describir_dia(dia, hoy):
         return "hoy"
     if dias == 1:
         return "mañana"
-    if dias == 2:
-        return "pasado mañana"
-    if 2 < dias < 7:
+    if 1 < dias < 7:          # «el lunes», no «pasado mañana»: así se entiende sin hacer cuentas (12-dic)
         return f"el {DIAS_HABLADOS[dia.weekday()]}"
     return f"el {DIAS_HABLADOS[dia.weekday()]} {dia.day} de {MESES[dia.month - 1]}"
 
@@ -327,6 +532,35 @@ def _palabras(texto):
     return {w for w in re.findall(r"\w+", plegar(texto)) if len(w) > 2 and w not in _ORDEN}
 
 
+def _parecida(a, b):
+    import difflib
+    if a == b:
+        return True
+    if min(len(a), len(b)) >= 5 and (a in b or b in a):
+        return True
+    return min(len(a), len(b)) >= 4 and difflib.SequenceMatcher(None, a, b).ratio() >= 0.75
+
+
+def _coinciden(palabras_rec, clave):
+    """Cuántas palabras de `clave` tienen una parecida en el recordatorio."""
+    return sum(any(_parecida(p, q) for q in palabras_rec) for p in clave)
+
+
+def registro_nuevo(r, ahora=None, literal=None):
+    """El dict que se guarda por un recordatorio recién interpretado."""
+    ahora = ahora or dt.datetime.now()
+    nuevo = {"id": uuid.uuid4().hex[:8], "texto": r.texto, "creado": ahora.isoformat(timespec="seconds"),
+             "cuando": r.cuando.isoformat(timespec="minutes") if r.cuando else None, "app": r.app,
+             "al_volver": bool(r.al_volver), "al_hablar": bool(r.al_hablar), "avisado": False,
+             "hecho": False}
+    if literal:
+        nuevo["literal"] = literal
+    if r.get("repite"):
+        nuevo["repite"] = r["repite"]
+        nuevo["serie"] = r.get("serie") or nuevo["id"]
+    return nuevo
+
+
 class Almacen:
     """Recordatorios en un JSON. Seguro entre hilos (el vigilante y los tools lo usan a la vez)."""
 
@@ -349,33 +583,55 @@ class Almacen:
             json.dump(self._datos, f, ensure_ascii=False, indent=2, default=str)
         os.replace(tmp, self.ruta)
 
-    def agregar(self, r, ahora=None):
-        ahora = ahora or dt.datetime.now()
-        nuevo = {"id": uuid.uuid4().hex[:8], "texto": r.texto, "creado": ahora.isoformat(timespec="seconds"),
-                 "cuando": r.cuando.isoformat(timespec="minutes") if r.cuando else None, "app": r.app,
-                 "al_volver": bool(r.al_volver), "al_hablar": bool(r.al_hablar), "avisado": False,
-                 "hecho": False}
+    def agregar(self, r, ahora=None, literal=None):
+        nuevo = registro_nuevo(r, ahora, literal)
         with self._candado:
             self._datos["recordatorios"].append(nuevo)
             self._guardar()
         return Recordatorio(nuevo)
 
-    def activos(self):
+    def _filas(self):
         with self._candado:
-            return [Recordatorio(r) for r in self._datos["recordatorios"] if not r["hecho"]]
+            return [dict(r) for r in self._datos["recordatorios"]]
 
-    def marcar(self, ident, **campos):
+    def activos(self):
+        return [Recordatorio(r) for r in self._filas() if not r["hecho"]]
+
+    def historicos(self):
+        """Los ya completados. Verlos no los reactiva."""
+        return [Recordatorio(r) for r in self._filas() if r["hecho"]]
+
+    def restaurar(self, ident):
+        """Devuelve un completado a pendientes. Queda como avisado: no vuelve a sonar solo."""
+        if not any(r.id == ident for r in self.historicos()):
+            return False
+        self.marcar(ident, motivo="restaurado", hecho=False, avisado=True)
+        return True
+
+    def marcar(self, ident, motivo=None, **campos):
+        """`motivo` es para el historial, que solo guarda el almacén SQLite."""
         with self._candado:
             for r in self._datos["recordatorios"]:
                 if r["id"] == ident:
                     r.update(campos)
             self._guardar()
 
+    def resumir(self, ident, anterior, nota):
+        """No sobrescribir una edición, completar ni reactivar un aviso ya atendido."""
+        with self._candado:
+            for r in self._datos["recordatorios"]:
+                if r["id"] == ident and not r["hecho"] and r["texto"] == anterior and nota != anterior:
+                    r.update(texto=nota, original=anterior)
+                    self._guardar()
+                    return True
+        return False
+
     def buscar(self, texto):
-        """El recordatorio activo que más palabras comparte con `texto` (o None)."""
+        """El recordatorio activo que más palabras comparte con `texto` (o None). Las palabras se comparan
+        «parecidas»: «entrenar a Bimo» encuentra «reentrenar a Vimo» (el STT cambia letras, 12-dic)."""
         clave = _palabras(texto)
-        mejor = max(self.activos(), key=lambda r: len(_palabras(r.texto) & clave), default=None)
-        return mejor if mejor and _palabras(mejor.texto) & clave else None
+        mejor = max(self.activos(), key=lambda r: _coinciden(_palabras(r.texto), clave), default=None)
+        return mejor if mejor and _coinciden(_palabras(mejor.texto), clave) else None
 
     def resumen_hecho_hoy(self, hoy):
         with self._candado:

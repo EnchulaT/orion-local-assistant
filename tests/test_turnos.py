@@ -53,7 +53,7 @@ def test_frase_puente_no_repite_la_ultima():
 # --- Compuertas de nivel (activaciones y turnos casi en silencio, log 2026-12-03 08:27) ---
 import numpy as np
 
-from core.turnos import pico, respaldo_permitido
+from core.turnos import pico
 
 
 def test_pico_ignora_desfase_de_continua():
@@ -64,16 +64,6 @@ def test_pico_ignora_desfase_de_continua():
 
 def test_pico_de_vacio_es_cero():
     assert pico(np.zeros(0, np.float32)) == 0.0
-
-
-def test_respaldo_solo_si_el_turno_tiene_nivel():
-    assert respaldo_permitido(0.2, 0.05)
-    assert not respaldo_permitido(0.016, 0.05)
-
-
-def test_respaldo_siempre_con_compuerta_apagada():
-    assert respaldo_permitido(0.0, 0)
-    assert respaldo_permitido(0.0, None)
 
 
 # --- Avisos (timer) que llegan en medio de un turno (log 2026-12-03 12:40) ---
@@ -101,7 +91,7 @@ def test_aviso_en_turno_espera_al_final():
     assert dichos == ["uno", "dos", "tres"]
 
 
-# --- Confirmaciones con el texto de Nemotron (log 2026-12-03: whisper tardó 8,4 s en un «no») ---
+# --- Confirmaciones con el texto de Nemotron  ---
 from core.turnos import respuesta_confirmacion
 
 
@@ -113,7 +103,7 @@ def test_confirmacion_clara():
     assert respuesta_confirmacion("mejor no") == "no"
 
 
-def test_confirmacion_dudosa_va_a_whisper():
+def test_confirmacion_dudosa():
     assert respuesta_confirmacion("") is None
     assert respuesta_confirmacion("sí, no sé") is None           # mezcla
     assert respuesta_confirmacion("sinceramente prefiero esperar") is None
@@ -163,9 +153,38 @@ from core.turnos import frase_incompleta
 
 @_pytest.mark.parametrize("texto, a_medias", [
     ("Por favor, recuérdame que el viernes de dos a cuatro de la tarde", True),
+    ("45x", True), ("45x12", False),
     ("recuérdame", True), ("abre", True), ("busca quién es el", True), ("Abre YouTube en el", True),
     ("¿qué hora es?", False), ("Prende el televisor", False), ("Recuérdame que tengo pendiente", False),
     ("Recuérdame que el viernes a las nueve de la mañana tengo una reunión", False), ("", False),
 ])
 def test_frase_incompleta(texto, a_medias):
     assert frase_incompleta(texto) is a_medias
+
+
+# --- parece_orden: órdenes que caen en la charla sin tool ---
+
+import pytest as _pytest
+
+from core.turnos import parece_orden
+
+
+@_pytest.mark.parametrize("frase", [
+    "abre spotify y pon algo", "Pon música", "BMO, por favor apaga las luces", "¿Podrías cerrar eso?",
+    "Sierra la cosa esa", "mándale un mensaje a mi mamá", "sube el volumen", "Oye, ¿me puedes prender el ventilador?",
+])
+def test_parece_orden(frase):
+    assert parece_orden(frase)
+
+
+@_pytest.mark.parametrize("frase", [
+    "¿qué opinas de los gatos?", "cuéntame algo", "dime una cosa bonita", "me gusta poner música",
+    "¿por qué el cielo es azul?", "hola", "", "mira, hoy estuve cansada", "la pon-pon",
+])
+def test_no_parece_orden(frase):
+    assert not parece_orden(frase)
+
+
+def test_infinitivo_solo_tras_pedido():
+    assert not parece_orden("poner música me relaja")
+    assert parece_orden("¿puedes poner música?")

@@ -3,6 +3,7 @@
 Sin audio, sin GUI y sin hilos: todo se prueba con valores directos.
 """
 import random
+import re
 import time
 
 import numpy as np
@@ -14,15 +15,6 @@ def pico(muestras):
     if m.size == 0:
         return 0.0
     return float(np.max(np.abs(m - m.mean())))
-
-
-def respaldo_permitido(pico_turno, pico_min):
-    """¿Vale la pena reintentar con whisper un turno que Nemotron dejó vacío?
-
-    Con audio casi en silencio (voz lejana, TV) whisper no recupera nada: inventa texto
-    («Gracias», «¿Cuáles son las que se han hecho?») y tarda 3–24 s. `pico_min` 0/None = siempre.
-    """
-    return not pico_min or pico_turno >= float(pico_min)
 
 
 def elegir_disparador(confirmacion_pendiente, hubo_barge_in, follow_up_s, hubo_respuesta,
@@ -158,17 +150,21 @@ _PALABRAS_NO = {"no", "cancela", "cancelar", "cancelalo", "negativo", "nada", "o
 def respuesta_confirmacion(texto):
     """«si», «no» o None (no está claro) para la respuesta a «¿Seguro que quieres…?».
 
-    Solo cuenta si la respuesta trae palabras de un solo lado; con None se le pregunta a whisper
-    con el prompt de sí/no. «de una» cuenta como sí.
+    Acepta solo una confirmación inequívoca. Una frase que contiene otra orden no vale como sí.
     """
     from core.alucinaciones import normalizar
     plano = normalizar(texto or "")
     palabras = set(plano.split())
-    hay_si = bool(palabras & _PALABRAS_SI) or "de una" in plano
+    hay_si = bool(palabras & _PALABRAS_SI) or plano == "de una"
     hay_no = bool(palabras & _PALABRAS_NO)
     if hay_si == hay_no:
         return None
-    return "si" if hay_si else "no"
+    if hay_no:
+        return "no"
+    if plano == "de una" or (len(plano.split()) <= 4 and
+            palabras <= _PALABRAS_SI | {"apagalo", "reinicialo", "suspendelo", "por", "favor"}):
+        return "si"
+    return None
 
 
 MSG_CONFIRMACION_VENCIDA = "Se venció el tiempo para confirmar, así que no hice nada."
@@ -222,7 +218,7 @@ CONECTORES_FINALES = {
     "para", "por", "con", "sin", "sobre", "hasta", "desde", "entre", "hacia", "mi", "mis", "tu", "tus",
     "su", "sus", "un", "una", "unos", "unas", "pero", "porque", "muy", "eh", "em", "osea", "entonces",
 }
-_RELLENO_INICIAL = {"por", "favor", "porfa", "bmo", "oye", "hey", "bueno", "tambien"}
+_RELLENO_INICIAL = {"por", "favor", "porfa", "bmo", "orion", "oriel", "oye", "hey", "bueno", "tambien"}
 # Órdenes que solas no dicen nada: «recuérdame…», «abre…», «busca…».
 ORDENES_SOLAS = {
     "recuerdame", "recuerda", "abre", "abreme", "pon", "ponme", "busca", "buscame", "dime", "cuentame",
@@ -239,6 +235,8 @@ def frase_incompleta(texto):
     plano = " ".join(palabras)
     if not palabras:
         return False
+    if re.search(r"\d\s*[x×*+÷/]\s*$", texto or "", re.I):
+        return True
     if palabras[-1] in CONECTORES_FINALES:
         return True
     if all(p in ORDENES_SOLAS or p in _RELLENO_INICIAL for p in palabras):
@@ -283,3 +281,60 @@ class PreguntaAbierta:
         """La función que responde (y la pregunta queda cerrada), o None si no hay o se venció."""
         responder, self._responder = self._responder, None
         return responder if responder is not None and self._reloj() < self._vence else None
+
+
+def es_eco(texto, dicho, umbral=0.6):
+    """¿`texto` (lo que oyó el micrófono) es el asistente oyéndose a sí mismo por el parlante?
+
+    Cuenta las palabras de 3+ letras de `texto` que están en lo que el asistente dijo (`dicho`, lista de
+    frases): si son al menos `umbral`, es eco. Sin palabras largas no se decide por eco (None → False).
+    """
+    from core.alucinaciones import normalizar
+    propias = [p for p in normalizar(texto or "").split() if len(p) > 2]
+    if not propias:
+        return False
+    dichas = {p for frase in dicho for p in normalizar(frase or "").split()}
+    return sum(p in dichas for p in propias) / len(propias) >= umbral
+
+
+_CONECTOR_INICIAL = re.compile(r"^\W*(?:y\s+(?:luego|despu[eé]s|tambi[eé]n)?|luego|despu[eé]s|tambi[eé]n|adem[aá]s)\b[\s,]*",
+                               re.IGNORECASE)
+
+
+def sin_conector_inicial(texto):
+    """«y préndeme el televisor» → «préndeme el televisor» (lo que se dijo mientras el asistente trabajaba)."""
+    limpio = _CONECTOR_INICIAL.sub("", texto or "").strip()
+    return limpio[:1].upper() + limpio[1:] if limpio else (texto or "").strip()
+
+
+# --- ¿Es una orden que nadie supo atender? ---------------------------------------------------------
+# Si ni los atajos ni el router encontraron tool, la frase cae en la charla, y el modelo de charla
+# (Tiny Aya) contesta como si la hubiera hecho o inventa («abre spotify y pon algo», log del 12-dic)
+# aunque su prompt diga que no. Si la frase empieza con un verbo de orden, se dice «no entendí» sin LLM.
+# Fuera: «dime», «cuéntame», «explícame», «busca» (piden hablar o tienen su atajo) y «para» / «mira».
+_VERBOS_ORDEN = re.compile(
+    r"^(?:abre|abreme|abrir|cierra|cierrame|cerrar|sierra|pon|ponme|ponle|prende|prendeme|enciende|"
+    r"enciendeme|apaga|apagame|sube|subele|baja|bajale|reproduce|reproduceme|tocame|manda|mandale|"
+    r"envia|enviale|llama|llamale|activa|desactiva|quita|quitame|borra|borrame|elimina|silencia|pausa|"
+    r"minimiza|maximiza|ejecuta|instala|desinstala|reinicia|suspende)\b")
+_RELLENO_ORDEN = re.compile(r"^(?:(?:oye|hey|bmo|vimo|bimo|ori[oó]n|oriel|uriel|bueno|ok|ya|ahora|por favor|porfa)\s+)*")
+# Tras «podrías / puedes» la orden va en infinitivo («¿me puedes prender el ventilador?»); sin ese prefijo
+# un infinitivo no es orden («poner música me relaja»).
+_PEDIDO = re.compile(r"^(?:me\s+|nos\s+)?(?:podrias|puedes|quiero que|necesito que)\s+(?:me\s+|le\s+|lo\s+|la\s+)?")
+_INFINITIVOS = re.compile(
+    r"^(?:abrir|cerrar|poner|prender|encender|apagar|subir|bajar|reproducir|tocar|mandar|enviar|llamar|"
+    r"activar|desactivar|quitar|borrar|eliminar|silenciar|pausar|minimizar|maximizar|ejecutar|instalar|"
+    r"desinstalar|reiniciar|suspender)(?:me|le|lo|la|les|los|las)?\b")
+
+MSG_ORDEN_NO_ENTENDIDA = "No entendí bien qué quieres que haga. ¿Me lo dices con otras palabras?"
+
+
+def parece_orden(texto):
+    """True si `texto` empieza (tras «oye», «por favor», «podrías»…) con un verbo de orden."""
+    from core.alucinaciones import normalizar
+    plano = _RELLENO_ORDEN.sub("", normalizar(texto or ""))
+    pedido = _PEDIDO.match(plano)
+    if pedido:
+        resto = plano[pedido.end():]
+        return bool(_VERBOS_ORDEN.match(resto) or _INFINITIVOS.match(resto))
+    return bool(_VERBOS_ORDEN.match(plano))

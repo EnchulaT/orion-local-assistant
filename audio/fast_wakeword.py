@@ -23,7 +23,7 @@ def _puntaje_supera(oww_model, chunk_int16, threshold, vol=None):
         score = list(oww_model.prediction_buffer[mdl])[-1]
         if score > 0.1 and vol is not None:
             print(f"\r[Oww] Score: {score:.3f} | Vol: {vol}   ", end="", flush=True)
-        if score > threshold:
+        if score > getattr(oww_model, "umbrales", {}).get(mdl, threshold):   # umbral por cabeza
             return True
     return False
 
@@ -52,11 +52,12 @@ class WakeWordFeeder:
         self.threshold = threshold
         self.pico_min = float(pico_min or 0.0)
         self.ultimo_puntaje = 0.0
+        self.disparo = {}
         self.ultimo_pico = 0.0
         self._acumulador = np.zeros(0, dtype=np.int16)
         self._picos = deque(maxlen=self.VENTANA_PICO)
 
-    def feed(self, frame):
+    def feed(self, frame, *, minimo=0.0):
         muestras = np.clip(np.asarray(frame, np.float32) * 32767, -32768, 32767).astype(np.int16)
         self._acumulador = np.concatenate([self._acumulador, muestras])
         while len(self._acumulador) >= WAKE_CHUNK:
@@ -66,7 +67,15 @@ class WakeWordFeeder:
             self._picos.append(pico(chunk) / 32767.0)
             if vol > 200 or getattr(self.oww_model, "sin_compuerta", False):
                 if _puntaje_supera(self.oww_model, chunk, self.threshold, vol):
-                    self.ultimo_puntaje = max(p for _, p in _ultimo_puntaje(self.oww_model))
+                    puntos = dict(_ultimo_puntaje(self.oww_model))
+                    umbrales = getattr(self.oww_model, "umbrales", {})
+                    ganadoras = [n for n, valor in puntos.items()
+                                 if valor > umbrales.get(n, self.threshold) and valor >= minimo]
+                    if not ganadoras:
+                        # Seguir acumulando evidencia sin reiniciar el detector mientras habla.
+                        continue
+                    self.ultimo_puntaje = max(puntos[n] for n in ganadoras)
+                    self.disparo = {"activas": ganadoras, "puntajes": {n: round(float(v), 4) for n, v in puntos.items()}}
                     self.ultimo_pico = max(self._picos)
                     self.oww_model.reset()
                     self._acumulador = np.zeros(0, dtype=np.int16)
@@ -80,6 +89,19 @@ class WakeWordFeeder:
     def reset(self):
         self._acumulador = np.zeros(0, dtype=np.int16)
         self._picos.clear()
+
+
+def _preparar_contexto(modelo, historia):
+    """Llena la ventana inicial sin usar picos ni disparos del turno anterior."""
+    cantidad = modelo.calentamiento * WAKE_CHUNK
+    if not cantidad:
+        return
+    audio = np.zeros(cantidad, np.float32)
+    if historia:
+        previo = np.concatenate(historia)[-cantidad:]
+        audio[-len(previo):] = previo
+    for bloque in np.clip(audio * 32767, -32768, 32767).astype(np.int16).reshape(-1, WAKE_CHUNK):
+        modelo.predict(bloque)
 
 
 def detect_wake_word_or_ptt_bus(ctx, bus, feeder, carpeta_activaciones=""):
@@ -99,8 +121,14 @@ def detect_wake_word_or_ptt_bus(ctx, bus, feeder, carpeta_activaciones=""):
     if feeder is not None:   # sin modelo de wake word: solo PTT
         feeder.reset()
     stdin_is_tty = _stdin_es_tty()
-    q = bus.subscribe(preroll_s=0)
+    orion = getattr(ctx.oww_model, "nombre", None) == "orion"
+    if orion:
+        q, historia = bus.subscribe_with_history(ctx.oww_model.calentamiento * WAKE_CHUNK)
+    else:
+        q = bus.subscribe(preroll_s=0)
     try:
+        if orion:
+            _preparar_contexto(ctx.oww_model, historia)
         while True:
             if ctx.exiting:
                 return "EXIT"
@@ -117,7 +145,7 @@ def detect_wake_word_or_ptt_bus(ctx, bus, feeder, carpeta_activaciones=""):
             except queue.Empty:
                 continue
             if feeder is not None and feeder.feed(frame):
-                print(f"\n[WAKE] Triggered with score: {feeder.ultimo_puntaje:.2f}", flush=True)
+                print(f"\n[WAKE] Triggered with score: {feeder.ultimo_puntaje:.2f} {feeder.disparo}", flush=True)
                 if carpeta_activaciones:
                     try:
                         ruta = guardar_activacion(ctx.oww_model, carpeta_activaciones, feeder.ultimo_puntaje)

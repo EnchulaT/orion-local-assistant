@@ -58,8 +58,18 @@ class _Voz:
     (0.2, None, "oye y qué opinas de los gatos", True),    # sin perfil: solo nivel y texto
 ])
 def test_filtro(tmp_path, amplitud, voz, texto, acepta):
-    f = FiltroCharla({}, _Voz(voz))
+    f = FiltroCharla({"charla_voz_min": 0.65}, _Voz(voz))
     assert f.aceptar(_wav(tmp_path / "t.wav", amplitud), texto)[0] is acepta
+
+
+@pytest.mark.parametrize("texto", ["hola", "Y ni siquiera estoy hablando mal, no, no estoy pronunciando "
+                                   "bien, me parece que estoy pronunciando bien, sí ok"])
+def test_filtro_por_defecto_no_mira_la_voz(tmp_path, texto):
+    """Con la config por defecto (logs 2026-12-11) el parecido de voz ya no rechaza a la usuaria,
+    acepta respuestas de una palabra y frases con palabras repetidas; habla baja (nivel 0,03) pasa."""
+    from core.config import DEFAULT_CONFIG
+    f = FiltroCharla(DEFAULT_CONFIG, _Voz(0.3))
+    assert f.aceptar(_wav(tmp_path / "t.wav", 0.045), texto)[0] is True     # RMS ≈ 0,032
 
 
 @pytest.mark.parametrize("texto, tool", [

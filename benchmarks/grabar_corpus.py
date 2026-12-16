@@ -11,7 +11,6 @@ Uso:
 """
 import argparse
 import csv
-import json
 import re
 import sys
 import time
@@ -24,6 +23,7 @@ if str(RAIZ) not in sys.path:
 
 import numpy as np  # noqa: E402
 import scipy.signal  # noqa: E402
+import audio  # noqa: F401,E402  (antes que sounddevice: sin cliente JACK)
 import sounddevice as sd  # noqa: E402
 
 from audio.device_utils import resolve_input_device  # noqa: E402
@@ -70,9 +70,18 @@ def leer_csv(ruta):
         return {fila["archivo"]: fila for fila in csv.DictReader(f)}
 
 
+def frases_orion():
+    with (DIR_CORPUS / "orion.tsv").open(encoding="utf-8", newline="") as f:
+        filas = list(csv.DictReader(f, delimiter="\t"))
+    if len(filas) != 200 or any(r["id"] != f"{i:03d}" or not r["esperado"]
+                               for i, r in enumerate(filas, start=1)):
+        raise ValueError("El conjunto de Orión debe tener 200 casos numerados y etiquetados.")
+    return parsear_frases(f'{r["tipo"]}|{r["texto"]}' for r in filas)
+
+
 def escribir_csv(ruta, filas):
     with open(ruta, "w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["archivo", "texto", "tipo"])
+        w = csv.DictWriter(f, fieldnames=["archivo", "texto", "tipo", "sesion"])
         w.writeheader()
         for archivo in sorted(filas):
             w.writerow(filas[archivo])
@@ -121,14 +130,26 @@ def grabar_una(samplerate, dispositivo):
 def main():
     ap = argparse.ArgumentParser(description="Graba el corpus de voz de BMO.")
     ap.add_argument("--frases", default=str(DIR_CORPUS / "frases.txt"))
+    ap.add_argument("--orion", action="store_true", help="200 frases etiquetadas, sin reemplazar grabaciones")
+    ap.add_argument("--listar", action="store_true", help="solo mostrar el guion, sin abrir el micrófono")
     ap.add_argument("--desde", type=int, default=None, help="regraba desde la frase N (1 = primera)")
     ap.add_argument("--solo", type=int, nargs="+", default=None, help="regraba solo estas frases (ej. --solo 6 16 23)")
+    ap.add_argument("--sesion", default=None,
+                    help="identificador de la sesión de grabación (por defecto, la hora actual)")
     args = ap.parse_args()
 
-    with open(args.frases, encoding="utf-8") as f:
-        frases = parsear_frases(f)
+    if args.orion:
+        frases = frases_orion()
+    else:
+        with open(args.frases, encoding="utf-8") as f:
+            frases = parsear_frases(f)
+    if args.listar:
+        for i, (tipo, frase) in enumerate(frases, 1):
+            print(i, tipo, frase)
+        return
 
-    config = json.load(open(RAIZ / "config.json", encoding="utf-8"))
+    from core.config import load_config
+    config = load_config(RAIZ / "config.json")
     dispositivo = resolve_input_device(config)
     samplerate = choose_input_samplerate_cached(dispositivo, config.get("input_sample_rate"))
     print(f"Micrófono: {sd.query_devices(dispositivo, 'input')['name']} | {samplerate} Hz")
@@ -136,10 +157,14 @@ def main():
 
     ruta_csv = DIR_CORPUS / "corpus.csv"
     filas = leer_csv(ruta_csv)
+    sesion = args.sesion or time.strftime("%Y%m%dT%H%M%S")
+    print(f"Sesión de grabación: {sesion}", flush=True)
     tipo_anterior = None
 
     for i, (tipo, texto) in enumerate(frases, start=1):
         archivo = nombre_archivo(i, tipo)
+        if args.orion and ((DIR_CORPUS / archivo).exists() or archivo in filas):
+            continue
         if args.solo is not None:
             if i not in args.solo:
                 continue
@@ -164,7 +189,8 @@ def main():
                 break
 
         guardar_wav(DIR_CORPUS / archivo, audio, samplerate)
-        filas[archivo] = {"archivo": archivo, "texto": texto_referencia(texto), "tipo": tipo}
+        filas[archivo] = {"archivo": archivo, "texto": texto_referencia(texto), "tipo": tipo,
+                          "sesion": sesion}
         escribir_csv(ruta_csv, filas)
 
     print(f"\nListo. {len(filas)} grabaciones en {DIR_CORPUS}")

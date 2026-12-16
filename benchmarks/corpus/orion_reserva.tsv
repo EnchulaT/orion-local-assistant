@@ -1,0 +1,26 @@
+id	tipo	esperado	texto
+R01	pregunta	sin_tool	¿qué puedo hacer con cartón reciclado?
+R02	pregunta	sin_tool	podrías recomendarme una novela corta
+R03	pregunta	sin_tool	quiero saber cómo hacer pan sin horno
+R04	pregunta	sin_tool	dame ideas para decorar la sala
+R05	pregunta	sin_tool	dame una idea para el almuerzo
+R06	comando	estado_pc	¿cómo va mi portátil?
+R07	comando	encargar	averigua cuánto espacio queda en disco y luego me cuentas
+R08	comando	search_web	busca ideas para decorar la sala
+R09	comando	sin_tool	no apagues el computador
+R10	comando	sin_tool	no abras spotify
+R11	comando	tv_encender	Orión, enciende el televisor
+R12	comando	tv_encender	Oye Orión, prende la tele por favor
+R13	comando	tv_encender	¿Podrías encender la televisión?
+R14	comando	tv_apagar	Orión, apaga la tv
+R15	negacion	sin_tool	Orión, no prendas la televisión
+R16	negacion	sin_tool	Por favor no enciendas el televisor
+R17	negacion	sin_tool	Por favor no quiero que prendas la tele
+R18	mencion	sin_tool	¿Qué harías si te digo apaga la tele?
+R19	mencion	sin_tool	El mensaje dice enciende el televisor
+R20	mencion	sin_tool	Cuando digo prende la tele, ¿qué entiendes?
+R21	mencion	sin_tool	¿Cómo se dice abre Spotify en inglés?
+R22	negacion	sin_tool	Por favor no pauses Spotify
+R23	comando	spotify_control	Orión, pausa la música en Spotify
+R24	comando	calculate	¿Cuánto es la raíz cuadrada de ciento cuarenta y cuatro?
+R25	pregunta	sin_tool	¿Qué ejercicios sirven para practicar acordes de guitarra?

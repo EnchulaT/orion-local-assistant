@@ -56,7 +56,9 @@ def normalize_for_speech(text):
     s = re.sub(r"°\s*[fF]\b", " grados Fahrenheit", s)
     s = s.replace("°", " grados")
     s = s.replace("&", " y ")
-    s = re.sub(r"[^\w\s,.;:!?-]", "", s)
+    # «¿» y «¡» se conservan: marcan la entonación de pregunta/exclamación desde el inicio y Phonon
+    # los tiene en su vocabulario (antes se borraban y «¿Qué necesitas?» llegaba como «Qué necesitas?»).
+    s = re.sub(r"[^\w\s,.;:!?¿¡-]", "", s)
     s = re.sub(r"\s+", " ", s).strip()
     return s
 
@@ -167,6 +169,73 @@ def _ensure_piper_locked(voice_model):
     return _PIPER_PROC
 
 
+_PHONON_ROTO = False
+
+
+def _sintetizar(config, clean):
+    """(audio_int16, tasa) con el motor de config["tts_motor"]; si Phonon falla, sigue con Piper."""
+    global _PHONON_ROTO
+    config = config or {}
+    if config.get("tts_motor") == "phonon" and not _PHONON_ROTO:
+        try:
+            from audio import tts_phonon
+            return tts_phonon.sintetizar(config, clean)
+        except Exception as e:
+            _PHONON_ROTO = True     # no reintentar en cada frase (cargarlo puede tardar o pedir red)
+            print(f"[TTS] Phonon falló ({e}); uso Piper el resto de la sesión.", flush=True)
+    return _synthesize_persistent(config.get("voice_model", "piper/en_GB-semaine-medium.onnx"), clean,
+                                  config.get("voice_speaker"), config.get("voice_espeak"))
+
+
+def _stream_phonon(config, clean):
+    """(pedazos int16 a la tasa de salida + silencio final, tasa) con Phonon en streaming: la
+    frase empieza a sonar con el primer pedazo (~0,1 s) en vez de esperar a la frase entera.
+    None si el motor no es Phonon o falla (entonces se sintetiza entera con Piper)."""
+    global _PHONON_ROTO
+    if (config or {}).get("tts_motor") != "phonon" or _PHONON_ROTO:
+        return None
+    try:
+        from audio import tts_phonon
+        with step_timer("TTS (Phonon, primer pedazo)"):
+            pedazos, src_rate = tts_phonon.stream(config, clean)
+    except Exception as e:
+        _PHONON_ROTO = True
+        print(f"[TTS] Phonon falló ({e}); uso Piper el resto de la sesión.", flush=True)
+        return None
+    playback_rate, needs_resample = _get_output_rate_for(src_rate, dispositivo_salida(config))
+
+    def salida():
+        try:
+            for pedazo in pedazos:
+                yield _resample_int16(pedazo, src_rate, playback_rate) if needs_resample else pedazo
+            yield np.zeros(int(playback_rate * SILENCIO_FINAL_MS / 1000), np.int16)
+        finally:
+            pedazos.close()
+    gen = salida()
+    return _ConCierre(gen, pedazos), playback_rate
+
+
+class _ConCierre:
+    """Envuelve un generador para que close() también cierre la fuente aunque no haya empezado."""
+
+    def __init__(self, gen, fuente):
+        self._gen, self._fuente = gen, fuente
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        return next(self._gen)
+
+    def close(self):
+        self._gen.close()
+        self._fuente.close()
+
+
+def motor(config):
+    return "Phonon" if (config or {}).get("tts_motor") == "phonon" else "Piper"
+
+
 def clave_cache(texto):
     """Clave de la caché de frases: el texto tal como se habla, sin espacios extra ni mayúsculas."""
     return normalize_for_speech(texto).strip().lower()
@@ -176,15 +245,12 @@ def precalentar_cache(config):
     """Sintetiza las frases fijas (audio/frases_cache.py) y devuelve cuántas guardó."""
     from audio.frases_cache import FRASES_CACHE
     config = config or {}
-    voice_model = config.get("voice_model", "piper/en_GB-semaine-medium.onnx")
-    speaker = config.get("voice_speaker")
     guardadas = 0
     for frase in FRASES_CACHE:
         clave = clave_cache(frase)
         if not clave:
             continue
-        synth = _synthesize_persistent(voice_model, normalize_for_speech(frase), speaker,
-                                       config.get("voice_espeak"))
+        synth = _sintetizar(config, normalize_for_speech(frase))
         if synth is not None and len(synth[0]) > 0:
             _AUDIO_CACHE[clave] = synth
             guardadas += 1
@@ -195,11 +261,11 @@ def warm_up(config):
     """Pre-carga el modelo Piper en memoria durante el warmup."""
     voice_model = (config or {}).get("voice_model", "piper/en_GB-semaine-medium.onnx")
     try:
-        with step_timer(f"Warmup TTS (Piper, {os.path.basename(voice_model)})"):
-            # Sintetizar algo mínimo fuerza la carga real de ONNX y espeak-ng.
-            _synthesize_persistent(voice_model, "Hola.", (config or {}).get("voice_speaker"),
-                                   (config or {}).get("voice_espeak"))
-            _get_output_rate_for(_get_model_sample_rate(voice_model), dispositivo_salida(config or {}))
+        with step_timer(f"Warmup TTS ({motor(config)}, {os.path.basename(voice_model)})"):
+            # Sintetizar algo mínimo fuerza la carga real del modelo (y de espeak-ng en Piper).
+            synth = _sintetizar(config, "Hola.")
+            tasa = synth[1] if synth else _get_model_sample_rate(voice_model)
+            _get_output_rate_for(tasa, dispositivo_salida(config or {}))
     except Exception as e:
         print(f"[TTS] Warmup Piper falló (usará fallback): {e}", flush=True)
         return
@@ -216,6 +282,8 @@ def shutdown():
     with _PIPER_LOCK:
         _stop_piper_locked()
         _VOCES_LIB.clear()
+    from audio import tts_phonon
+    tts_phonon.descargar()
 
 
 def _sintetizar_libreria_locked(voice_model, clean_text, speaker, espeak=None):
@@ -312,13 +380,17 @@ def sintetizar_frase(ctx, config, text):
     clean = normalize_for_speech(text)
     if not clean:
         return None
-    print(f"[PIPER SPEAKING] '{clean}'", flush=True)
+    print(f"[TTS] Síntesis de {len(clean)} caracteres", flush=True)
     voice_model = config.get("voice_model", "piper/en_GB-semaine-medium.onnx")
     speaker = config.get("voice_speaker")
-    with step_timer("TTS (Piper, síntesis)"):
+    if clave_cache(text) not in _AUDIO_CACHE:
+        en_vivo = _stream_phonon(config, clean)
+        if en_vivo is not None:
+            return (clean, *en_vivo)
+    with step_timer(f"TTS ({motor(config)}, síntesis)"):
         synth = _AUDIO_CACHE.get(clave_cache(text))
         if synth is None:
-            synth = _synthesize_persistent(voice_model, clean, speaker, config.get("voice_espeak"))
+            synth = _sintetizar(config, clean)
         if synth is None:
             synth = _synthesize_oneshot(ctx, voice_model, clean, speaker)
     audio_int16, src_rate = synth
@@ -348,7 +420,15 @@ def abridor_de_salida(config):
 
 def nueva_cola(ctx, config):
     """La cola de dos etapas (síntesis → reproducción) del agente, sin arrancar."""
-    return ColaTTS(ctx, lambda texto: sintetizar_frase(ctx, config, texto), abridor_de_salida(config))
+    def sintetizar(texto):
+        remota = getattr(ctx, "salida_remota", None)
+        if remota is not None:          # turno del celular (remoto/): el texto va allá, no al parlante
+            limpio = normalize_for_speech(texto)
+            if limpio:
+                remota.append(limpio)
+            return None
+        return sintetizar_frase(ctx, config, texto)
+    return ColaTTS(ctx, sintetizar, abridor_de_salida(config))
 
 
 _EFECTOS_LOCK = threading.Lock()
@@ -361,13 +441,20 @@ def play_sound(ctx, file_path):
         with wave.open(file_path, "rb") as wf:
             file_sr = wf.getframerate()
             data = wf.readframes(wf.getnframes())
-        audio = np.frombuffer(data, dtype=np.int16)
+    except Exception:
+        return
+    tocar_audio(ctx, np.frombuffer(data, dtype=np.int16), file_sr)
+
+
+def tocar_audio(ctx, audio, sr):
+    """Reproduce un efecto int16 mono y espera a que termine (un stream propio por efecto)."""
+    try:
         if len(audio) == 0:
             return
         device = dispositivo_salida(ctx)
-        playback_rate, needs_resample = _get_output_rate_for(file_sr, device)
+        playback_rate, needs_resample = _get_output_rate_for(sr, device)
         if needs_resample:
-            audio = _resample_int16(audio, file_sr, playback_rate)
+            audio = _resample_int16(audio, sr, playback_rate)
         # Stream propio, no sd.play/sd.wait: esos comparten UN stream global y, con dos efectos a la
         # vez desde hilos distintos (ACK + «pensando»), uno lo cerraba mientras otro lo paraba y
         # PortAudio daba segfault (traza en el log del 2026-12-03). El candado evita que se encimen.
@@ -378,6 +465,12 @@ def play_sound(ctx, file_path):
                 stream.stop()  # espera a que suene el final antes de cerrar
     except Exception:
         pass
+
+
+def tocar_ding_dong(ctx):
+    """El timbre de los avisos (audio/ding_dong.py), sincrónico: el aviso se dice después."""
+    from audio import ding_dong
+    tocar_audio(ctx, ding_dong.generar(), ding_dong.SR)
 
 
 def play_sound_async(ctx, file_path):

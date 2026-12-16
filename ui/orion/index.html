@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Orión</title>
+<style>
+  :root { color-scheme:dark; font:600 13px system-ui,sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; display:flex; align-items:end; width:100vw; height:100vh; padding:12px; background:transparent; }
+  #orion { --acento:#7ce7c4; --luna:#ffc77e; display:flex; align-items:center; gap:10px; border:1px solid #ffffff22;
+    background:rgba(11,17,32,.96); border-radius:60px; padding:7px 16px 7px 8px; box-shadow:0 3px 10px #0003; }
+  svg { width:48px; height:48px; display:block; }
+  .aro,.orbita { transform-origin:32px 32px; }
+  .aro { fill:none; stroke:var(--acento); stroke-width:4; stroke-linecap:round; }
+  .luna { fill:var(--luna); stroke:#111827; stroke-width:3; }
+  .voz { fill:var(--acento); transform-origin:32px 32px; opacity:0; }
+  #nombre { font-size:15px; letter-spacing:-.35px; color:#f2f7fd; }
+  #estado { color:var(--acento); font-size:12px; padding-top:2px; }
+  [data-estado="escuchando"] .aro { animation:respirar 1.25s ease-in-out infinite; }
+  [data-estado="hablando"] .voz, [data-estado="escuchando"] .voz { opacity:1; }
+  [data-estado="hablando"] .voz { animation:hablar .55s ease-in-out infinite alternate; }
+  [data-estado="hablando"] .voz:nth-of-type(2) { animation-delay:-.3s; }
+  [data-estado="pensando"] .orbita, [data-estado="buscando"] .orbita { animation:girar 1.8s linear infinite; }
+  #orion[data-estado="pensando"] { --acento:#c6b6ff; }
+  #orion[data-estado="buscando"] { --acento:#a4d7ff; --luna:#87ffd8; }
+  #orion[data-estado="enojado"] { --acento:#ffab91; }
+  #orion[data-estado="carino"] { --acento:#ffa4c2; }
+  @keyframes girar { to { transform:rotate(360deg); } }
+  @keyframes respirar { 50% { transform:scale(.88); opacity:.75; } }
+  @keyframes hablar { from { transform:scaleY(.45); } to { transform:scaleY(1.22); } }
+  @media(prefers-reduced-motion:reduce) { * { animation:none!important; } }
+</style>
+</head>
+<body>
+  <div id="orion" data-estado="reposo" role="status">
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <circle class="aro" cx="32" cy="32" r="24"/>
+      <g class="orbita"><circle class="luna" cx="50" cy="16" r="7"/></g>
+      <rect class="voz" x="22" y="26" width="4" height="12" rx="2"/>
+      <rect class="voz" x="30" y="22" width="4" height="20" rx="2"/>
+      <rect class="voz" x="38" y="26" width="4" height="12" rx="2"/>
+    </svg>
+    <div><div id="nombre">Orión</div><div id="estado">En espera</div></div>
+  </div>
+<script>
+const etiquetas = {reposo:"En espera", escuchando:"Escuchando", pensando:"Pensando", hablando:"Hablando",
+                   buscando:"Consultando", enojado:"Atención", carino:"Te escucho"};
+window.culebrita = {recibir({estado}) {
+  if (!Object.prototype.hasOwnProperty.call(etiquetas,estado)) return;
+  document.getElementById("orion").dataset.estado = estado;
+  document.getElementById("estado").textContent = etiquetas[estado];
+}};
+if (location.search === "?demo") {
+  let i = 0;
+  setInterval(() => window.culebrita.recibir({estado:Object.keys(etiquetas)[++i % 7]}), 1800);
+}
+</script>
+</body>
+</html>
