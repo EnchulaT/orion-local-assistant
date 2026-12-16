@@ -909,4 +909,4 @@ Al probar el agente real con `monitor.mode = true` **no sonaba ninguna voz**: el
 
 ## C04 — Herramienta de grabación espontánea (en curso)
 
-`benchmarks/grabar_espontaneo.py`: 12 temas/situaciones; el usuario habla libre y luego escribe lo dicho **literal**; se guardan `esp_NNN.wav` y `espontaneo.csv` (literal y normalizado por separado, sin muletillas ni tildes) en `benchmarks/corpus/espontaneo/` (ignorado por git: es la voz del usuario). Reanuda por tema. Pruebas de la normalización en `tests/test_grabar_espontaneo.py`. C04 queda en curso hasta que el usuario grabe. Revertir: borrar el script, su prueba y la línea de `.gitignore`.
+`benchmarks/grabar_espontaneo.py`: 50 temas/situaciones; el usuario habla libre y luego escribe lo dicho **literal**; se guardan `esp_NNN.wav` y `espontaneo.csv` (literal y normalizado por separado, sin muletillas ni tildes) en `benchmarks/corpus/espontaneo/` (ignorado por git: es la voz del usuario). Reanuda por tema. Pruebas de la normalización en `tests/test_grabar_espontaneo.py`. C04 queda en curso hasta que el usuario grabe. Revertir: borrar el script, su prueba y la línea de `.gitignore`.
