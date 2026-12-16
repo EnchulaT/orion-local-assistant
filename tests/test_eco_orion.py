@@ -54,3 +54,10 @@ def test_veredicto_cumple_y_falla_por_cada_criterio():
 
 def test_sesion_incluye_musica_y_video():
     assert {c for c, _, _ in e.SESION} >= {"musica", "video", "voz", "voz_musica", "voz_video"}
+
+
+def test_correlacion_encuentra_el_eco_con_retardo():
+    ref = ruido(0.1, seed=3)
+    con_retardo = np.concatenate([np.zeros(1600, dtype=np.float32), ref[:-1600]])      # 100 ms
+    assert e.correlacion(con_retardo, ref) > 0.9
+    assert e.correlacion(ruido(0.1, seed=4), ref) < 0.1

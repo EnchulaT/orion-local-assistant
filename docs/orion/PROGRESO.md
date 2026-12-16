@@ -809,3 +809,28 @@ El evaluador solo procesa datos: no ejecuta handlers reales. Se reutiliza `valid
 - Comprobado hoy: `--preparar` ok (micrófono `alsa_input.pci-0000_00_1f.3.analog-stereo` al 16 %, `bmo_ec_source`, monitor de la salida analógica, Orión cerrado) y una captura de 3 s de las tres fuentes en una habitación en silencio. Pruebas: `tests/test_eco_orion.py` (5).
 - **Cómo correrla:** cerrar Orión, tener Spotify y un vídeo de YouTube listos, y ejecutar `./venv/bin/python -m benchmarks.eco_orion --preparar` y luego `./venv/bin/python -m benchmarks.eco_orion`. Resultado en `benchmarks/results/eco_a09.json`.
 - Revertir: borrar `benchmarks/eco_orion.py` y `tests/test_eco_orion.py`.
+
+## A09 — Resultado de la sesión
+
+16 de diciembre de 2026, 13:21. Sesión completa (6 fases de 12 s), sin realimentación. Datos en `benchmarks/results/eco_a09.json`. Todos los niveles son dBFS (mediana de ventanas de 50 ms; percentil 90 en las fases de voz).
+
+| Fase | Micrófono crudo | Tras AEC | Rechazo (mic − AEC) | Salida (monitor) |
+|---|---:|---:|---:|---:|
+| Silencio | −51,2 | −70,7 | 19,5 dB | — |
+| Música | −45,5 | −46,9 | **1,4 dB** | −33,0 |
+| Vídeo | −42,7 | −36,8 | **−5,9 dB** | −24,3 |
+| Voz sola | −29,0 | −27,8 | −1,2 dB | — |
+| Voz + música | −25,4 | −23,8 | −1,6 dB | −29,2 |
+| Voz + vídeo | −25,5 | −24,3 | −1,2 dB | −17,8 |
+
+**Lectura.**
+- **La AEC actual no rechaza la música ni el vídeo** (1,4 dB y −5,9 dB; el criterio provisional era ≥ 15 dB). En el vídeo incluso sube el nivel.
+- **Causa probable, verificada en la configuración:** `bmo_ec_sink` no es la salida predeterminada (prioridad 0) y `monitor.mode = false`, así que Spotify y Chrome suenan directo por la salida analógica y el cancelador **no recibe esa reproducción como referencia**. Solo la voz de Orión tiene referencia (`aplicar_aec` fija `PULSE_SINK=bmo_ec_sink`). Por eso la AEC no puede restar lo que no ve.
+- **La voz se conserva:** con AEC la voz sale 1,2–1,6 dB *más fuerte* que cruda (no hay pérdida); en silencio la AEC baja el piso de ruido 19,5 dB.
+- El eco que llega al micrófono es moderado (+5,7 dB sobre el silencio con la música y +8,5 dB con el vídeo, con el micrófono al 16 %), así que el problema de cobertura es real pero no enorme.
+- Las correlaciones salieron ≈ 0 porque se calculaban sin desfase; ya busca el desfase (±300 ms) y quedó probado con una señal retardada. No se pueden recalcular para esta sesión porque no se guarda audio.
+- `cumple: false` en el veredicto automático se debe solo al rechazo de música y vídeo.
+
+**Pendiente de A09 (necesita tu OK):** contrastar con referencia por monitor, que es lo que pide el procedimiento: cargar en caliente (sin reiniciar PipeWire, sin tocar tus archivos) una segunda instancia de `libpipewire-module-echo-cancel` con `monitor.mode = true`, repetir la sesión y descargar el módulo al terminar. Alternativa más intrusiva: hacer `bmo_ec_sink` la salida predeterminada.
+
+Revertir: no se cambió ninguna configuración del sistema; borrar `benchmarks/results/eco_a09.json` si no se quiere conservar.

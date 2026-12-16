@@ -52,13 +52,19 @@ def nivel(senal, voz):
     return dbfs(np.percentile(r, 90) if voz else np.median(r))
 
 
-def correlacion(a, b):
+def correlacion(a, b, max_lag_s=0.3):
+    """Correlación normalizada máxima entre a y b buscando el desfase (el eco llega con retardo)."""
+    from scipy.signal import correlate
     n = min(len(a), len(b))
     if n < VENTANA:
         return 0.0
-    a, b = a[:n] - a[:n].mean(), b[:n] - b[:n].mean()
+    a, b = a[:n].astype(np.float64) - a[:n].mean(), b[:n].astype(np.float64) - b[:n].mean()
     d = float(np.sqrt((a ** 2).sum() * (b ** 2).sum()))
-    return float((a * b).sum() / d) if d else 0.0
+    if not d:
+        return 0.0
+    c = correlate(a, b, mode="full", method="fft")
+    centro, lag = n - 1, int(max_lag_s * HZ)
+    return float(np.max(np.abs(c[centro - lag:centro + lag + 1])) / d)
 
 
 def crece(senal):

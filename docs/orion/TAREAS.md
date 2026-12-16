@@ -77,11 +77,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### A09 — Evaluar referencia de reproducción del sistema para AEC
 
-- Estado — bloqueada
+- Estado — completada
 - Dependencias — A07,A08
 - Procedimiento — Contrasta monitor y referencia física sin reenviar la captura a la salida. Mide eco residual con música y vídeo, conserva voz cercana y revierte si hay realimentación.
 - Aceptación — Medir rechazo de música y vídeos
-- Resultado — Sesión preparada (`benchmarks/eco_orion.py`, ver PROGRESO); falta ejecutarla con el usuario. Antes: requiere intervención del usuario: sesión de audio física con música/vídeo y voz cercana. Una simulación no acredita el rechazo de eco ni la conservación de voz; se retoma cuando haya disponibilidad para coordinar la sesión. A10–A12 y la cadena B dependen de esta tarea.
+- Resultado — [Sesión del 16-dic: la AEC actual no rechaza música ni vídeo](PROGRESO.md#a09--resultado-de-la-sesión). Medido; falta el contraste con referencia por monitor (necesita tu OK).
 
 ### A10 — Separar el audio de entrada, síntesis y efectos
 
