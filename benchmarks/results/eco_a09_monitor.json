@@ -1,0 +1,112 @@
+{
+  "fecha": "2026-12-16T13:35:27",
+  "fuentes": {
+    "mic": "alsa_input.pci-0000_00_1f.3.analog-stereo",
+    "aec": "bmo_ecm_source",
+    "ref": "alsa_output.pci-0000_00_1f.3.analog-stereo.monitor"
+  },
+  "fases": [
+    {
+      "fase": "silencio",
+      "voz": false,
+      "mic_dbfs": -53.8,
+      "mic_pico": 0.007,
+      "aec_dbfs": -60.2,
+      "aec_pico": 0.005,
+      "ref_dbfs": -180.0,
+      "ref_pico": 0.0,
+      "rechazo_db": 6.4,
+      "corr_mic_ref": 0.0,
+      "corr_aec_ref": 0.0,
+      "crece_aec_db": -5.5,
+      "realimentacion": false
+    },
+    {
+      "fase": "musica",
+      "voz": false,
+      "mic_dbfs": -46.9,
+      "mic_pico": 0.024,
+      "aec_dbfs": -86.4,
+      "aec_pico": 0.0,
+      "ref_dbfs": -27.4,
+      "ref_pico": 0.208,
+      "rechazo_db": 39.5,
+      "corr_mic_ref": 0.112,
+      "corr_aec_ref": 0.062,
+      "crece_aec_db": -0.3,
+      "realimentacion": false
+    },
+    {
+      "fase": "video",
+      "voz": false,
+      "mic_dbfs": -37.2,
+      "mic_pico": 0.086,
+      "aec_dbfs": -86.5,
+      "aec_pico": 0.0,
+      "ref_dbfs": -22.7,
+      "ref_pico": 0.626,
+      "rechazo_db": 49.3,
+      "corr_mic_ref": 0.062,
+      "corr_aec_ref": 0.057,
+      "crece_aec_db": -0.7,
+      "realimentacion": false
+    },
+    {
+      "fase": "voz",
+      "voz": true,
+      "mic_dbfs": -27.7,
+      "mic_pico": 0.149,
+      "aec_dbfs": -30.9,
+      "aec_pico": 0.155,
+      "ref_dbfs": -180.0,
+      "ref_pico": 0.0,
+      "rechazo_db": 3.2,
+      "corr_mic_ref": 0.0,
+      "corr_aec_ref": 0.0,
+      "crece_aec_db": 22.1,
+      "realimentacion": false
+    },
+    {
+      "fase": "voz_musica",
+      "voz": true,
+      "mic_dbfs": -27.5,
+      "mic_pico": 0.184,
+      "aec_dbfs": -26.7,
+      "aec_pico": 0.154,
+      "ref_dbfs": -22.0,
+      "ref_pico": 0.236,
+      "rechazo_db": -0.8,
+      "corr_mic_ref": 0.116,
+      "corr_aec_ref": 0.089,
+      "crece_aec_db": 4.8,
+      "realimentacion": false
+    },
+    {
+      "fase": "voz_video",
+      "voz": true,
+      "mic_dbfs": -28.9,
+      "mic_pico": 0.117,
+      "aec_dbfs": -28.3,
+      "aec_pico": 0.118,
+      "ref_dbfs": -16.3,
+      "ref_pico": 0.608,
+      "rechazo_db": -0.6,
+      "corr_mic_ref": 0.079,
+      "corr_aec_ref": 0.074,
+      "crece_aec_db": -44.6,
+      "realimentacion": false
+    }
+  ],
+  "veredicto": {
+    "rechazo_musica_db": 39.5,
+    "rechazo_video_db": 49.3,
+    "perdida_voz_db": {
+      "voz_musica": -0.8,
+      "voz_video": -0.6,
+      "voz": 3.2
+    },
+    "realimentacion": false,
+    "piso_aec_dbfs": -60.2,
+    "cumple": true
+  }
+}

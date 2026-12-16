@@ -81,7 +81,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 - Dependencias — A07,A08
 - Procedimiento — Contrasta monitor y referencia física sin reenviar la captura a la salida. Mide eco residual con música y vídeo, conserva voz cercana y revierte si hay realimentación.
 - Aceptación — Medir rechazo de música y vídeos
-- Resultado — [Sesión del 16-dic: la AEC actual no rechaza música ni vídeo](PROGRESO.md#a09--resultado-de-la-sesión). Medido; falta el contraste con referencia por monitor (necesita tu OK).
+- Resultado — [Sesión del 16-dic: la AEC actual no rechaza música ni vídeo](PROGRESO.md#a09--resultado-de-la-sesión). Contraste con monitor: rechazo 39,5 dB (música) y 49,3 dB (vídeo), voz conservada. Aplicarlo a la configuración instalada necesita tu OK.
 
 ### A10 — Separar el audio de entrada, síntesis y efectos
 

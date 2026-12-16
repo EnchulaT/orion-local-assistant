@@ -831,9 +831,20 @@ El evaluador solo procesa datos: no ejecuta handlers reales. Se reutiliza `valid
 - Las correlaciones salieron ≈ 0 porque se calculaban sin desfase; ya busca el desfase (±300 ms) y quedó probado con una señal retardada. No se pueden recalcular para esta sesión porque no se guarda audio.
 - `cumple: false` en el veredicto automático se debe solo al rechazo de música y vídeo.
 
-**Pendiente de A09 (necesita tu OK):** contrastar con referencia por monitor, que es lo que pide el procedimiento: cargar en caliente (sin reiniciar PipeWire, sin tocar tus archivos) una segunda instancia de `libpipewire-module-echo-cancel` con `monitor.mode = true`, repetir la sesión y descargar el módulo al terminar. Alternativa más intrusiva: hacer `bmo_ec_sink` la salida predeterminada.
+**Contraste con referencia por monitor (16 dic, 13:35).** Se cargó en caliente una segunda instancia de `libpipewire-module-echo-cancel` con `monitor.mode = true` (fuente `bmo_ecm_source`), sin reiniciar PipeWire ni tocar los archivos del usuario. Datos en `benchmarks/results/eco_a09_monitor.json`; misma sesión de 6 fases, sin realimentación.
 
-Revertir: no se cambió ninguna configuración del sistema; borrar `benchmarks/results/eco_a09.json` si no se quiere conservar.
+| Fase | Rechazo `bmo_ec_source` (sin monitor) | Rechazo `bmo_ecm_source` (monitor) |
+|---|---:|---:|
+| Silencio | 19,5 dB (piso −70,7) | 6,4 dB (piso −60,2) |
+| Música | 1,4 dB | **39,5 dB** |
+| Vídeo | −5,9 dB | **49,3 dB** |
+| Voz sola | −1,2 dB | 3,2 dB |
+| Voz + música | −1,6 dB | −0,8 dB |
+| Voz + vídeo | −1,2 dB | −0,6 dB |
+
+**Decisión técnica.** `monitor.mode = true` cumple el criterio (≥ 15 dB) con música y vídeo (`cumple: true`) y la voz cercana se conserva (con música o vídeo sale 0,6–0,8 dB más fuerte; sola pierde 3,2 dB, aceptable). Coste: el piso de ruido en silencio sube de −70,7 a −60,2 dBFS. Aplicarlo en la configuración instalada y en `config/pipewire/bmo-echo-cancel.conf` (cambiar `monitor.mode` a `true` y apuntar la fuente AEC a la nueva) **cambia el audio del sistema y necesita el OK del usuario**; no se hizo. Alternativa más intrusiva: hacer `bmo_ec_sink` la salida predeterminada. A12 debe comprobar con Spotify, YouTube, juegos y auriculares que la voz de Orión sigue teniendo referencia con monitor.
+
+Revertir: el módulo temporal se descargó al terminar (`bmo_ecm_source` ya no existe); no se cambió ninguna configuración del sistema. Borrar los dos JSON de `benchmarks/results/` si no se quieren conservar. La opción `--aec` de `benchmarks/eco_orion.py` elige la fuente a medir.
 
 ## A10 — Propietarios y cierre de captura, síntesis y efectos
 

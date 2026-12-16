@@ -118,7 +118,7 @@ def _pactl(*args):
         return ""
 
 
-def fuentes():
+def fuentes(aec="bmo_ec_source"):
     """Nombres reales: micrófono crudo, fuente con AEC y monitor de la salida (o None si falta)."""
     nombres = [l.split("\t")[1] for l in _pactl("list", "short", "sources").splitlines() if "\t" in l]
     por_defecto = _pactl("get-default-source").strip()
@@ -127,7 +127,7 @@ def fuentes():
         next((n for n in nombres if "input" in n and "bmo_ec" not in n), None)
     monitor = f"{sumidero}.monitor" if f"{sumidero}.monitor" in nombres else \
         next((n for n in nombres if n.endswith(".monitor") and "bmo_ec" not in n), None)
-    return {"mic": crudo, "aec": "bmo_ec_source" if "bmo_ec_source" in nombres else None, "ref": monitor}
+    return {"mic": crudo, "aec": aec if aec in nombres else None, "ref": monitor}
 
 
 def orion_abierto():
@@ -135,13 +135,13 @@ def orion_abierto():
     return bool(r.stdout.split())
 
 
-def preparar():
+def preparar(aec="bmo_ec_source"):
     """Lista de comprobaciones (nombre, ok, detalle) antes de la sesión."""
-    f = fuentes()
+    f = fuentes(aec)
     vol_mic = _pactl("get-source-volume", f["mic"] or "@DEFAULT_SOURCE@").split("/")[1:2]
     return [
         ("micrófono crudo", bool(f["mic"]), f["mic"] or "no hay"),
-        ("fuente con AEC (bmo_ec_source)", bool(f["aec"]), f["aec"] or "falta: instala config/pipewire/bmo-echo-cancel.conf y reinicia pipewire"),
+        (f"fuente con AEC ({aec})", bool(f["aec"]), f["aec"] or "falta: instala config/pipewire/bmo-echo-cancel.conf y reinicia pipewire"),
         ("monitor de la salida", bool(f["ref"]), f["ref"] or "no hay"),
         ("Orión cerrado", not orion_abierto(), "cierra el agente: usa estos mismos dispositivos"),
         ("volumen del micrófono", True, (vol_mic[0].strip() if vol_mic else "?")),
@@ -165,8 +165,8 @@ def capturar(nombres, segundos):
     return {k: v[len(v) - n:] for k, v in out.items()}
 
 
-def sesion(salida):
-    nombres = fuentes()
+def sesion(salida, aec="bmo_ec_source"):
+    nombres = fuentes(aec)
     if not all(nombres.values()):
         sys.exit(f"Faltan fuentes: {nombres}. Corre --preparar.")
     if orion_abierto():
@@ -198,18 +198,19 @@ def sesion(salida):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--preparar", action="store_true", help="solo comprueba el equipo y muestra el guion")
+    ap.add_argument("--aec", default="bmo_ec_source", help="fuente con cancelación a medir (p. ej. bmo_ecm_source)")
     ap.add_argument("--salida", default="benchmarks/results/eco_a09.json")
     a = ap.parse_args()
     if a.preparar:
         todo = True
-        for nombre, ok, detalle in preparar():
+        for nombre, ok, detalle in preparar(a.aec):
             todo &= ok
             print(f"[{'ok' if ok else 'FALTA'}] {nombre}: {detalle}")
         print("\nGuion (≈12 s por fase, 6 fases):")
         for clave, instruccion, _ in SESION:
             print(f"  - {clave}: {instruccion}")
         sys.exit(0 if todo else 1)
-    sesion(a.salida)
+    sesion(a.salida, a.aec)
 
 
 if __name__ == "__main__":
