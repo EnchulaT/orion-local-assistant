@@ -834,3 +834,18 @@ El evaluador solo procesa datos: no ejecuta handlers reales. Se reutiliza `valid
 **Pendiente de A09 (necesita tu OK):** contrastar con referencia por monitor, que es lo que pide el procedimiento: cargar en caliente (sin reiniciar PipeWire, sin tocar tus archivos) una segunda instancia de `libpipewire-module-echo-cancel` con `monitor.mode = true`, repetir la sesión y descargar el módulo al terminar. Alternativa más intrusiva: hacer `bmo_ec_sink` la salida predeterminada.
 
 Revertir: no se cambió ninguna configuración del sistema; borrar `benchmarks/results/eco_a09.json` si no se quiere conservar.
+
+## A10 — Propietarios y cierre de captura, síntesis y efectos
+
+| Flujo | Dueño y apertura | Cierre | ¿Qué lo puede parar? |
+|---|---|---|---|
+| Captura | `AudioBus` (un hilo `AudioBus`, un solo `InputStream`); lo arranca `preparar()` del agente | `AudioBus.stop()` (evento + `join`); el `with` del stream lo cierra | Solo `stop()` o un error del dispositivo. Wake word, grabación y barge-in son **suscriptores** (`subscribe`/`unsubscribe`): soltarlos no toca el stream. |
+| Síntesis | `ColaTTS` (dos hilos: sintetizar y reproducir) con **un** stream de salida abierto por `abridor_de_salida` | `_cerrar(stream, drenar=True)` al terminar la última frase, `drenar=False` (abort) si `ctx.interrupted`; `detener()` | `ctx.interrupted` o `detener()`. No usa el bus ni los efectos. |
+| Efectos (ACK, «pensando», ding-dong) | `tocar_audio`: un `sd.OutputStream` **propio por efecto**, bajo `_EFECTOS_LOCK` | El propio `with` (espera el final con `stop()` y cierra) | Nada externo: ignoran `interrupted` y terminan solos; un error se traga y vuelve. |
+
+Acoplamientos reales (los únicos): (1) la voz espera hasta 2 s al hilo del efecto de acuse (`ctx._ack_thread`) antes de abrir su stream, para no solaparse con él; es un orden, no un corte; (2) dos efectos nunca suenan a la vez (candado). Con `aec_enabled`, voz y efectos salen por la misma ruta (`bmo_ec_sink`) pero con streams distintos.
+
+Pruebas (`tests/test_flujos_audio.py`, 6, con micrófono y salida simulados, estables en tres corridas): los tres solapados terminan completos; parar la síntesis (interrupción + `detener`) conserva captura y efectos; parar la captura conserva síntesis y efectos; un efecto que falla no afecta a los otros; la interrupción de voz no corta un efecto en curso; dos efectos se serializan y la voz espera al acuse. Suite: 922 passed.
+
+Límites: simulación; no prueba la contención real del dispositivo (eso es A12). No se cambió código de producción: el aislamiento ya existía y ahora está cubierto.
+Revertir: borrar `tests/test_flujos_audio.py`.

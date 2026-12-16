@@ -85,11 +85,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### A10 — Separar el audio de entrada, síntesis y efectos
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — A09
 - Procedimiento — Traza propietarios y cierre de captura, TTS y efectos. Solapa los tres y verifica que parar uno conserva los demás.
 - Aceptación — Ningún flujo interfiere con otro
-- Resultado — Pendiente.
+- Resultado — [Propietarios y cierre de los tres flujos](PROGRESO.md#a10--propietarios-y-cierre-de-captura-síntesis-y-efectos), solapados en pruebas con dispositivos simulados.
 
 ### A11 — Implementar recuperación controlada del dispositivo
 
