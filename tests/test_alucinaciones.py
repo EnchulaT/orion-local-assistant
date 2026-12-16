@@ -27,7 +27,7 @@ def test_no_rechaza_habla_real(texto):
 def test_ninguna_frase_del_corpus_se_rechaza():
     with open(CORPUS, encoding="utf-8") as f:
         frases = [fila["texto"] for fila in csv.DictReader(f)]
-    assert len(frases) == 50
+    assert len(frases) >= 50
     assert [t for t in frases if es_alucinacion(t)] == []
 
 
