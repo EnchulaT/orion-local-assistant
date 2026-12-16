@@ -892,3 +892,7 @@ Con el OK del usuario se aplicó `monitor.mode = true` en `config/pipewire/bmo-e
 ## G02 — Consultar encargos
 
 `ColaTrabajos.consultar(id)` (un encargo o `None`) y `listar(estado=None)` (todos en orden de ID, `[]` si está vacía). Prueba con cola vacía, mixta y terminada; la consulta por ID coincide con cada fila del listado. Revertir: quitar ambos métodos.
+
+## G03 — Cancelar encargos
+
+`ColaTrabajos.cancelar(id)`: pasa un trabajo `pendiente` o `en curso` a `cancelado` (devuelve `False` si no existe o ya terminó). El cierre de `paso()` solo escribe el resultado si el trabajo sigue `en curso`; si se canceló mientras corría, el resultado se descarta y no se avisa. Reabrir la cola no lo reactiva (la recuperación solo toca `en curso`, pero el cancelado ya no lo está). Un trabajo ya lanzado al modelo no se interrumpe a la fuerza: termina su paso y se ignora. Pruebas: cancelar antes, reabrir y cancelar durante la ejecución sin aviso. Revertir: quitar `cancelar` y la condición `AND estado='en curso'`.

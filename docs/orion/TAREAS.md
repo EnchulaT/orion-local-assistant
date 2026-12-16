@@ -893,11 +893,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G03 — Cancelar encargos
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — G01
 - Procedimiento — Cancela antes y durante ejecución. Reabre y verifica que no se reactive ni se anuncie éxito ficticio.
 - Aceptación — Cancelación persistente y segura
-- Resultado — Pendiente.
+- Resultado — [Cancelación persistente](PROGRESO.md#g03--cancelar-encargos).
 
 ### G04 — Pausar trabajo pesado durante una conversación
 

@@ -75,6 +75,14 @@ class ColaTrabajos:
                 filas = db.execute(f"SELECT {self._CAMPOS} FROM trabajos ORDER BY id")
             return [dict(r) for r in filas]
 
+    def cancelar(self, ident):
+        """Cancela un trabajo pendiente o en curso (queda 'cancelado', no se reactiva al reabrir ni
+        anuncia éxito). Devuelve False si no existe o ya terminó."""
+        with self._db() as db:
+            return db.execute("UPDATE trabajos SET estado='cancelado', resultado='Cancelado', actualizado=? "
+                              "WHERE id=? AND estado IN ('pendiente','en curso')",
+                              (ahora(), ident)).rowcount > 0
+
     def _tomar(self):
         with self._db() as db:
             fila = db.execute("""UPDATE trabajos SET estado='en curso', intentos=intentos+1, actualizado=?
@@ -96,8 +104,12 @@ class ColaTrabajos:
             resultado = type(exc).__name__
             print(f"[TRABAJOS] {trabajo['id']} {estado} ({resultado})", flush=True)
         with self._db() as db:
-            db.execute("UPDATE trabajos SET estado=?, resultado=?, actualizado=? WHERE id=?",
-                       (estado, resultado, ahora(), trabajo["id"]))
+            # G03: si se canceló mientras corría, el resultado se descarta y no se anuncia nada.
+            cambio = db.execute("UPDATE trabajos SET estado=?, resultado=?, actualizado=? "
+                                "WHERE id=? AND estado='en curso'",
+                                (estado, resultado, ahora(), trabajo["id"])).rowcount
+        if not cambio:
+            return True
         if trabajo["tipo"] == "encargo" and estado != "pendiente":
             self.avisar(f"Ya terminé lo que me encargaste. {resultado}" if estado == "hecho"
                         else "No pude terminar el encargo. Quedó registrado en el tablero.")

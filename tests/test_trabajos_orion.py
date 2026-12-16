@@ -171,3 +171,32 @@ def test_g02_consulta_por_id_coincide_con_el_listado(tmp_path):
     assert all(r["estado"] == "hecho" for r in cola.listar())
     assert all(cola.consultar(r["id"]) == r for r in cola.listar())
     assert cola.consultar(999) is None
+
+
+def test_g03_cancelar_antes_de_ejecutar(tmp_path):
+    cola, hechos = _cola(tmp_path / "c.db")
+    ident = cola.agregar("memoria", "a", {"dato": "x"})
+    assert cola.cancelar(ident) and not cola.cancelar(ident) and not cola.cancelar(99)
+    assert not cola.paso() and hechos == []
+    reabierta = ColaTrabajos(tmp_path / "c.db", lambda *a: hechos.append("x"), lambda *_: None).iniciar()
+    try:
+        assert reabierta.consultar(ident)["estado"] == "cancelado"  # no se reactiva
+        assert not reabierta.paso() and hechos == []
+    finally:
+        reabierta.parar()
+
+
+def test_g03_cancelar_durante_la_ejecucion_no_anuncia_exito(tmp_path):
+    avisos = []
+    caja = {}
+    def procesar(tipo, texto, datos):
+        caja["cola"].cancelar(caja["id"])  # se cancela mientras corre
+        return "listo"
+    cola = ColaTrabajos(tmp_path / "c.db", procesar, avisos.append)
+    caja["cola"] = cola
+    caja["id"] = cola.agregar("encargo", "revisa disco")
+    assert cola.paso()
+    fila = cola.consultar(caja["id"])
+    assert fila["estado"] == "cancelado" and fila["resultado"] == "Cancelado"
+    assert avisos == []
+    assert not cola.paso()
