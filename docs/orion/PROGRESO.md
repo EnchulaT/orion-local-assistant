@@ -849,3 +849,11 @@ Pruebas (`tests/test_flujos_audio.py`, 6, con micrófono y salida simulados, est
 
 Límites: simulación; no prueba la contención real del dispositivo (eso es A12). No se cambió código de producción: el aislamiento ya existía y ahora está cubierto.
 Revertir: borrar `tests/test_flujos_audio.py`.
+
+## A11 — Recuperación controlada del micrófono
+
+- `AudioBus` ahora se recupera solo si el micrófono **ya había abierto** y luego se cae (excepción del stream, `stream.active` falso o `silencio_max_s` = 3 s sin bloques): reabre con espera 0,5 · 1 · 2 · 4 · 8 s (tope `espera_max_s`) y hasta `max_reintentos` = 5 intentos **seguidos**; si funcionó un rato (llegó audio) la racha se reinicia. Agotados, `estado == "caido"` y `.error` con la causa; no hay ciclo infinito. Estados: `parado | ok | recuperando | caido`; contador `recuperaciones`.
+- Un solo hilo hace todo (sesión → espera → sesión): `start()` repetido no crea otro, y `stop()` corta la espera de inmediato (`Event.wait`). Al reabrir se vacía la cola de entrada vieja. Si nunca abre, todo sigue igual que antes (`start()` devuelve False y el agente reintenta con su propio bucle).
+- Pruebas (`tests/test_recuperacion_audio.py`, 8, estables en cuatro corridas): espera creciente con tope; desconexión y retorno; excepción del stream; fallo persistente (1 + 3 aperturas y se rinde); racha que se reinicia; parar durante la espera (< 1,5 s, sin hilos); `start()` repetido; nunca abre. Suite: 930 passed.
+- **Límites:** simulación con `stream_factory`; falta A12 (desenchufar/enchufar auriculares reales). El agente aún no avisa por voz ni vuelve a abrir el bus cuando queda en `caido`; hoy solo queda registrado en el log. Los 3 s de silencio podrían confundirse con un dispositivo que se suspende; con PipeWire el stream abierto no se suspende, pero hay que vigilarlo en A12.
+- Revertir: restaurar `audio/bus.py` (`git checkout 878c7c7 -- audio/bus.py`) y borrar el test.

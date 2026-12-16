@@ -7,6 +7,7 @@ consumidor lento no bloquea el micrófono: si su cola está llena se descarta el
 import collections
 import queue
 import threading
+import time
 
 import numpy as np
 import scipy.signal
@@ -47,7 +48,18 @@ class ColaSuscriptor(queue.Queue):
 
 
 class AudioBus:
-    def __init__(self, device=None, preferred_rate=None, ring_seconds=10.0, stream_factory=None):
+    def __init__(self, device=None, preferred_rate=None, ring_seconds=10.0, stream_factory=None,
+                 max_reintentos=5, espera_inicial_s=0.5, espera_max_s=8.0, silencio_max_s=3.0):
+        # Recuperación (A11): si el micrófono se cae o deja de entregar bloques después de haber abierto,
+        # se reabre con espera creciente y un tope de intentos seguidos; abierto otra vez, la cuenta
+        # vuelve a cero. Agotados los intentos el bus se detiene con `estado == "caido"` y `.error`.
+        self.max_reintentos = max_reintentos
+        self.espera_inicial_s = espera_inicial_s
+        self.espera_max_s = espera_max_s
+        self.silencio_max_s = silencio_max_s
+        self.estado = "parado"            # parado | ok | recuperando | caido
+        self.recuperaciones = 0
+        self._bloques_total = 0
         self.device = device
         self.preferred_rate = preferred_rate
         self.error = None
@@ -68,6 +80,8 @@ class AudioBus:
 
     def start(self):
         """Abre el stream en un hilo propio. Devuelve False si no se pudo abrir (ver `.error`)."""
+        if self._hilo is not None and self._hilo.is_alive():
+            return self.error is None          # ya corre (o se está recuperando): nunca un segundo hilo
         try:
             self._rate = self._elegir_tasa()
         except Exception as exc:
@@ -101,34 +115,72 @@ class AudioBus:
             from audio.fast_recorder import choose_input_samplerate_cached
             return int(choose_input_samplerate_cached(self.device, self.preferred_rate))
 
+    def _espera(self, intento):
+        """Segundos antes del intento n (1, 2, …): 0,5 · 1 · 2 · 4 · 8 (tope)."""
+        return min(self.espera_max_s, self.espera_inicial_s * 2 ** (intento - 1))
+
     def _correr(self):
         fabrica = self._stream_factory or _stream_sounddevice(self.device)
         blocksize = round(FRAME_SAMPLES * self._rate / BUS_RATE)
-        try:
-            with fabrica(samplerate=self._rate, blocksize=blocksize, callback=self._callback) as stream:
-                tasa = getattr(stream, "samplerate", None)
-                bloque = getattr(stream, "blocksize", None)
-                latencia = getattr(stream, "latency", None)
-                latencia_ms = f"{latencia * 1000:.2f} ms" if latencia is not None else "desconocida"
-                print(
-                    f"[AudioBus] Frecuencia solicitada {self._rate} Hz, "
-                    f"efectiva {f'{tasa:g} Hz' if tasa else 'desconocida'}. "
-                    f"Bloque solicitado {blocksize} muestras, "
-                    f"bloque del stream {bloque or 'desconocido'} muestras. "
-                    f"Latencia de entrada {latencia_ms}. "
-                    f"Bus {BUS_RATE} Hz, {FRAME_SAMPLES} muestras/frame. "
-                    f"Cola de entrada {self._in_q.maxsize} bloques, anillo {self._ring.maxlen} frames.",
-                    flush=True)
-                self._listo.set()
-                self._bucle_ensamblado()
+        seguidos = 0
+        while not self._parar.is_set():
+            antes = self._bloques_total
+            try:
+                self._sesion(fabrica, blocksize)
+                causa = None if self._parar.is_set() else RuntimeError(
+                    f"el micrófono dejó de entregar audio ({self.silencio_max_s:g} s)")
+            except Exception as exc:
+                if not self._listo.is_set():       # nunca abrió: lo informa start() (el agente reintenta)
+                    self.error = exc
+                    self._listo.set()
+                    return
+                causa = exc
+            if causa is None:
+                break
+            if self._bloques_total > antes:        # funcionó un rato: la racha de fallos empieza de nuevo
+                seguidos = 0
+            seguidos += 1
+            if seguidos > self.max_reintentos:
+                self.error, self.estado = causa, "caido"
+                print(f"[AudioBus] Micrófono perdido tras {self.max_reintentos} reintentos: {causa}", flush=True)
+                return
+            self.estado = "recuperando"
+            espera = self._espera(seguidos)
+            print(f"[AudioBus] {causa}. Reintento {seguidos}/{self.max_reintentos} en {espera:g} s.", flush=True)
+            if self._parar.wait(espera):
+                break
+            self.recuperaciones += 1
+        self.estado = "parado"
+        print(
+            f"[AudioBus] Cierre: {self.desbordamientos_entrada} avisos de desbordamiento, "
+            f"{self.bloques_entrada_descartados} bloques descartados en la entrada, "
+            f"{self.descartados} frames descartados en las suscripciones.",
+            flush=True)
+
+    def _sesion(self, fabrica, blocksize):
+        """Un stream abierto, de la apertura a la parada o a la pérdida del micrófono."""
+        with fabrica(samplerate=self._rate, blocksize=blocksize, callback=self._callback) as stream:
+            tasa = getattr(stream, "samplerate", None)
+            bloque = getattr(stream, "blocksize", None)
+            latencia = getattr(stream, "latency", None)
+            latencia_ms = f"{latencia * 1000:.2f} ms" if latencia is not None else "desconocida"
             print(
-                f"[AudioBus] Cierre: {self.desbordamientos_entrada} avisos de desbordamiento, "
-                f"{self.bloques_entrada_descartados} bloques descartados en la entrada, "
-                f"{self.descartados} frames descartados en las suscripciones.",
+                f"[AudioBus] Frecuencia solicitada {self._rate} Hz, "
+                f"efectiva {f'{tasa:g} Hz' if tasa else 'desconocida'}. "
+                f"Bloque solicitado {blocksize} muestras, "
+                f"bloque del stream {bloque or 'desconocido'} muestras. "
+                f"Latencia de entrada {latencia_ms}. "
+                f"Bus {BUS_RATE} Hz, {FRAME_SAMPLES} muestras/frame. "
+                f"Cola de entrada {self._in_q.maxsize} bloques, anillo {self._ring.maxlen} frames.",
                 flush=True)
-        except Exception as exc:
-            self.error = exc
+            while True:                            # lo que quedó de una sesión anterior no es audio de ahora
+                try:
+                    self._in_q.get_nowait()
+                except queue.Empty:
+                    break
+            self.estado = "ok"
             self._listo.set()
+            self._bucle_ensamblado(stream)
 
     def _callback(self, indata, frames, time_info, status):
         # PortAudio informa eventos de desbordamiento sin indicar cuántas muestras perdió.
@@ -139,13 +191,20 @@ class AudioBus:
         except queue.Full:
             self.bloques_entrada_descartados += 1
 
-    def _bucle_ensamblado(self):
+    def _bucle_ensamblado(self, stream=None):
+        """Ensambla y publica hasta que se pare el bus o el micrófono deje de entregar (sale sin error:
+        `_correr` decide si recuperar)."""
         ensamblador = FrameAssembler()
+        ultimo = time.monotonic()
         while not self._parar.is_set():
             try:
                 bloque = self._in_q.get(timeout=0.1)
             except queue.Empty:
+                if time.monotonic() - ultimo > self.silencio_max_s or getattr(stream, "active", True) is False:
+                    return
                 continue
+            ultimo = time.monotonic()
+            self._bloques_total += 1
             if self._rate != BUS_RATE:
                 bloque = self._remuestrear(bloque)
             for frame in ensamblador.feed(bloque):

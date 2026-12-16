@@ -93,11 +93,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### A11 — Implementar recuperación controlada del dispositivo
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — A10
 - Procedimiento — Simula desconexión, retorno y fallo persistente con stream_factory. Limita reintentos, aplica espera y prueba parada durante recuperación sin hilos duplicados.
 - Aceptación — Recuperación sin ciclos infinitos
-- Resultado — Pendiente.
+- Resultado — [Recuperación del micrófono con tope y espera](PROGRESO.md#a11--recuperación-controlada-del-micrófono), probada con dispositivo simulado; falta probarla desenchufando algo real (A12).
 
 ### A12 — Validar Spotify, YouTube, juegos y auriculares
 
