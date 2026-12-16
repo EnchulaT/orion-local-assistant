@@ -12,6 +12,7 @@ CONFIG_FILE = "config.json"
 # Lo de cada máquina (IP de la TV, micrófono...): encima de config.json y fuera de git.
 CONFIG_LOCAL = "config.local.json"
 FUENTE_AEC = "bmo_ec_source"
+SUMIDERO_AEC = "bmo_ec_sink"
 
 DEFAULT_CONFIG = {
     "internet": True,
@@ -65,7 +66,8 @@ DEFAULT_CONFIG = {
     # 256 ms, 0,236; 1 s, 0,224.
     "nemotron_margen_ms": 640,
     # Cancelación de eco con PipeWire (config/pipewire/bmo-echo-cancel.conf, ver README): el
-    # micrófono lee de bmo_ec_source y el audio de BMO sale por bmo_ec_sink. Para barge-in
+    # micrófono lee de bmo_ec_source; la referencia es el monitor de la salida predeterminada
+    # (música, vídeo y la voz de BMO se cancelan). Para barge-in
     # con parlantes. No cancela el audio de la TV.
     "aec_enabled": False,
     # TV Samsung (tools/mis_tools/control_tv.py), en config.local.json. tv_broadcast vacío = la IP
@@ -363,14 +365,24 @@ def load_config(ruta=CONFIG_FILE, local=None):
     return config
 
 
-def existe_fuente_pulse(nombre):
-    """¿Hay una fuente de audio con ese nombre en PipeWire/PulseAudio? (False si no hay pactl)."""
+def _existe_en_pulse(tipo, nombre):
     try:
-        salida = subprocess.run(["pactl", "list", "short", "sources"], capture_output=True, text=True,
+        salida = subprocess.run(["pactl", "list", "short", tipo], capture_output=True, text=True,
                                 timeout=3).stdout
     except (OSError, subprocess.SubprocessError):
         return False
     return any(linea.split("\t")[1:2] == [nombre] for linea in salida.splitlines())
+
+
+def existe_fuente_pulse(nombre):
+    """¿Hay una fuente de audio con ese nombre en PipeWire/PulseAudio? (False si no hay pactl)."""
+    return _existe_en_pulse("sources", nombre)
+
+
+def existe_sumidero_pulse(nombre):
+    """¿Hay una salida de audio con ese nombre? Con `monitor.mode = true` el cancelador no crea
+    `bmo_ec_sink`: la voz sale por la salida predeterminada, que es su referencia."""
+    return _existe_en_pulse("sinks", nombre)
 
 
 def aplicar_aec(config):
@@ -385,6 +397,7 @@ def aplicar_aec(config):
         config["aec_enabled"] = False
         return
     os.environ["PULSE_SOURCE"] = FUENTE_AEC
-    os.environ["PULSE_SINK"] = "bmo_ec_sink"
+    if existe_sumidero_pulse(SUMIDERO_AEC):
+        os.environ["PULSE_SINK"] = SUMIDERO_AEC
     config["input_device"] = config["input_device"] or "pulse"
     config["output_device"] = config["output_device"] or "pulse"

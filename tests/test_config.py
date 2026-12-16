@@ -51,9 +51,24 @@ def test_aec_sin_la_fuente_de_pipewire_no_rompe_el_microfono(monkeypatch, capsys
 def test_aplicar_aec(monkeypatch):
     import core.config as modulo
     monkeypatch.setattr(modulo, "existe_fuente_pulse", lambda nombre: True)
+    monkeypatch.setattr(modulo, "existe_sumidero_pulse", lambda nombre: False)
     monkeypatch.delenv("PULSE_SOURCE", raising=False)
+    monkeypatch.delenv("PULSE_SINK", raising=False)
     config = {**DEFAULT_CONFIG, "aec_enabled": True, "input_device": "mi_mic"}
     aplicar_aec(config)
     assert config["input_device"] == "mi_mic" and config["output_device"] == "pulse"
     import os
     assert os.environ["PULSE_SOURCE"] == "bmo_ec_source"
+    # modo monitor: sin bmo_ec_sink no se fuerza la salida (usa la predeterminada)
+    assert "PULSE_SINK" not in os.environ
+
+
+def test_aplicar_aec_con_sumidero_propio_lo_usa(monkeypatch):
+    import core.config as modulo
+    monkeypatch.setattr(modulo, "existe_fuente_pulse", lambda nombre: True)
+    monkeypatch.setattr(modulo, "existe_sumidero_pulse", lambda nombre: True)
+    monkeypatch.delenv("PULSE_SINK", raising=False)
+    aplicar_aec({**DEFAULT_CONFIG, "aec_enabled": True})
+    import os
+    assert os.environ["PULSE_SINK"] == "bmo_ec_sink"
+    os.environ.pop("PULSE_SINK")

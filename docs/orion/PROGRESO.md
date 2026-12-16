@@ -876,3 +876,9 @@ Revertir: borrar `tests/test_flujos_audio.py`.
 - Pruebas: `tests/test_repeticion_mensual.py` (5): febrero 2027 (28) y 2028 bisiesto (29), abril (30), cambio de diciembre a enero, suspensión larga, vigilante con reinicios. Suite: 935 passed.
 - Límites: sin «el primer lunes de cada mes» ni «cada dos meses».
 - Revertir: quitar `_MENSUAL`, `_en_mes`, `_mes_siguiente` y las ramas mensuales de `siguiente_ocurrencia`/`interpretar`; borrar el test.
+
+## A09 — Opción A aplicada (16 dic)
+
+Con el OK del usuario se aplicó `monitor.mode = true` en `config/pipewire/bmo-echo-cancel.conf` y en `~/.config/pipewire/pipewire.conf.d/` (copia de la anterior en el scratchpad de la sesión; se reinició `pipewire` y `pipewire-pulse`). Se mantiene el nombre `bmo_ec_source`, así que `FUENTE_AEC` no cambia. En modo monitor ya no existe `bmo_ec_sink`: `aplicar_aec` solo fija `PULSE_SINK` si el sumidero existe (`existe_sumidero_pulse`), y la voz de Orión sale por la salida predeterminada, que es la referencia. Pruebas nuevas en `tests/test_config.py`; suite: 936 aprobadas.
+
+**Pendiente para A12 (necesita al usuario):** abrir `./start_agent.sh` y comprobar con voz de Orión, Spotify, YouTube, juegos y auriculares que no hay estática, que se oye a Orión y que el barge-in no se dispara con la propia voz. Si algo falla, revertir: copiar de vuelta el `.conf` anterior (`monitor.mode = false`, que recrea `bmo_ec_sink`) y reiniciar PipeWire.
