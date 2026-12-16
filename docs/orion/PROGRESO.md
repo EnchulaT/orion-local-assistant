@@ -1,0 +1,811 @@
+# Progreso de Orión 2.0
+
+## A01 — Inventario de audio
+
+Captura del 15 de diciembre de 2026, 20:20 (Bogotá), en la sesión local. PipeWire 1.6.12, WirePlumber y servidor de compatibilidad PulseAudio. La tarjeta ALSA es `alsa_card.pci-0000_00_1f.3`. Los números de nodo pueden cambiar tras un reinicio.
+
+| Nodo en esta sesión | Nombre | Función | Formato anunciado por pactl | Estado |
+|---|---|---|---|---|
+| 65 | `alsa_input.pci-0000_00_1f.3.analog-stereo` | Entrada predeterminada | s32le, 2 canales, 48 kHz | IDLE |
+| 64 | `alsa_output.pci-0000_00_1f.3.analog-stereo` | Salida predeterminada | s32le, 2 canales, 48 kHz | SUSPENDED |
+| 35 | `bmo_ec_source` | Captura filtrada para aplicaciones | float32le, 2 canales, 48 kHz | SUSPENDED |
+| 36 | `bmo_ec_sink` | Destino de reproducción del filtro | float32le, 2 canales, 48 kHz | SUSPENDED |
+| 36 (monitor) | `bmo_ec_sink.monitor` | Monitor de la salida virtual | float32le, 2 canales, 48 kHz | SUSPENDED |
+| 64 (monitor) | `alsa_output.pci-0000_00_1f.3.analog-stereo.monitor` | Monitor de la salida física | s32le, 2 canales, 48 kHz | SUSPENDED |
+
+### Rutas
+
+`pw-link -l` mostró ambos canales (FL y FR) entre el micrófono y el nodo 34, y entre el nodo 37 y la salida analógica. WirePlumber agrupó los nodos 34–37 en el filtro de cancelación de eco. La lista de flujos de aplicaciones estaba vacía.
+
+```text
+Entrada física → bmo_ec_capture (34) → cancelación de eco → bmo_ec_source (35)
+Ruta prevista de captura: bmo_ec_source → pulse → AudioBus → activación / grabación y STT / interrupciones
+
+Ruta prevista de salida: voz y efectos de Orión → pulse → bmo_ec_sink (36)
+bmo_ec_sink → referencia del cancelador y reproducción → bmo_ec_playback (37) → salida física
+```
+
+La configuración efectiva antes del arranque tiene `aec_enabled=true` y ambos dispositivos en `null`. Al encontrar la fuente virtual, `aplicar_aec` selecciona el dispositivo `pulse` y fija `PULSE_SOURCE=bmo_ec_source` y `PULSE_SINK=bmo_ec_sink` para el proceso. La plantilla del filtro usa WebRTC con `monitor.mode=false`. El formato de los nodos describe el servidor. La negociación del flujo de Orión se medirá en A02. [Configuración de arranque](../../core/config.py) · [Filtro](../../config/pipewire/bmo-echo-cancel.conf) · [Bus](../../audio/bus.py) · [Salida](../../audio/fast_tts.py)
+
+### Reproducción del inventario
+
+Ejecutar en la sesión de escritorio del usuario. Las tres utilidades estaban disponibles. Dentro del entorno aislado se denegó el acceso al socket, por lo que la medición se hizo con acceso autorizado a la sesión.
+
+```sh
+wpctl status -n
+pactl info
+pactl list short sources
+pactl list short sinks
+pw-link -l
+```
+
+Contrastar los asteriscos de WirePlumber con la fuente y el destino predeterminados de PulseAudio. Buscar los monitores por el sufijo `.monitor` y verificar los enlaces del filtro por nombre y canal.
+
+### Verificación y relevo
+
+- Revisión de partida — `9d6fa3cdbe40d4908ffd2ed9c8edf570cbfd3ca5`. Ya había modificaciones, eliminaciones y archivos nuevos. La preparación añadió PLAN.md, TAREAS.md y este relevo.
+- Pruebas específicas — `./venv/bin/python -m pytest tests/test_bus.py tests/test_cola_tts.py -q`: 14 aprobadas en la sesión local (3,81 s). Se interrumpió la ejecución aislada que seguía pendiente.
+- Suite de partida — `./venv/bin/python -m pytest tests -q` en el entorno aislado dio 729 aprobadas y dos fallos por permisos de sockets en control local y HTTPS. Repetida con acceso a la sesión, dio **731 aprobadas**, dos advertencias y cero omitidas en 27,91 s.
+- El inventario es de solo lectura. Para repetirlo basta con volver a consultar la sesión. Para retirar esta entrega se pueden revertir únicamente los tres documentos de seguimiento.
+- Siguiente tarea — **A02**. Registrar la frecuencia solicitada y negociada al abrir el bus, los tamaños de bloque, la latencia y la capacidad de cola, y comprobar el arranque sin micrófono.
+
+<details>
+<summary>Estado inicial de Git antes de crear el seguimiento</summary>
+
+```text
+ M .gitignore
+ M CLAUDE.md
+ M agent.py
+ M audio/__init__.py
+ M audio/barge_in.py
+ M audio/bus.py
+ M audio/cola_tts.py
+ M audio/fast_recorder.py
+ M audio/fast_tts.py
+ M audio/fast_wakeword.py
+ M audio/hablante.py
+ M audio/stt_nemotron.py
+ M audio/stt_parakeet.py
+D  audio/stt_whisper.py
+ M audio/transcripcion.py
+ M audio/wakeword_head.py
+ M benchmarks/benchmark_models.py
+ M benchmarks/benchmark_stt_corpus.py
+ M benchmarks/benchmark_tools.py
+D  benchmarks/benchmark_whisper.py
+ M benchmarks/calibrar_hablante.py
+ M benchmarks/entrenar_wakeword.py
+ M benchmarks/evaluar_wakeword.py
+D  benchmarks/exploratorio/wake_transcribir.py
+ M benchmarks/grabar_corpus.py
+ M benchmarks/grabar_wakeword.py
+ M benchmarks/metricas.py
+ M benchmarks/revisar_turnos.py
+D  benchmarks/tts_inteligibilidad.py
+D  benchmarks/tts_parecido.py
+D  benchmarks/vc_meanvc2.py
+ M benchmarks/wer_turnos.py
+ D cara/cliente.py
+ M cara/hyprland.conf
+ D cara/ventana.py
+ D cara/web/bmo.js
+ D cara/web/index.html
+ M check_tools.py
+ M config.json
+ M core/alucinaciones.py
+ D core/camara.py
+ M core/config.py
+ M core/corpus_turnos.py
+ M core/latency.py
+ M core/memoria_larga.py
+ D core/pantalla.py
+ M core/recordatorios.py
+ M core/turnos.py
+ M docs/superpowers/PENDIENTES.md
+ D "faces/capturing/capturing 01.png"
+ D "faces/error/error 01.png"
+ D "faces/idle/idle 01.png"
+ D "faces/listening/listen 01.png"
+ D "faces/listening/listen 02.png"
+ D "faces/speaking/speaking 01.png"
+ D "faces/speaking/speaking 02.png"
+ D "faces/speaking/speaking 03.png"
+ D "faces/thinking/thinking 01.png"
+ D "faces/thinking/thinking 02.png"
+ D "faces/thinking/thinking 03.png"
+ D "faces/thinking/thinking 04.png"
+ D "faces/warmup/warmup 01.png"
+ D gui/ventana_tk.py
+ M instalar.sh
+ M llm/client.py
+ M llm/contexto.py
+ M llm/opciones.py
+ M llm/prompts.py
+ M llm/stream_hablado.py
+ M requirements.txt
+ M scripts/descargar_modelos.sh
+ D sounds/ack_sounds/got_it.wav
+ D sounds/ack_sounds/okay.wav
+ D sounds/ack_sounds/on_it.wav
+ D sounds/greeting_sounds/hello_ready.wav
+ D sounds/greeting_sounds/online.wav
+ D sounds/greeting_sounds/systems_go.wav
+ D sounds/greeting_sounds/videogames.wav
+ D sounds/thinking_sounds/checking_banks.wav
+ D sounds/thinking_sounds/computing.wav
+ D sounds/thinking_sounds/let_me_think.wav
+ D sounds/thinking_sounds/one_second.wav
+ D sounds/thinking_sounds/processing.wav
+ M start_agent.sh
+ M tests/test_agent.py
+ M tests/test_alucinaciones.py
+ M tests/test_barge_in.py
+ M tests/test_bus.py
+ M tests/test_busqueda.py
+ D tests/test_camara.py
+ D tests/test_cara.py
+ M tests/test_charla.py
+ M tests/test_cola_tts.py
+ M tests/test_control_tv.py
+ M tests/test_entrenar_wakeword.py
+ M tests/test_evaluar_wakeword.py
+D  tests/test_examen_voz.py
+D  tests/test_extraer_bmo.py
+ M tests/test_grabar_corpus.py
+ M tests/test_memoria_larga.py
+ M tests/test_recordatorios.py
+ M tests/test_resultados.py
+ M tests/test_stream_hablado.py
+ M tests/test_system_tools.py
+ M tests/test_transcripcion.py
+ M tests/test_turnos.py
+ M tests/test_vad.py
+ M tests/test_varios.py
+ D tests/test_ventana_bmo.py
+D  tests/test_voz_bmo.py
+ M tests/test_wakeword_feeder.py
+ M tests/test_wakeword_head.py
+ M tools/__init__.py
+ M tools/apps.py
+ M tools/charla.py
+ M tools/decorator.py
+ M tools/mis_tools/control_tv.py
+ M tools/recordatorios.py
+ M tools/registry.py
+ M tools/resultados.py
+ M tools/system_tools.py
+ D tools/ventana_bmo.py
+ D tools/vision.py
+ M tools/web_search.py
+ D voices/bmo-custom.onnx
+ D voices/bmo-custom.onnx.json
+D  voz_bmo/README.md
+D  voz_bmo/autorevisar.py
+D  voz_bmo/calidad.py
+D  voz_bmo/ciclo.sh
+D  voz_bmo/empaquetar_kaggle.sh
+D  voz_bmo/entrenar_colab.ipynb
+D  voz_bmo/entrenar_kaggle.ipynb
+D  voz_bmo/examen.py
+D  voz_bmo/examen_frases.txt
+D  voz_bmo/examen_metricas.py
+D  voz_bmo/exportar.py
+D  voz_bmo/extraer_bmo.py
+D  voz_bmo/heredar_revision.py
+D  voz_bmo/kaggle.sh
+D  voz_bmo/preparar.py
+D  voz_bmo/revisar.py
+D  voz_bmo/separar_kaggle.ipynb
+D  voz_bmo/separar_voz.py
+D  voz_bmo/sinteticas/__init__.py
+D  voz_bmo/sinteticas/comparar.py
+D  voz_bmo/sinteticas/escuchar.sh
+D  voz_bmo/sinteticas/frases.py
+D  voz_bmo/sinteticas/frases.txt
+D  voz_bmo/sinteticas/generar.py
+D  voz_bmo/sinteticas/qwen.py
+D  voz_bmo/sinteticas/referencia.py
+?? .claude/
+?? .codebuddy/
+?? .cursorrules
+?? .gemini/
+?? .github/
+?? .kiro/
+?? .mcp.json
+?? .qoder/
+?? .vscode/
+?? .windsurfrules
+?? AGENTS.md
+?? CODEBUDDY.md
+?? GEMINI.md
+?? ORION-2.0-GUIA-DE-IMPLEMENTACION.md
+?? QODER.md
+?? audio/ding_dong.py
+?? audio/oyente_cola.py
+?? audio/tts_phonon.py
+?? benchmarks/benchmark_arranque_llm.py
+?? benchmarks/benchmark_charla.py
+?? benchmarks/benchmark_eleccion_tools.py
+?? benchmarks/benchmark_memoria.py
+?? benchmarks/benchmark_resumen.py
+?? benchmarks/benchmark_router.py
+?? benchmarks/cola_nemotron.py
+?? benchmarks/contraste_voz.py
+?? benchmarks/corpus/charla_contexto.txt
+?? benchmarks/corpus/orion.tsv
+?? benchmarks/corpus/orion_reserva.tsv
+?? benchmarks/culebrita/
+?? benchmarks/interfaz_orion.cjs
+?? benchmarks/interfaz_orion.py
+?? benchmarks/memoria_es.py
+?? benchmarks/perfil_orion.py
+?? benchmarks/pila_orion.py
+?? benchmarks/probar_orion.py
+?? benchmarks/results/charla.md
+?? benchmarks/results/charla_ciega.md
+?? benchmarks/results/charla_clave.json
+?? benchmarks/results/eleccion_tools.md
+?? benchmarks/results/llm_cache_disco.md
+?? benchmarks/results/memoria.md
+?? benchmarks/results/resumen.md
+?? benchmarks/results/resumen_gpu.md
+?? benchmarks/results/router.md
+?? benchmarks/results/wakeword_oriel.md
+?? benchmarks/router_orion.py
+?? benchmarks/sesion_orion.py
+?? core/animo.py
+?? core/bitacora.py
+?? core/estilo.py
+?? core/google_lectura.py
+?? core/memoria_auto.py
+?? core/numeros_habla.py
+?? core/permisos.py
+?? core/recursos.py
+?? core/servidor_casa.py
+?? core/trabajador.py
+?? core/trabajos.py
+?? docs/orion-progreso.md
+?? docs/orion-servidor.md
+?? docs/orion-uso.md
+?? gui/vista_consola.py
+?? llm/llamacpp.py
+?? llm/router.py
+?? llm/router_fg.py
+?? opencode.jsonc
+?? orion-plan-para-gpt-astra.md
+?? remoto/
+?? router_bmo/
+?? scripts/certificado_tailscale.py
+?? scripts/comprobar_casa.py
+?? scripts/demo_orion.py
+?? scripts/servidor/
+?? scripts/vincular_google.py
+?? sounds/ack_sounds/tono.wav
+?? tests/datos/
+?? tests/test_animo.py
+?? tests/test_benchmarks_orion.py
+?? tests/test_cerrar_estado_pc.py
+?? tests/test_control.py
+?? tests/test_correcciones_router.py
+?? tests/test_culebrita.py
+?? tests/test_ding_dong.py
+?? tests/test_encargar.py
+?? tests/test_estilo.py
+?? tests/test_google_lectura.py
+?? tests/test_llamacpp.py
+?? tests/test_memoria_auto.py
+?? tests/test_numeros_habla.py
+?? tests/test_oyente_cola.py
+?? tests/test_permisos_orion.py
+?? tests/test_remoto.py
+?? tests/test_router.py
+?? tests/test_servidor_casa.py
+?? tests/test_trabajos_orion.py
+?? tests/test_tts_phonon.py
+?? tests/test_youtube_tv.py
+?? tools/agenda_google.py
+?? tools/casa.py
+?? tools/cerrar.py
+?? tools/culebrita.py
+?? tools/encargar.py
+?? tools/estado_pc.py
+?? tools/multimedia.py
+?? tools/paginas.py
+?? ui/
+```
+
+</details>
+
+## A02 — Diagnóstico del bus al arrancar
+
+Completada el 15 de diciembre de 2026 a las 20:33 (Bogotá), con el inventario A01 como referencia. Un arranque real con `./start_agent.sh` y el perfil de audio vigente produjo el diagnóstico en `logs/bmo-20261215-203233.log`, bajo el prefijo `[AudioBus]`.
+
+| Medición | Resultado al abrir el micrófono |
+|---|---|
+| Frecuencia solicitada / informada por PortAudio | 16 000 / 16 000 Hz |
+| Bloque solicitado / informado por el stream | 512 / 512 muestras mono (32 ms) |
+| Latencia de entrada estimada por PortAudio | 64,00 ms |
+| Formato entregado a los consumidores | 512 muestras por frame a 16 000 Hz |
+| Capacidad de la cola de entrada | 200 bloques (6,4 s a este ritmo) |
+| Capacidad del anillo de historial | 312 frames (9,984 s) |
+
+Las capacidades indican cuánto audio cabe. La ocupación instantánea, la latencia acústica extremo a extremo y la frecuencia física exacta quedan sin medir. Los 48 kHz de A01 corresponden a los nodos de PipeWire. El diagnóstico de A02 lee los parámetros del stream de la aplicación.
+
+- Cambio — `audio/bus.py` emite el diagnóstico una vez al abrir el stream, fuera del callback. Si la apertura falla, indica el motivo. Las claves de configuración y las capacidades del bus conservan sus valores.
+- Pruebas — `./venv/bin/python -m pytest tests/test_bus.py -q`: 7 aprobadas, incluidos parámetros distintos de los solicitados, propiedades desconocidas y apertura fallida con micrófono simulado. Suite completa: 733 aprobadas, dos advertencias y cero omitidas en 21,05 s. Línea base A01: 731 aprobadas.
+- Reversión — retirar la impresión de arranque, el ajuste del mensaje de error y la prueba parametrizada de A02, preservando los cambios anteriores en ambos archivos.
+- Siguiente tarea — A03. Inyectar por separado un desbordamiento reportado por PortAudio y una cola de entrada llena, y distinguir esas pérdidas de los descartes de cada suscriptor.
+
+## A03 — Pérdidas de audio
+
+15 de diciembre de 2026. Con A02 verificada, se instrumentó el bus de captura. Los valores se acumulan durante la vida de cada instancia de AudioBus y el cierre normal emite los tres totales en una sola línea.
+
+| Contador | Unidad y alcance |
+|---|---|
+| `bus.desbordamientos_entrada` | Callbacks en los que PortAudio indicó `input_overflow`. El controlador no especifica cuántas muestras se perdieron. |
+| `bus.bloques_entrada_descartados` | Bloques nuevos que no cupieron en la cola de entrada. |
+| `cola.descartados` | Frames antiguos retirados de esa suscripción para entregar un frame nuevo. |
+| `bus.descartados` | Total de frames retirados de todas las suscripciones, incluidas las ya cerradas. |
+
+**Prueba simulada.** Antes del cambio fallaron los cinco casos nuevos. Después pasaron las 15 pruebas de bus e interrupciones. Suite completa: 738 aprobadas, cero omitidas y dos advertencias en 20,72 s (línea base A02: 733 aprobadas). Se comprobó cada combinación de desbordamiento y cola llena, la copia íntegra de las muestras y la conservación de los bloques que ya estaban en cola. Con dos suscripciones y tres frames publicados, la lenta descartó dos y la rápida recibió los tres intactos. El callback actualiza contadores en memoria y conserva la política de entrega.
+
+**Prueba física.** Un arranque de `./start_agent.sh` limitado a 30 s, incluido el tiempo de inicialización, abrió el micrófono a 16 kHz y emitió el resumen durante el cierre. Resultado en `logs/bmo-20261215-203946.log`: 0 avisos de desbordamiento, 0 bloques de entrada descartados y 0 frames descartados en suscripciones. La prueba de estabilidad prolongada corresponde a A12.
+
+**Reversión.** Los cambios de A03 están en `audio/bus.py` y al final de `tests/test_bus.py`. Al retirarlos, conservar los de A02 y el trabajo anterior. Siguiente tarea elegible: A04, reproducir el fallo ALSA por operación.
+
+## A04 — Reproducción del fallo ALSA
+
+15 de diciembre, 20:47 (Bogotá). Los registros de sesiones anteriores incluían `alsa_snd_pcm_poll_descriptors_revents` y `self->capture.ready || self->playback.ready` en `pa_linux_alsa.c`. Dos archivos de sesión habían llegado a 4,4 y 3,7 GiB. Otro registro contenía un `snd_pcm_recover: underrun occurred`. Son firmas distintas.
+
+Se hicieron tres ciclos con el filtro de eco de A01. En cada uno se abrió el micrófono mediante AudioBus y la salida mediante `audio.fast_tts.abridor_de_salida`. Se escribió medio segundo de seno de 330 Hz a 16 kHz (amplitud 100 en int16). Con `pactl move-sink-input` se movió exclusivamente el flujo de salida del proceso de prueba a la salida analógica y de vuelta a `bmo_ec_sink`, reproduciendo el tono después de cada traslado. Se drenó y cerró la salida y se detuvo el bus de entrada. El destino predeterminado del escritorio se conservó.
+
+| Ciclo | Abrir | Reproducir | Trasladar a física / volver | Cerrar salida / captura | Errores ALSA |
+|---|---|---|---|---|---:|
+| 1 | 20:47:27.102 | 27.174 | 27.634 / 28.130 | 28.631 / 28.632 | 0 |
+| 2 | 20:47:28.685 | 28.753 | 29.217 / 29.714 | 30.215 / 30.216 | 0 |
+| 3 | 20:47:30.265 | 30.335 | 30.798 / 31.292 | 31.794 / 31.794 | 0 |
+
+Las horas abreviadas indican segundos dentro de las 20:47. Se capturaron stdout y stderr juntos. Los tres cierres informaron cero en cada contador A03. El fallo histórico queda sin reproducir con esta secuencia.
+
+## A05 — Límite de registros
+
+El lanzador pasa la salida combinada de Orión por `core.registro_sesion`. Se conserva el primer mensaje ALSA de cada causa y se resumen las repeticiones al recibir datos tras cinco segundos o al llegar a EOF. Se mantiene visible cada causa distinta. El archivo activo rota a 4 MiB y conserva dos segmentos previos (12 MiB por flujo). Las sesiones y los procesos de inferencia nuevos reciben rutas propias. El límite se aplica a los registros de consola de Orión, Ollama iniciado por el lanzador y los servidores llama.cpp iniciados por Orión. Los históricos se conservan.
+
+Se inyectaron 1.000 pares de errores ALSA intercalados y un fallo distinto. Aparecieron ambas causas, 999 repeticiones de cada una y el fallo distinto. Otra prueba escribió una línea de 25.003 bytes con límite de 1.000 bytes y verificó tamaño, rotación y salida completa a consola. Arranque real mediante `./start_agent.sh`, apertura del bus y cierre ordenado verificados en `logs/bmo-20261215-204831-28109.log`. El backend efectivo en este equipo fue llama.cpp. La rama de arranque de Ollama se comprobó sintácticamente.
+
+## A06 — Ruido durante reproducción
+
+Ejecutar `./venv/bin/python -m benchmarks.ruido_orion` desde la raíz con Orión cerrado. La prueba abrió Orión después de la primera tanda y lo cerró al terminar. Se midieron tres reproducciones de la misma pista de 8 s a 48 kHz, con ocho tonos de 440 Hz, amplitud 0,10, medio segundo de tono y medio de pausa. Salida analógica de A01 al 40 %, sin silencio y con el flujo de prueba al 100 %. Se capturó su monitor digital en memoria. En espera estaba activo el detector de voz. Para la carga se usó el mismo agente con inferencia local repetida sobre una frase sintética (ocho llamadas completadas). La precarga del modelo de charla terminó al inicio de la tanda en espera.
+
+| Condición | RMS en pausas | Pico en pausas | Pico de la pista | Caídas / 8 s | Caídas/min |
+|---|---:|---:|---:|---:|---:|
+| Orión cerrado | 0 | 0 | 0,100 | 0 | 0 |
+| Orión en espera | 0 | 0 | 0,100 | 0 | 0 |
+| Orión bajo carga | 0,02185 | 0,100 | 0,100 | 3 | 22,5 |
+
+Amplitudes en unidades digitales de escala completa. El análisis alinea la envolvente de cada captura con la referencia. Mide RMS y pico dentro de las pausas previstas y cuenta caídas contiguas de al menos una ventana de 10 ms por debajo del 10 % del RMS mediano en el interior de los tonos. La tasa por minuto es una normalización de ocho segundos. Un desplazamiento temporal de la reproducción también puede dejar señal dentro de una pausa prevista.
+
+**Escucha física.** En la última tanda, bajo carga, la persona que escuchaba informó de dos episodios de estática tras dos pitidos. Las dos primeras tandas carecen de valoración auditiva explícita. Los contadores A03 de la captura del micrófono dieron cero en espera y bajo carga. Con una tanda por condición y sin sincronización de las observaciones humanas, la comparación documenta el síntoma y deja abierta su causa.
+
+Pruebas del análisis: una señal desplazada con un corte de 50 ms produce exactamente un evento, las pausas normales quedan excluidas y una captura sin tono se rechaza. Para revertir A04–A06 se pueden retirar el ensayo, las pruebas, el escritor de registros y sus conexiones al lanzador y llama.cpp. La prueba de ruido no cambia la configuración de audio. Siguiente tarea elegible: A07, repetir A06 variando únicamente la cancelación de eco.
+
+Validación de la entrega A04–A06: `./venv/bin/python -m pytest tests -q` dio 742 aprobadas, dos advertencias y cero omitidas en 19,58 s (línea base A03: 738 aprobadas). `bash -n start_agent.sh` y `git diff --check` pasaron.
+
+## A07 — Captura con y sin cancelación de eco
+
+15 de diciembre de 2026, 21:44–21:46 (Bogotá). Se repitió A06 con la misma pista de 8 s (ocho tonos de 440 Hz, amplitud 0,10), la misma salida analógica, el mismo flujo `pacat` al 100 % y la misma captura de su monitor; solo cambió la cancelación de eco. Se hicieron dos pasadas consecutivas: con `aec_enabled=true` (Orión abre `pulse` con `PULSE_SOURCE=bmo_ec_source`) y con `aec_enabled=false` (Orión usa los dispositivos predeterminados). El volumen del destino se fijó en 40 % antes de ambas pasadas y se restauró al 95 % que tenía al terminar. El usuario pausó el audio de Chrome para que no contaminara las pausas; el flujo de Chrome ya no aparecía durante las pasadas.
+
+| Condición | AEC | RMS en pausas | Pico en pausas | Pico de la pista | Caídas / 8 s | Caídas/min | Inferencias locales |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Orión cerrado | encendida | 0 | 0 | 0,100 | 0 | 0 | — |
+| Orión en espera | encendida | 0 | 0 | 0,100 | 0 | 0 | — |
+| Orión bajo carga | encendida | 0 | 0 | 0,100 | 0 | 0 | 9 |
+| Orión cerrado | apagada | 0 | 0 | 0,100 | 0 | 0 | — |
+| Orión en espera | apagada | 0 | 0 | 0,100 | 0 | 0 | — |
+| Orión bajo carga | apagada | 0 | 0 | 0,100 | 0 | 0 | 3 |
+
+En las seis pasadas el monitor de salida no mostró caídas ni ruido en las pausas; los contadores del bus fueron `[0 0 0]` en espera y bajo carga con ambas configuraciones y el cierre no informó desbordamientos ni descartes. Las cargas usaron el mismo `llama-server` local con la frase «Enumera los meses en español»; el número de inferencias completadas difiere (9 frente a 3) y no se controló el instante de arranque del modelo de charla en segundo plano, así que la carga no fue idéntica en número de repeticiones. Es una pasada por condición y por configuración (n = 1). La escucha humana fue parcial y no aportó un reporte concluyente de estática.
+
+**Resultado.** Con estas condiciones, la cancelación de eco no introdujo estática ni caídas medibles en la salida: las métricas de A07 con AEC encendida y apagada fueron idénticas y nulas. La estática observada en A06 bajo carga (3 caídas, 22,5/min y RMS 0,02185 en pausas) no se reprodujo en ninguna de las dos configuraciones de A07; estos datos no permiten atribuirla a AEC. Queda pendiente repetir con más muestras y escucha completa si se quiere estimar su frecuencia.
+
+**Cambios de apoyo.** Para repetir A06 sin tocar `config.json`, `benchmarks/ruido_orion.py` acepta `--sin-aec`: una copia de la configuración apaga solo `aec_enabled` en el proceso de la prueba. Las esperas de captura antes y después de la pista se ampliaron de 0,6/0,35 s a 1,5/1,0 s para evitar capturas incompletas cuando el equipo está cargado; el error de captura incompleta ahora incluye el número de muestras. `tests/test_ruido_orion.py` comprueba que el cambio de configuración solo apague AEC en una copia. La configuración inicial se devolvió: `config.json` sigue con `aec_enabled=true` y no se modificó `config.local.json`.
+
+**Incidencia de registros.** En un intento previo, con Chrome reproduciendo audio, PortAudio/ALSA emitió una ráfaga de `Expression 'self->capture.ready || self->playback.ready' failed` y la prueba quedó detenida; el registro directo en `/tmp` creció más de 9 GiB, se detuvo el proceso y se eliminó el archivo. Las pasadas válidas se ejecutaron con la salida acotada por `core.registro_sesion` y no generaron resúmenes `[ALSA]`. Es la misma firma que investigó A04, ahora observada sin correlación de operación; se deja constancia para no atribuirla a AEC sin más evidencia.
+
+**Pruebas y reversión.** `./venv/bin/python -m pytest tests/test_ruido_orion.py -q`: 3 aprobadas. Suite completa: 743 aprobadas, dos advertencias y cero omitidas en 22,76 s (línea base A06: 742 aprobadas). `git diff --check` sin errores. Para revertir A07 basta retirar `--sin-aec`, `config_con_aec`, las esperas ampliadas y la prueba nueva, conservando el resto de A06; las mediciones no cambiaron la configuración de audio del equipo. Siguiente tarea elegible: A08, comparar la misma señal a 48 kHz y remuestreada a 16 kHz verificando duración, continuidad entre bloques y carga.
+
+## A08 — Captura a 48 kHz frente a conversión a 16 kHz
+
+15 de diciembre de 2026, 21:53–21:56 (Bogotá). Se comparó la misma señal analítica (440 Hz a 0,3; 1000 Hz a 0,2; 3000 Hz a 0,1) en dos rutas del bus: bloques nativos de 1536 muestras a 48 kHz que el bus remuestrea con `AudioBus._remuestrear` (`resample_poly` por bloque) frente a bloques de 512 muestras ya a 16 kHz sin remuestreo en el bus (conversión realizada fuera, por PipeWire/Pulse). Reproducción: `./venv/bin/python -m benchmarks.remuestreo_orion --loopback`.
+
+| Prueba sin micrófono (8 s) | 16 kHz directo | 48 kHz + remuestreo del bus |
+|---|---:|---:|
+| Muestras publicadas | 128 000 | 128 000 |
+| Duración | 8,0 s | 8,0 s |
+| SNR contra la señal de 16 kHz | error nulo | 37,63 dB |
+| Error máximo | 0 | 0,1188 |
+| Error RMS en bordes de frame | 0 | 0,02617 |
+| Error RMS fuera de bordes | 0 | 0,000297 |
+| Salto máximo en borde de frame | 0,2205 | 0,3157 (señal ideal: 0,2205) |
+| CPU del bus para 8 s, una medida | 0,45 ms | 21,2 ms |
+
+**Loopback real.** Con un sumidero nulo temporal de PipeWire (`module-null-sink`, cargado y descargado por la prueba) se reprodujo la señal de 8 s con 0,512 s de silencio a cada lado y se capturó su monitor: a 48 kHz nativo y a 16 kHz convertido por PipeWire.
+
+| Prueba de loopback (9,024 s) | 48 kHz nativo | 16 kHz convertido | Captura 48 kHz + remuestreo del bus |
+|---|---:|---:|---:|
+| Muestras | 433 152 | 144 384 | 144 384 |
+| Duración | 9,024 s | 9,024 s | 9,024 s |
+| SNR contra la referencia | error nulo | 66,55 dB | 37,63 dB |
+| Error máximo | 0 | 0,02801 | 0,1188 |
+| Salto máximo en borde de frame | 0,0816 (1536) | 0,2205 (512) | 0,3157 (512) |
+| Error RMS en bordes | 0 | 0,000881 | 0,02464 |
+| Error RMS fuera de bordes | 0 | 0,000012 | 0,000272 |
+
+En este equipo `sounddevice.check_input_settings` acepta 16 000 y 48 000 Hz en el dispositivo `pulse` con `PULSE_SOURCE=bmo_ec_source`; `AudioBus._elegir_tasa` elige 16 000 Hz (A02 midió efectivos 16 000 Hz) y deja `input_sample_rate=44100` solo como preferencia de respaldo si 16 kHz no estuviera soportado.
+
+**Decisión.** Se conserva la configuración actual: capturar en la tasa de 16 kHz negociada con PipeWire/Pulse y no forzar 48 kHz con el remuestreo por bloques del bus. La ruta de 16 kHz tuvo duración exacta, error nulo en el bus y 66,55 dB de SNR en la conversión real de PipeWire, sin saltos en bordes de frame; la ruta de 48 kHz del bus introdujo artefactos en cada borde de bloque (37,63 dB) y unas 47 veces más CPU de remuestreo, aunque ambas cargas son pequeñas. No se modificó código de producción ni la configuración. Si en otro dispositivo faltara 16 kHz, el remuestreo por bloques del bus es el camino de respaldo y arrastra esa limitación; queda documentado por si se quiere hacer continuo en otra tarea.
+
+**Archivos y reversión.** Se añadieron `benchmarks/remuestreo_orion.py` (comparación sintética y loopback opcional; el sumidero temporal se descarga siempre) y `tests/test_remuestreo_orion.py`. Para revertir A08 se retiran esos dos archivos; no se tocaron `config.json`, `config.local.json` ni el audio del usuario. Pruebas: `./venv/bin/python -m pytest tests/test_remuestreo_orion.py -q`: 2 aprobadas. Suite completa: 745 aprobadas, dos advertencias y cero omitidas en 20,19 s (línea base A07: 743 aprobadas). `git diff --check` sin errores. Siguiente tarea elegible: A09, contrastar la referencia de reproducción del sistema (monitor frente a salida física) midiendo eco residual con música y vídeo y conservando voz cercana.
+
+## D01 — Reproducir altas incorrectas de la última sesión
+
+15 de diciembre de 2026, 22:10 (Bogotá). En `logs/bmo-20261215-124501.log` hay tres altas incorrectas de la última sesión, todas por la ruta del router (`[ROUTER] crear_recordatorio`):
+
+| Evidencia | Frase oída (anonimizada) | Resultado registrado |
+|---|---|---|
+| Línea 257 | «Voy a hacer algo, voy a conseguir la prueba gratuita de tres meses de un servicio de música» | `crear_recordatorio`; guarda un pendiente que el usuario no pidió |
+| Línea 1397 | «creado por quién» | `crear_recordatorio`; guarda la pregunta como pendiente |
+| Línea 2585 | «Orión, por favor, ciérrate» | `crear_recordatorio`; guarda la orden de cierre como pendiente |
+
+La marca del servicio de música se sustituyó por «un servicio de música»; las otras dos frases no contienen datos personales. Las tres se reprodujeron contra un `Almacen` temporal y se confirmó que `validar_propuesta` acepta la propuesta del router y que `handle_crear` guarda exactamente un registro en cada caso. Las pruebas se añadieron al final de `tests/test_recordatorios.py` (`test_d01_reproduce_alta_incorrecta_de_la_ultima_sesion`, parametrizada con las tres frases). Es una reproducción con evidencia real local, no una prueba sintética inventada; la única alteración fue la anonimización indicada.
+
+- Comandos — `./venv/bin/python -m pytest tests/test_recordatorios.py -q`: 62 aprobadas. Suite completa: 748 aprobadas, dos advertencias y cero omitidas en 22,72 s (línea base A08: 745 aprobadas, más las 3 pruebas nuevas). `git diff --check` sin errores.
+- Archivos — solo pruebas; no se cambió el comportamiento de producción en esta tarea.
+- Aceptación — tres creaciones incorrectas reproducidas con almacén temporal.
+- Reversión — retirar el bloque D01 al final de `tests/test_recordatorios.py`.
+- Riesgo — las pruebas describen el comportamiento defectuoso a propósito; D02 las convierte en regresión de rechazo.
+- Siguiente tarea elegible — D02, exigir intención afirmativa antes de escribir desde cualquier ruta.
+
+## D02 — Exigir intención antes de crear recordatorios
+
+15 de diciembre de 2026, 22:12 (Bogotá). La causa de las altas incorrectas de D01 era que ni el router ni el handler comprobaban que la frase pidiera crear un recordatorio: `tiene_evidencia("crear_recordatorio", …)` no tiene vocabulario propio (sus frases son regex) y el handler escribía cualquier texto recibido. Se añadió una guarda de intención en `core/recordatorios.pide_recordatorio(texto)` y se aplicó antes de escribir y antes de activar la herramienta en las tres rutas:
+
+- **Atajo** (`tools/registry.match_shortcut`): si la herramienta candidata es `crear_recordatorio`, se exige intención; una cita o negación no activa el atajo.
+- **Router y LLM** (`tools/registry.validar_propuesta`): `crear_recordatorio` devuelve `None` sin intención, así que el router no lo elige y, si el LLM lo propone, cae a conversación sin ejecutar.
+- **Handler** (`tools/recordatorios.handle_crear`): defensa final para llamadas directas; devuelve `SAY::No anoté nada.` y no toca el `Almacen`.
+
+La guarda reconoce las peticiones afirmativas existentes (`recuérdame`, `recuérdanos`, `no me dejes olvidar`, `anota`/`apunta`, `pon`/`ponga`/`agrega`/`crea`/`programa un recordatorio`, `agrega … a mis pendientes`, `recuerda que` con expresión de tiempo y `necesito que me recuerdes`). Rechaza negaciones explícitas, texto entre comillas y habla reportada (`dijo`, `pregunta`, `escribió`…). Para `necesito que me recuerdes` se amplió también `_PEDIDO` del intérprete para que el texto guardado no conserve la fórmula de petición.
+
+**Pruebas.** Las tres frases de D01 ya no pasan `validar_propuesta`, no activan `match_shortcut` y no crean nada en `handle_crear`. Se añadieron casos de cita con comillas angulares, rectas y habla reportada sin comillas; negaciones explícitas («No quiero que me recuerdes…», «No me pongas un recordatorio…»); una petición válida activada por atajo, aceptada por el router y que crea exactamente un registro («Recuérdame mañana a las 9 comprar leche»); y una petición con «necesito que me recuerdes», que guarda «comprar leche». `./venv/bin/python -m pytest tests/test_recordatorios.py -q`: 66 aprobadas.
+
+**Suite completa y entorno.** La primera pasada completa dio 751 aprobadas y un fallo en `tests/test_turn.py::test_latencia_con_8_segundos` (107,4 ms frente a un límite de 100 ms), con carga del equipo 8,69 mientras el servidor MCP de code-review-graph seguía indexando el directorio personal por una llamada previa sin `repo_root`. En aislamiento, `tests/test_turn.py` pasó (2 aprobadas en 1,83 s); con la indexación pausada, la suite completa pasó: **752 aprobadas, dos advertencias y cero omitidas en 27,84 s**. `git diff --check` sin errores. No se modificó el umbral de la prueba ni código de Smart Turn.
+
+**Archivos y reversión.** `core/recordatorios.py` (guarda y ampliación de `_PEDIDO`), `tools/recordatorios.py` (guarda del handler), `tools/registry.py` (guardas en atajo y validación de propuestas) y `tests/test_recordatorios.py`. Para revertir D02 se retiran las guardas y las pruebas D02, conservando D01 y el resto del trabajo. Siguiente tarea elegible: D03, separar avisado de completado.
+
+## D03 — Separar avisado y completado
+
+15 de diciembre de 2026, 22:14 (Bogotá). El `Vigilante._decir` marcaba `avisado=True` y `hecho=True` en la misma escritura, así que un aviso daba por terminada la tarea sin que el usuario lo pidiera. Se separaron los estados:
+
+- `_decir` ahora guarda solo `avisado=True`; nunca toca `hecho`.
+- Para no repetir el aviso mientras la tarea sigue pendiente, los disparadores `al_volver`, `app` y `al_hablar` exigen `not r.avisado`; el disparador por hora ya lo exigía. El «cuando vuelva a hablar» lo comprueba ahora también `usuario_hablo`.
+- `Almacen.activos()` sigue devolviendo todo lo que no está `hecho`, de modo que el recordatorio avisado permanece en el almacén y sobrevive a una recarga. Solo `handle_completar` (o quitar) escriben `hecho=True`.
+
+**Evidencia.** Se emitieron dos avisos con dos recordatorios vencidos: ambos quedaron `avisado=True` y `hecho=False`, se recargaron desde disco y un segundo `revisar()` no repitió ninguno. Al completar explícitamente uno, el otro siguió activo. También se comprobó que `al_volver` y `usuario_hablo` avisan una sola vez sin completar la tarea. `./venv/bin/python -m pytest tests/test_recordatorios.py -q`: 69 aprobadas. Suite completa: **755 aprobadas, dos advertencias y cero omitidas en 35,06 s**; `git diff --check` sin errores. Las pruebas de latencia de Smart Turn pasaron en esta pasada.
+
+**Archivos y reversión.** Solo `tools/recordatorios.py` y `tests/test_recordatorios.py`. Para revertir D03 se retira `hecho=True` de `_decir`, se quitan las condiciones `not r.avisado` añadidas y las tres pruebas D03. Siguiente tarea elegible: D04, mantener visibles los vencidos en las consultas pendientes.
+
+## D04 — Mantener visibles los vencidos
+
+15 de diciembre de 2026, 22:16 (Bogotá). Con D03 el aviso dejaba el recordatorio activo, pero `handle_listar`, `_para_quitar`, `handle_quitar` y `Vigilante.resumen` seguían filtrando `not r.avisado`: el vencido desaparecía de las consultas. Se quitó ese filtro en los cuatro puntos y se añadió a la consulta «¿qué tengo hoy?» un bloque `Tienes atrasado: …` para los activos cuya fecha es anterior a hoy. El listado general, el semanal, el resumen y la fuente numerada de «quitar recordatorios» usan ahora todos los activos, es decir, todos los no completados.
+
+**Evidencia.** Se crearon un pendiente sin fecha y un recordatorio que venció y fue avisado el día anterior. Al avanzar el reloj al día siguiente y recargar el `Almacen` desde disco, ambos seguían activos; el listado general mostró los dos, «¿qué tengo hoy?» mostró el vencido en «Tienes atrasado» y el pendiente en «Y de pendientes», y el resumen del día del aviso siguió incluyendo el aviso. Al completar explícitamente el vencido, la recarga posterior lo excluyó y conservó el pendiente. También se comprobó que un aviso vencido se puede quitar por nombre. `./venv/bin/python -m pytest tests/test_recordatorios.py -q`: 71 aprobadas. Suite completa: **757 aprobadas, dos advertencias y cero omitidas en 22,74 s**; `git diff --check` sin errores.
+
+**Archivos y reversión.** Solo `tools/recordatorios.py` y `tests/test_recordatorios.py`. Para revertir D04 se restauran los filtros `not r.avisado` y se retira el bloque de atrasados y las dos pruebas D04. Siguiente tarea elegible: D05, mover el disparador «cuando vuelva a hablar» al turno aceptado.
+
+## D05 — Mover usuario_hablo al turno aceptado
+
+15 de diciembre de 2026, 22:18 (Bogotá). Se rastreó `recordatorios.usuario_hablo()` en `agent.py`: se llamaba al entrar a `_procesar_disparo`, antes de grabar, transcribir o pasar la puerta de voz. Así, un wake word sin voz, una voz rechazada o un eco podían disparar los recordatorios «la próxima vez que hable contigo». Se movió la llamada después de que el turno tiene audio, pasa la puerta de voz (cuando aplica), trae transcripción útil que no es basura y, en charla, supera `_aceptar_en_charla`. Queda antes de guardar el turno y de procesar el texto por los manejadores de chat; se ejecuta una vez por audio aceptado, aunque el modo charla procese luego varios textos en cola. `avisos.empezar_turno()` sigue al inicio del turno para que los avisos queden retenidos hasta que este termine.
+
+**Evidencia.** Con dobles de grabación, transcripción y filtros se probaron cinco rutas: silencio (sin audio), rechazo de la puerta de voz, eco rechazado por el filtro de charla, transcripción basura y voz válida. `usuario_hablo` se llamó 0 veces en las cuatro primeras y exactamente 1 en la última, donde el texto válido siguió al procesamiento normal. En el rechazo se comprobó además `descartar_oyente()`. `./venv/bin/python -m pytest tests/test_agent.py tests/test_recordatorios.py -q`: 94 aprobadas. Suite completa: **758 aprobadas, dos advertencias y cero omitidas en 25,78 s**; `git diff --check` sin errores. No se cambió el filtro de eco ni la lógica de grabación; solo el momento del disparador.
+
+**Archivos y reversión.** `agent.py` y `tests/test_agent.py`. Para revertir D05 se devuelve la llamada al inicio de `_procesar_disparo` y se retira la prueba D05. Siguiente tarea elegible: D06, conservar tema y periodo de la agenda en la sesión.
+
+## D06 — Conservar tema y periodo de la agenda
+
+15 de diciembre de 2026, 22:22 (Bogotá). Evidencia local: en `logs/bmo-20261215-124501.log`, tras «Qué recordatorios tengo» (línea 741) el usuario dijo «Seguro» y luego «Para mañana» (línea 772); ese seguimiento terminó en `clima` (línea 794) en vez de consultar la agenda. Se añadió un contexto de agenda por sesión, guardado en el agente como `contexto_agenda = {"tema": "agenda", "periodo": …}`:
+
+- `handle_listar` guarda el tema y el periodo de cada consulta de agenda (`hoy`, `manana`, `semana` o `todo`).
+- `chat_and_respond` conserva el contexto solo si el turno es un seguimiento breve (`¿Y mañana?`, `para mañana`, `¿Y esta semana?`, `¿Y pendientes?`) o una interjección de reconocimiento (`seguro`, `sí`, `ok`…), siempre que no haya una pregunta o confirmación pendiente. Cualquier otro turno lo borra.
+- `_turno_agenda_seguimiento` se ejecuta antes de los manejadores de router y LLM, y llama a `listar_recordatorios` con la consulta canónica del nuevo periodo. Solo lee; nunca crea recordatorios.
+
+**Evidencia.** En una prueba de agente con almacén temporal se crearon un pendiente y un recordatorio para mañana, se consultó «¿Qué tengo pendiente?», pasó una interjección «Seguro» y luego «¿Y mañana?»: el contexto pasó de `todo` a `manana`, la respuesta incluyó «comprar pan» y excluyó el pendiente, y el almacén conservó el mismo número de activos. Después, «¿Qué hora es?» cambió de tema, borró el contexto y tampoco escribió. La prueba recorre también la ruta real de atajos de lista y hora. Pruebas unitarias cubren los periodos aceptados y el rechazo de preguntas compuestas como «¿Y mañana qué tengo?», que no son seguimientos breves. `./venv/bin/python -m pytest tests/test_agent.py tests/test_recordatorios.py -q`: 105 aprobadas. Suite completa: **769 aprobadas, dos advertencias y cero omitidas en 20,23 s**; `git diff --check` sin errores.
+
+**Archivos y reversión.** `core/recordatorios.py` (reconocedores y consulta canónica), `tools/recordatorios.py` (guardado del contexto en `_listar`), `agent.py` (atributo, conservación/limpieza y manejador de seguimiento) y `tests/test_agent.py`/`tests/test_recordatorios.py`. Para revertir D06 se retiran el contexto, el manejador y las pruebas; el resto de la agenda queda igual. Siguiente tarea elegible: D07, proteger fechas, cifras y negaciones del reformulador.
+
+## D07 — Proteger fechas, cifras y negaciones del reformulador
+
+15 de diciembre de 2026, 22:25 (Bogotá). `con_sus_palabras` solo exigía que las cifras y palabras de tiempo del original estuvieran presentes en la reformulación (`<=`), y no miraba las negaciones. Reproducción previa: aceptaba «… y no comprar leche» → «… y comprar leche» (perdía la negación), «Y de pendientes: comprar leche» → «… comprar leche mañana» (añadía una fecha) y «… comprar leche» → «… comprar 2 leches» (añadía una cifra); cambiar «a las 3» por «a las 4» ya se rechazaba.
+
+Se añadió `_datos_protegidos(texto)`: el conjunto de números, horas, días y meses de `_numeros_y_horas` más las palabras de negación (`no`, `sin`, `nunca`, `jamás`, `tampoco`, `ninguno`, `ninguna`, `nadie`, `nada`, `ni`). `con_sus_palabras` exige ahora que los conjuntos del original y de la reformulación sean **iguales**: no se puede perder ni añadir una fecha, una cifra ni una negación. Si no coinciden devuelve `None` y `reformulador`/`_decir_con_sus_palabras` conservan el texto original.
+
+**Evidencia.** Se inyectaron negaciones quitadas y añadidas, fechas añadidas y cambiadas, y cifras añadidas y cambiadas: todas las reformulaciones alteradas devuelven `None`; una reformulación que conserva «Hoy», «3», «tarde» y «no» se acepta íntegra. La prueba de `reformulador` comprueba que, con el LLM devolviendo una versión que elimina el «no», se dice el texto original. `./venv/bin/python -m pytest tests/test_recordatorios.py tests/test_estilo.py -q`: 91 aprobadas. Suite completa: **776 aprobadas, dos advertencias y cero omitidas en 20,31 s**; `git diff --check` sin errores.
+
+**Archivos y reversión.** Solo `core/recordatorios.py` y `tests/test_recordatorios.py`. Para revertir D07 se vuelve a la comprobación por subconjunto de cifras/horas y se retiran `_NEGACIONES` y las pruebas D07; no se tocó la nota sintetizada con `sintetizar_texto` (su prompt quita fechas y horas a propósito). Con D01–D07 se cierra el bloque de correcciones inmediatas de la agenda. Las tareas siguientes de la guía (B01–B14 y A09–A12) requieren la sesión física de audio; se continúa con la primera tarea independiente disponible.
+
+## C01 — Auditar los 50 audios existentes
+
+15 de diciembre de 2026, 22:30 (Bogotá). Se añadió `benchmarks/auditar_corpus.py`, una auditoría de solo lectura que no abre micrófono ni modifica los originales. La ejecución sobre el corpus real (`./venv/bin/python -m benchmarks.auditar_corpus`) dio:
+
+| Comprobación | Resultado |
+|---|---|
+| WAV y referencias | 50 archivos, 50 legibles, 50 filas en `corpus.csv`, sin faltantes ni sobrantes |
+| Formato | 50/50 a 16 000 Hz, mono, muestra de 2 bytes |
+| Duración | 156,12 s en total; mínimo 1,52 s y máximo 4,69 s |
+| Tipos | 20 comando, 15 pregunta, 10 pausa y 5 TV |
+| Referencias | Las 50 coinciden con `frases.txt` tras normalizar las pausas; las primeras 50 de `orion.tsv` coinciden con el corpus |
+| Duplicados de audio | 0 por contenido PCM y 0 byte a byte |
+| Referencias repetidas | 6 grupos con 7 repeticiones, entre tipos distintos (comando/pausa/tv); es una advertencia, no un error |
+| Plan extendido | `orion.tsv` tiene 200 casos planificados, 50 con audio y **150 pendientes** (C03); `orion_reserva.tsv` tiene 25 casos de texto |
+
+La auditoría marca error si falta un WAV, sobra un archivo, cambia la tasa/canales/ancho, aparece un duplicado de audio o una referencia no coincide; las tareas C03 y C04 siguen pendientes de sesiones de grabación del usuario. No se modificaron WAV, `corpus.csv` ni `frases.txt`.
+
+**Pruebas.** `tests/test_auditar_corpus.py` crea un corpus temporal con WAV sintéticos y comprueba el paso normal, que no se modifican los WAV, una referencia distinta, una tasa de 8 kHz, un duplicado de audio y un faltante/sobrante/ilegible. `./venv/bin/python -m pytest tests/test_auditar_corpus.py -q`: 5 aprobadas. Suite completa: **781 aprobadas, dos advertencias y cero omitidas en 21,25 s**; `git diff --check` sin errores. La auditoría real devolvió `RESULTADO: OK` y solo la advertencia de referencias repetidas.
+
+**Archivos y reversión.** Se añadieron `benchmarks/auditar_corpus.py` y `tests/test_auditar_corpus.py`; no se tocaron los datos del corpus. Para revertir C01 se retiran ambos archivos. Siguiente tarea elegible: C02, separar particiones estables por sesión y huella.
+
+## C02 — Particiones estables por sesión y huella
+
+15 de diciembre de 2026, 22:35 (Bogotá). Se añadió `benchmarks/particionar_corpus.py` y el manifiesto local `benchmarks/corpus/particiones.json`. La partición se apoya en dos claves: la sesión y la huella SHA-256 de las muestras PCM (no de los metadatos). El grabador (`benchmarks/grabar_corpus.py`) escribe ahora una columna `sesion` (hora de inicio de la tanda, salvo `--sesion`), para que C03 no tenga que inferirla. Las 50 tomas antiguas no la tienen; se agruparon por la fecha de modificación de los WAV, que es la misma para todas (`mtime-20261203T062537`), y esa asignación queda fijada en el manifiesto.
+
+- Una sesión completa va a una sola partición. Las sesiones existentes conservan su partición al agregar tomas; las nuevas reciben una partición determinista 70/15/15 con `sha256(semilla:sesion)`.
+- Dos archivos con el mismo contenido PCM hacen fallar la construcción o la actualización antes de asignar nada (`contenido de audio repetido`). La validación también falla si una sesión aparece en dos particiones o si hay particiones desconocidas. Una huella no puede repetirse en ninguna partición, de modo que tampoco puede compartirse entre conjuntos.
+- Arranque real: `--inicial` asignó las **50 tomas de la única sesión a `entrenamiento`**. Validación y evaluación quedan vacías: no existe una segunda sesión independiente y repartir aleatoriamente las mismas tomas violaría la regla de sesión. El manifiesto tiene 50 entradas, 1 sesión, 50 huellas únicas y las 50 en entrenamiento; repetir la actualización sin `--inicial` conservó exactamente las asignaciones.
+
+**Pruebas.** `tests/test_particionar_corpus.py` cubre la sesión explícita y la heredada, la huella por PCM, la asignación estable, el rechazo de contenido repetido al construir y al agregar, la conservación de particiones y sesiones al agregar, y el ciclo de manifiesto con un corpus temporal. Se añadió además una prueba de la columna `sesion` en `tests/test_grabar_corpus.py`. `./venv/bin/python -m pytest tests/test_particionar_corpus.py tests/test_grabar_corpus.py -q`: 17 aprobadas. Suite completa: **789 aprobadas, dos advertencias y cero omitidas en 45,62 s**; `git diff --check` sin errores.
+
+**Archivos, limitación y reversión.** Se añadieron `benchmarks/particionar_corpus.py`, `tests/test_particionar_corpus.py` y el manifiesto `benchmarks/corpus/particiones.json` (no se modificaron WAV, `corpus.csv` ni `frases.txt`); se añadió la columna `sesion` en `benchmarks/grabar_corpus.py` y su prueba. Para revertir C02 se retiran el script, sus pruebas y el manifiesto, y se quita la columna `sesion` del grabador. La falta de dos sesiones independientes es una limitación de datos: la tarea C03 (grabar 150 frases) y C04 (voz espontánea) requieren al usuario; validación y evaluación se llenarán con esas sesiones nuevas. Siguiente tarea independiente: C05, etiquetar términos de la lista prioritaria.
+
+## C05 — Términos personales por categoría y partición
+
+15 de diciembre de 2026, 22:40 (Bogotá). Se añadió `benchmarks/etiquetar_terminos.py` con los 16 términos de la lista prioritaria, repartidos en cinco categorías: asistente, música, aplicaciones, servidor y televisión. La comparación pliega mayúsculas y tildes, exige palabras completas (RAM no coincide con «programa») y distingue **ejemplos** (grabaciones que contienen el término) de **ocurrencias** (apariciones totales). Generó `benchmarks/corpus/terminos_personales.json` sin modificar las grabaciones.
+
+| Categoría | Términos con ejemplos en las 50 tomas actuales | Ejemplos / ocurrencias |
+|---|---|---:|
+| Música | Spotify (5), YouTube (6), Bad Bunny (2) | 11 grabaciones únicas / 13 |
+| Aplicaciones | WhatsApp (1); Chrome, Hyprland, Omarchy y Workspace sin ejemplos | 1 / 1 |
+| Asistente | Orión sin ejemplos | 0 / 0 |
+| Servidor | Jellyfin, RAM, CPU y Servidor sin ejemplos | 0 / 0 |
+| Televisión | Samsung sin ejemplos | 0 / 0 |
+
+**Hallazgo.** 12 de los 16 términos no tienen ningún ejemplo en las 50 tomas actuales, y las únicas particiones con datos son `entrenamiento` (50); `validacion` y `evaluacion` están vacías por la limitación de sesión única documentada en C02. En las 200 referencias planificadas de `orion.tsv` tampoco aparecen Omarchy, Hyprland, Samsung, Kendrick Lamar, Chrome, RAM, CPU, Workspace ni Servidor, así que las 150 tomas de C03 no cubrirán esos términos por sí solas; hace falta decidir con el usuario si se amplían las frases o si entran en C04/C17. El «conjunto de términos personales» queda definido y etiquetado; la falta de ejemplos se registra como limitación de datos, no se rellena con audio sintético.
+
+**Pruebas.** `tests/test_etiquetar_terminos.py` usa referencias y particiones sintéticas para comprobar ejemplos, ocurrencias, categorías, límites de palabra, mayúsculas/tildes, la caída a `sin_particion` y el guardado del JSON. `./venv/bin/python -m pytest tests/test_etiquetar_terminos.py -q`: 4 aprobadas. Suite completa: **793 aprobadas, dos advertencias y cero omitidas en 19,91 s**; `git diff --check` sin errores.
+
+**Archivos y reversión.** Se añadieron `benchmarks/etiquetar_terminos.py`, `tests/test_etiquetar_terminos.py` y el JSON generado `benchmarks/corpus/terminos_personales.json`; no se tocaron `corpus.csv` ni los WAV. Para revertir C05 se retiran el script, la prueba y el JSON. C06–C11 quedan a la espera de C03/C04; siguiente tarea independiente: E01, inventario de modelos y benchmarks locales.
+
+## E01 — Inventario de modelos y resultados
+
+15 de diciembre de 2026, 22:45 (Bogotá). Se añadió `benchmarks/inventariar_modelos.py`, de solo lectura. Recorre `models/` excluyendo entornos virtuales, `.git`, `__pycache__` y `site-packages`, y registra tamaño, fecha, formato, grupo, tipo (pesos/metadatos), revisión y SHA-256. También lista los archivos de `benchmarks/results/` con tipo, tamaño y título. El resultado se guardó en `benchmarks/results/inventario_modelos.json`.
+
+| Comprobación | Resultado |
+|---|---|
+| Artefactos locales | 62: 40 de pesos y 22 de metadatos, 26,1 GiB en total |
+| Duplicados exactos por SHA-256 | 0 |
+| Variantes por nombre | 3 grupos, todas con contenido y huella distintos |
+| Resultados anteriores | 26 archivos inventariados en `benchmarks/results/` |
+
+Las variantes son `metricas.json` / `metricas.anterior.json`, `router-bmo-q8_0.gguf` / `router-bmo-q8_0.anterior.gguf` (mismo tamaño, hashes distintos) y `wakeword_oriel.npz` / `wakeword_oriel.antes-2026-12-12.npz` (hashes distintos). Antes de una descarga futura, el inventario permite comprobar nombre, tamaño y SHA-256; no se descargó ni modificó ningún modelo. Los directorios de entorno virtual incluidos dentro de `models/` (MeanVC2 y `.venv-convertir`) no se contaron como artefactos.
+
+**Pruebas.** `tests/test_inventariar_modelos.py` usa modelos y resultados sintéticos para comprobar la exclusión de entornos virtuales, la huella, los duplicados exactos, las variantes, la opción sin huella, los títulos de resultados y el guardado. `./venv/bin/python -m pytest tests/test_inventariar_modelos.py -q`: 3 aprobadas. La primera pasada completa dio 795 aprobadas y un fallo en `tests/test_turn.py::test_latencia_con_8_segundos` (115,6 ms) mientras el índice del grafo consumía CPU; al detener ese proceso, el test pasó (2 aprobadas en 1,10 s) y la suite completa pasó: **796 aprobadas, dos advertencias y cero omitidas en 26,50 s**. `git diff --check` sin errores. No se cambió Smart Turn ni su umbral; se bajó la prioridad del proceso de indexación del grafo con `renice` para no interferir.
+
+**Archivos y reversión.** Se añadieron `benchmarks/inventariar_modelos.py`, `tests/test_inventariar_modelos.py` y `benchmarks/results/inventario_modelos.json`. Para revertir E01 se retiran esos archivos; no se tocaron modelos, `config.json` ni los resultados existentes. Los resultados nuevos (E02–E08) y las descargas experimentales (E09–E17) quedan pendientes; las descargas requieren autorización del usuario. Siguiente tarea: E02, catálogo de modelos y cuantizaciones.
+
+## E02 — Catálogo de modelos y cuantizaciones
+
+15 de diciembre de 2026, 22:50 (Bogotá). Se añadió `benchmarks/catalogo_modelos.py`, que lee el inventario de E01 y produce `benchmarks/results/catalogo_modelos.json`. El catálogo es por artefacto de pesos e incluye tamaño, SHA-256, formato, cuantización, motor, licencia, procedencia y fuentes locales, además de las banderas de comprobación y la lista `no_comprobado` de cada fila.
+
+| Dato | Resultado |
+|---|---|
+| Artefactos | 40 de pesos: 38 modelos y 2 auxiliares (perfil de voz y centroide), 26,1 GiB |
+| Formatos | 13 GGUF, 9 ONNX, 6 NPZ, 5 safetensors, 4 `.pt`, 1 `.pth` y 2 `.npy` |
+| Motores | llama.cpp 13 (5 base, 2 router, 6 llama-tts), sherpa-onnx 7, PyTorch 9 (incluye 2 de conversión), numpy/openWakeWord 8, onnxruntime 2 y motor safetensors sin comprobar 1 |
+| Licencias comprobadas localmente | 6 artefactos: Tiny Aya (CC-BY-NC, uso personal), los 3 ONNX de Parakeet (CC-BY-4.0) y los 2 pesos de MeanVC2 (Apache-2.0) |
+| Licencias sin comprobar | 34 artefactos; quedan documentadas las menciones locales (Nemotron OpenMDW-1.1 y Fish S2 Pro de investigación, sin ficha local que las confirme) |
+| Procedencia | 39 artefactos con fuente local; solo Qwen3.5-4B queda sin registro de descarga verificado |
+| Cuantización | Los 40 valores se infieren del nombre del archivo/directorio; no se leyó la cabecera del modelo, por lo que se marcan como no comprobados |
+
+No se descargó nada ni se modificaron modelos. E09–E17 siguen pendientes porque requieren autorización explícita para descargas, varias superiores a 300 MB. El catálogo permite consultar nombre, tamaño y SHA-256 antes de añadir un candidato.
+
+**Pruebas.** `tests/test_catalogo_modelos.py` usa un inventario sintético para comprobar la exclusión de metadatos, la clasificación de Tiny Aya y Parakeet, el fallback de un archivo desconocido, la detección de cuantizaciones y las banderas de datos no comprobados. `./venv/bin/python -m pytest tests/test_catalogo_modelos.py -q`: 3 aprobadas. Suite completa: **799 aprobadas, dos advertencias y cero omitidas en 48,07 s**; `git diff --check` sin errores.
+
+**Archivos y reversión.** Se añadieron `benchmarks/catalogo_modelos.py`, `tests/test_catalogo_modelos.py` y `benchmarks/results/catalogo_modelos.json`. Para revertir E02 se retiran esos tres archivos; no se tocaron los modelos ni los resultados anteriores. Siguiente tarea: E03, corpus conversacional independiente.
+
+## E03 — Corpus conversacional independiente
+
+15 de diciembre de 2026, 22:55 (Bogotá). Se creó un corpus sintético en español colombiano, sin conversaciones reales ni respuestas de modelos, dividido en dos archivos para que la evaluación no se mezcle con el ajuste: `benchmarks/corpus/charla_ajuste.json` (12 diálogos) y `benchmarks/corpus/charla_evaluacion.json` (12 diálogos). Cada diálogo tiene `id`, `tema`, `contexto`, historial con roles alternados, hechos que deben conservarse, criterios de respuesta y conductas a evitar. Los archivos declaran `idioma: es-CO`, los temas y la definición de cada contexto.
+
+| Eje | Cobertura |
+|---|---|
+| Particiones | 12 ajuste y 12 evaluación, en archivos separados |
+| Temas | 4 diálogos por cada uno de ánimo, estudio, música, cocina, familia y ciudad |
+| Contextos | 6 diálogos por cada uno de memoria, corrección, límite y consejo |
+| Cobertura por partición | Cada partición contiene los 6 temas y los 4 contextos |
+| Mensajes de usuario | 57 mensajes únicos; ningún mensaje se repite dentro de una partición ni entre ajuste y evaluación |
+
+Los casos usan referencias locales (Cali, MIO, salsa, vallenato, sancocho) y situaciones cotidianas; los historiales incluyen correcciones del usuario, límites explícitos y seguimientos que obligan a recordar datos previos. El validador `benchmarks/corpus_charla.py` comprueba metadatos, IDs únicos, roles alternados que terminan en usuario, campos no vacíos, etiquetas permitidas y ausencia de mensajes de usuario compartidos entre particiones. Su ejecución real informa 24 diálogos, 12/12 y 57 mensajes únicos.
+
+**Pruebas.** `tests/test_corpus_charla.py` comprueba el corpus real (conteos, cobertura por partición y falta de solapamiento) y rechaza en datos sintéticos un mensaje repetido entre particiones, roles inválidos, ausencia de una partición, IDs repetidos y campos vacíos. `./venv/bin/python -m pytest tests/test_corpus_charla.py -q`: 5 aprobadas. Suite completa: **804 aprobadas, dos advertencias y cero omitidas en 19,62 s**; `git diff --check` sin errores.
+
+**Archivos y reversión.** Se añadieron los dos JSON del corpus, `benchmarks/corpus_charla.py` y `tests/test_corpus_charla.py`; no se reutilizaron `FRASES` ni `DIALOGOS` de `benchmark_charla.py`, que ya se habían usado para ajustar comparaciones anteriores. Para revertir E03 se retiran esos cuatro archivos. Siguiente tarea: E04, corpus de ejecución de herramientas con ejecutores simulados.
+
+## E04 — Corpus de ejecución de herramientas
+
+15 de diciembre de 2026, 22:58 (Bogotá). Se añadió `benchmarks/corpus_herramientas.py`, que extrae los esquemas activos de `tools.registry` (incluidos los tools de `tools/mis_tools` y `tools.yaml`) y valida un corpus sin ejecutar handlers reales. La instantánea quedó en `benchmarks/results/herramientas_esquemas.json`.
+
+| Dato | Resultado |
+|---|---|
+| Herramientas activas | 52: 38 built-in y 14 de `tools/mis_tools` |
+| Casos | 64: 58 con herramienta y argumentos, 6 abstenciones |
+| Cobertura | Las 52 herramientas aparecen al menos una vez como caso positivo |
+| Variantes de argumentos | 6 casos adicionales (query de YouTube, clima de Medellín, calendario sin día, timer con etiqueta, WhatsApp con remitente y control de Spotify) |
+| Ejecutor simulado | `EjecutorSimulado` registra las 58 llamadas esperadas en memoria y valida claves/tipos contra el esquema; no importa ni llama a `execute_tool` |
+
+Cada caso tiene `id`, `categoría`, `texto`, `esperado`, `args` y `abstencion`. El validador exige IDs y textos únicos, categorías conocidas, argumentos requeridos y tipos correctos, ausencia de argumentos desconocidos, cobertura de todas las herramientas activas y que una abstención no lleve herramienta ni argumentos. La comparación de argumentos se declara como subconjunto: los argumentos opcionales no exigidos pueden aparecer en una llamada real sin invalidarla. Un diagnóstico con `tools.match_shortcut` mostró que 10 de los 64 casos no tienen atajo determinista y dependen del router/LLM; ninguno de los casos con atajo fue dirigido a una herramienta distinta de la esperada.
+
+**Pruebas.** `tests/test_corpus_herramientas.py` comprueba el corpus real, la cobertura de las 52 herramientas, las 58 llamadas simuladas, la extracción de los esquemas, el rechazo de argumentos faltantes o de tipo incorrecto, herramienta desconocida, cobertura incompleta, texto repetido y abstención con herramienta. `./venv/bin/python -m pytest tests/test_corpus_herramientas.py -q`: 5 aprobadas. Suite completa: **809 aprobadas, dos advertencias y cero omitidas en 20,06 s**; `git diff --check` sin errores.
+
+**Archivos y reversión.** Se añadieron `benchmarks/corpus/herramientas_ejecucion.json`, `benchmarks/corpus_herramientas.py`, `benchmarks/results/herramientas_esquemas.json` y `tests/test_corpus_herramientas.py`; no se ejecutaron las herramientas reales ni se tocó la configuración. Para revertir E04 se retiran esos archivos. Siguiente tarea: E05, casos negativos, órdenes ambiguas y permisos denegados sobre este corpus.
+
+## E05 — Casos negativos y órdenes ambiguas
+
+15 de diciembre de 2026, 23:02 (Bogotá). Se añadió `benchmarks/corpus/herramientas_negativas.json`, con 24 casos de abstención en cuatro categorías de 6: citas (texto atribuido a otra persona o a una obra), negaciones explícitas, órdenes ambiguas sin referente y permisos denegados. En ambigüedad se acepta una pregunta de aclaración; en todas estas categorías no debe ejecutarse ninguna herramienta. Los textos no repiten los casos de E04.
+
+Se añadió también `benchmarks/evaluar_herramientas.py`, que carga E04 y E05 (88 casos combinados) y, a partir de predicciones `{id: {tool, args}}`, separa:
+
+- **aciertos** y **abstenciones correctas**;
+- **llamadas indebidas**, cuando se propone una herramienta en un caso que debía abstenerse;
+- **herramientas incorrectas**, **omisiones** y **errores de argumentos** (claves/tipos de esquema y argumentos esperados por subconjunto);
+- desglose **por categoría** y detalle de fallos.
+
+El evaluador solo procesa datos: no ejecuta handlers reales. Se reutiliza `validar_argumentos` y el `EjecutorSimulado` de E04. Se añadió a `validar_corpus` la opción `exigir_cobertura=False` para validar el corpus negativo sin exigir que cubra las 52 herramientas.
+
+**Evidencia.** Con predicciones de abstención total en E05: 24/24 aciertos y 0 llamadas indebidas. Con tres llamadas inventadas en cita, negación y ambigüedad, el evaluador reportó exactamente 3 llamadas indebidas repartidas por categoría; en un subconjunto de E04, un temporizador con segundos incorrectos contó como error de argumentos, una herramienta distinta como herramienta incorrecta y una llamada ausente como omisión. `./venv/bin/python -m pytest tests/test_evaluar_herramientas.py -q`: 5 aprobadas. Suite completa: **814 aprobadas, dos advertencias y cero omitidas en 25,90 s**; `git diff --check` sin errores.
+
+**Archivos y reversión.** Se añadieron `benchmarks/corpus/herramientas_negativas.json`, `benchmarks/evaluar_herramientas.py` y `tests/test_evaluar_herramientas.py`; se añadió el parámetro `exigir_cobertura` en `benchmarks/corpus_herramientas.py`. Para revertir E05 se retiran los tres archivos nuevos y se vuelve a exigir cobertura siempre en `validar_corpus`. Siguiente tarea: E06, medir memoria, CPU y latencias con arranque frío/caliente y percentiles.
+
+## E06 · Memoria, CPU y latencias completas
+- Fecha 2026-12-16, completada. Dependencia E01 verificada.
+- Archivos nuevos: `benchmarks/medir_extremo_a_extremo.py`, `tests/test_extremo_a_extremo.py`, `benchmarks/results/extremo_a_extremo.md`.
+- Muestra: 5 arranques en frío (proceso y llama-server nuevos; caché de disco del sistema sin vaciar) y 30 turnos en caliente. WAV del corpus y mensajes de E03; sin herramientas ejecutadas, micrófono ni parlante.
+- Caliente p50 / p95: orden 909 / 1496 ms; charla 2503 / 3404 ms. Frío p50 / máx: orden 538 / 1280 ms; charla 2107 / 2716 ms; carga 11,3 / 11,8 s. RSS máximo del conjunto 2945 MiB.
+- Límites: el caliente sale más lento que el frío (carga de la máquina de 9,9 al terminar, por la propia medición; posible limitación térmica, sin verificar). Corrieron además unas pruebas cortas de E07/E08 durante parte de la medición. No incluye espera de fin de turno, salida de audio ni ventana. STT sobre el WAV entero.
+- Reversión: borrar los tres archivos nuevos.
+
+## E07 · Comparador de respuestas a ciegas
+- Completada. `benchmarks/comparador_ciego.py`, `tests/test_comparador_ciego.py` (6 pruebas).
+- La semilla y la clave quedan en `benchmarks/privado/ciega/` (ignorado por git); revelar exige todas las notas y que la clave sea de esa hoja.
+- Reversión: borrar los dos archivos.
+
+## E08 · Informe comparativo
+- Completada. `benchmarks/informe_comparativo.py`, `tests/test_informe_comparativo.py` (9 pruebas). Descartes (memoria > 8 GB, estabilidad < 99 %, autorización, ejecución) antes de puntuar; empates comparten puesto; una métrica ausente descarta.
+- Reversión: borrar los dos archivos.
+- Suite tras E06–E08: 833 aprobadas, 2 avisos. `git diff --check` limpio. Grafo actualizado sin errores.
+- E09 y E10 requieren descargas con autorización. Próximo elegible: D08.
+
+## D08 · Almacenamiento SQLite de agenda
+- Fecha 2026-12-16, completada. Dependencias D03 y D04 verificadas.
+- Archivos: `core/agenda_sqlite.py` y `tests/test_agenda_almacenes.py` (nuevos); `core/recordatorios.py` (la construcción del registro pasa a `registro_nuevo`).
+- Las pruebas de contrato corren contra JSON y SQLite; además escrituras concurrentes, rollback, esquema futuro y archivo dañado. Suite: 844 aprobadas, 2 avisos; `check_tools.py` ejecutado.
+- El agente sigue usando el JSON. Reversión: borrar los dos archivos nuevos y devolver las líneas de `registro_nuevo` a `Almacen.agregar`.
+- Próximo: D09.
+
+## D09 · Importación idempotente del JSON
+- Fecha 2026-12-16, completada. Dependencia D08.
+- `abrir_almacen`, `importar_json`, `exportar_json` en `core/agenda_sqlite.py`; `recordatorios_archivo` pasa a `recordatorios.db` (ignorado por git); lo usan `tools/recordatorios.py`, `core/trabajador.py` (antes ruta fija) y `scripts/limpiar_recordatorios.py`.
+- Ensayo en una copia del archivo real: 17 registros, 17 iguales campo a campo, 0 activos, repetición sin duplicados; el original no cambió (sha256). La base real se creará en el próximo arranque del agente.
+- Pruebas: repetición, interrupción y reintento, JSON roto, cambios posteriores no pisados, regreso a JSON. Suite: 850 aprobadas.
+- Volver a JSON sin perder escrituras: `exportar_json(abrir_almacen("recordatorios.db"), "vuelta.json")` y poner `"recordatorios_archivo": "vuelta.json"` en `config.local.json`.
+- Próximo: D10.
+
+## D10 · Revisión de históricos
+- 2026-12-16, completada. `Almacen.historicos()` y `restaurar(id)` (JSON y SQLite); `scripts/historicos_recordatorios.py` lista y restaura. Un restaurado queda `avisado`, así el vigilante no lo anuncia solo. No hay orden de voz (no cambia el router).
+
+## D11 · Historial de cambios
+- 2026-12-16, completada. Tabla `cambios` (antes, después, motivo, fecha) escrita en la misma transacción que el cambio; sin cambio real no se anota. Motivos: creado, importado, aviso, completado, limpieza, resumido, restaurado. El resumen diario no es un recordatorio y no se anota.
+- Pruebas de fallo al anotar y al actualizar (triggers). Suite: 857 aprobadas; `check_tools.py` ejecutado.
+- Reversión de D10–D11: quitar los métodos, la tabla y el script.
+- Próximo: D12.
+
+## D12 · Entregas visuales y habladas
+- 2026-12-16, completada en simulación. **Falta la validación en vivo** (`./start_agent.sh`: oír un aviso y ver la notificación).
+- Cada recordatorio guarda `entregas.{visual,voz}` por fecha programada. La voz cuenta (`avisado`) solo cuando `ColaTTS` confirma (`core/avisos_entrega.Aviso`); cortarlo cuenta como entregado. Sin recibo en 10 min o tras un reinicio se repite, diciendo que quizá no se oyó.
+- Pantalla: `notify-send` a la hora aunque no estés (`aviso_visual`), con una clave que reemplaza en vez de apilar.
+- Archivos: `tools/recordatorios.py`, `audio/cola_tts.py`, `core/avisos_entrega.py` (nuevo), `core/config.py`, `tests/test_entregas.py` (nuevo). Suite: 866 aprobadas.
+- Límite: el resumen diario no tiene recibo. Reversión: `aviso_visual: false` apaga la pantalla; lo demás, deshacer esos archivos.
+- Próximo: D13.
+
+## D13 — Recuperar vencimientos
+
+- Varios vencidos a la vez (suspensión, reinicio, ausencia) se dicen en **un solo aviso agrupado**; cada uno queda `avisado` solo cuando ese aviso sonó. Un envío incierto tras reinicio se repite agrupado («No sé si alcanzaste a oírme»). La pantalla sigue saliendo a la hora, por separado.
+- `Vigilante(disponible=…)`: si devuelve False (vídeo, modo silencio) la voz espera y la pantalla no. Presencia y disponibilidad quedan separadas (D4).
+- Pruebas: `tests/test_recuperacion.py` (5). Suite: 871 passed. `test_d03_aviso_no_completa…` se ajustó: dos simultáneos ahora son un aviso.
+- **Límite:** `context.voz_disponible` aún no existe en el agente, así que en vivo `disponible` es siempre True; falta detectar vídeo (multimedia/pantalla completa) y modo silencio reales.
+- Revertir: quitar `_decir_grupo`, el parámetro `disponible` y el agrupado en `revisar` de `tools/recordatorios.py`; borrar `tests/test_recuperacion.py`.
+- Próximo: D14 (posponer).
+
+## D14 — Posponer
+
+- Tool `posponer_recordatorio` («avísame otra vez en diez minutos», «pospón eso media hora»; sin plazo, 10 min). Mueve el último recordatorio avisado (`_estado["ultimos"]`, lo fija el `Vigilante`) a una ocurrencia nueva: `cuando` cambia y `avisado=False`, así el plazo original ya no dispara y el nuevo avisa una vez. Con varios candidatos (aviso agrupado) pregunta cuál y no toca ninguno; sin aviso reciente no inventa.
+- `core/recordatorios.plazo_de_posponer`. Pruebas: `tests/test_posponer.py`. Corpus de herramientas: caso TE-065 y contadores de tests +1. Suite: 876 passed.
+- Límite: el referente se pierde al reiniciar; elegir cuál de varios (respuesta a la pregunta) es D16.
+- Revertir: quitar `handle_posponer`/registro/`plazo_de_posponer`, TE-065 y los contadores; borrar `tests/test_posponer.py`.
+
+## D15 — Cambiar fecha y hora
+
+- Tool `reprogramar_recordatorio` («pásalo para el viernes», «cambia lo de pagar el agua para el viernes»). `core/recordatorios.nueva_fecha`: si solo se dice el día conserva la hora anterior; si solo la hora, conserva el día; sin cuándo, pregunta. Destino: el recordatorio nombrado, o lo último avisado; con varios pregunta cuál y no toca nada. Es una ocurrencia nueva (`avisado=False`).
+- Pruebas: `tests/test_reprogramar.py` (6), corpus TE-066. Suite: 882 passed.
+- Límite: la respuesta a «¿cuál cambio?» se resuelve en D16 (contexto); hoy hay que repetir la frase nombrándolo.
+- Revertir: quitar `handle_reprogramar`/registro/`nueva_fecha`, TE-066 y contadores; borrar el test.
+
+## D16 — Completar por contexto
+
+- Tool `completar_contexto` («ya lo hice», «ya terminé», «ya está listo», frases completas): tacha lo último avisado. Con dos o más candidatos pregunta «¿Cuál ya hiciste?» y conserva todos; nombrar uno («ya hice lo de pagar el agua») lo resuelve por la vía de `completar_recordatorio`. Sin referente no completa nada. Emitir un aviso nunca completa (probado).
+- Pruebas: `tests/test_completar_contexto.py` (6), corpus TE-067. Suite: 888 passed.
+- Límite: el referente es el último aviso de esta sesión del agente (se pierde al reiniciar).
+- Revertir: quitar `handle_completar_contexto` y su registro, TE-067 y contadores; borrar el test.
+- Próximo: D17 (repetición diaria/semanal). D18 necesita regla del usuario para días inexistentes.
+
+## D17 — Repetición diaria y semanal
+
+- `interpretar` entiende «todos los lunes», «todos los días», «cada semana», «cada martes»… y deja `repite` ({tipo: diaria|semanal}); la primera ocurrencia es hoy/su día si la hora no pasó, si no la siguiente. `registro_nuevo` guarda `repite` y `serie`.
+- `Vigilante._encadenar`: al vencer una ocurrencia nace la siguiente como registro propio (otro id, misma `serie`) con `siguiente_ocurrencia` (salta las perdidas en una suspensión: un solo aviso y una sola siguiente). Idempotente: revisiones repetidas y reinicios no duplican.
+- Pruebas: `tests/test_repeticion.py` (6). Suite: 894 passed.
+- Límites: la ocurrencia ya avisada sigue pendiente hasta que la completes (no se completa sola). Si completas una ocurrencia **antes** de que venza, la serie no continúa. «El día 5 de cada mes» es D18 (necesita tu regla).
+- Revertir: quitar `_REPITE`/`siguiente_ocurrencia`/`repite` en `core/recordatorios.py` y `_encadenar` en el vigilante; borrar el test.
+
+## D19 — Consulta por periodo
+
+- `core/recordatorios.intervalo_de_periodo`: hoy, mañana, pasado mañana, esta semana y la próxima (lunes 00:00 a lunes 00:00), con inicio incluido y fin excluido; antes de las 5 aún es «ayer». «Esta semana» ya no son «los próximos 7 días» (incluía atrasados y cortaba mal). Se añadió «la próxima semana» al atajo.
+- Pruebas: `tests/test_periodos.py` (medianoche, límites de semana, cruce de año, reinicio).
+
+## D20 — Consulta de atrasados
+
+- «¿Qué me falta por hacer?», «qué tengo atrasado», «mis vencidos»: `_atrasados` lista lo anterior a este minuto y aparte «justo ahora vence» lo del minuto actual; lo hecho no cuenta, lo avisado sin completar sí. Igual tras reinicio.
+- Pruebas: `tests/test_atrasados.py`. Suite D17–D20: 903 passed.
+- Límite: los pendientes sin fecha no se incluyen aquí (salen en «mis pendientes»).
+- Revertir: quitar `intervalo_de_periodo`, `_atrasados` y sus patrones; restaurar la rama de «semana» de `_listar`; borrar los dos tests.
+
+## D21 — Recordatorios por aplicación
+
+- El vigilante ahora compara cada lectura de la ventana activa con la anterior por recordatorio: solo la transición **cerrada → abierta** dispara (`_app_abierta`); varias lecturas seguidas con la app abierta dan un solo aviso, y si ya estaba abierta al crear (o al arrancar) espera a que se cierre y se vuelva a abrir. La transición se recuerda si la voz no podía hablar (vídeo, ausencia).
+- Pruebas: `tests/test_apps_abiertas.py` (3). Suite: 906 passed.
+- Límite: «abierta» = ventana activa (clase o título), como hasta ahora; no detecta una app abierta en segundo plano. Tras reiniciar el agente con la app ya abierta no avisa hasta la siguiente apertura.
+- Revertir: restaurar la rama `elif r.app and (plegar(r.app) in clase …)` y quitar `_app_vista`/`_app_abierta`; borrar el test.
+
+## D22 — Resumen inicial configurable
+
+- Ya era configurable con `resumen_del_dia` y `resumen_al_arrancar`; ahora el resumen también dice «Tienes atrasado» con lo vencido, ya avisado y sin completar (lo no avisado sale solo como vencido, sin duplicar). Segundo arranque del día repite y suma lo acumulado; sin arranque el diario sale una vez al día.
+- Pruebas: `tests/test_resumen_inicial.py` (4). Suite: 910 passed.
+- Límite: el resumen no tiene recibo de entrega (como D12).
+- Revertir: quitar `atrasados` de `Vigilante.resumen`; borrar el test.
+
+## Nota de proceso
+
+- Sobrescribí por error `tests/test_apps.py` (era el de «abrir cualquier app») con mis pruebas de D21; lo restauré desde HEAD (`git show HEAD:tests/test_apps.py`) y las mías están en `tests/test_apps_abiertas.py`. Si ese archivo tenía cambios sin commit antes, se perdieron; el `git diff` actual del archivo está vacío.
+- Saltadas por necesitar al usuario: D18 (regla de días inexistentes), D23 depende de H06/tablero.
+
+## Decisiones del usuario (2026-12-16)
+
+- **D18:** en meses sin ese día, la repetición mensual cae en el **último día del mes** (pendiente de implementar y probar con febrero bisiesto y cambio de año).
+- **Descargas E09–E17 aprobadas** (LFM3-1.7B Q4_K_M, Cohere Transcribe Nano, LFM3-1.7B QAD Q4_0, Nemotron Bolt E2B, Olala mini 7A1B, Salamandra 7B FC, Aion 2.3B, Qwen3.5-2B Conversational, ZONOS3-Mini); se verifica antes espacio, licencia, formato y hash (E2).
+- **Commits por tarea** autorizados, para mantener el orden de versiones. **DeepSeek solo cuando el usuario lo pida.**
+- **TV (H08–H12):** la Samsung ya tiene la app de Spotify instalada y con su cuenta; equivale a Spotify en un celular o PC.
+
+## A09 — Sesión preparada (pendiente de ejecutar con el usuario)
+
+- `benchmarks/eco_orion.py`: sesión guiada de seis fases de 12 s (silencio, música, vídeo, voz sola, voz + música, voz + vídeo). Captura **a la vez y solo en memoria** el micrófono crudo, `bmo_ec_source` (tras la cancelación de PipeWire) y el monitor de la salida; no guarda audio, no abre ninguna ruta de captura → salida y no cambia configuración. La fuente con AEC despierta ~1 s tarde: se alinea por el final.
+- Métricas por fase: nivel (mediana, o percentil 90 en las de voz), rechazo = mic − aec (dB), correlación con la referencia, y crecimiento del nivel dentro de la fase. **Realimentación** (sube ≥ 12 dB con pico > 0,5) detiene la sesión y manda bajar volumen: eso es la reversión.
+- Criterios reportados: rechazo ≥ 15 dB en música y vídeo, pérdida de voz ≤ 6 dB. Son un punto de partida editable (`RECHAZO_MIN_DB`, `PERDIDA_VOZ_MAX_DB`); la guía no fija números.
+- Comprobado hoy: `--preparar` ok (micrófono `alsa_input.pci-0000_00_1f.3.analog-stereo` al 16 %, `bmo_ec_source`, monitor de la salida analógica, Orión cerrado) y una captura de 3 s de las tres fuentes en una habitación en silencio. Pruebas: `tests/test_eco_orion.py` (5).
+- **Cómo correrla:** cerrar Orión, tener Spotify y un vídeo de YouTube listos, y ejecutar `./venv/bin/python -m benchmarks.eco_orion --preparar` y luego `./venv/bin/python -m benchmarks.eco_orion`. Resultado en `benchmarks/results/eco_a09.json`.
+- Revertir: borrar `benchmarks/eco_orion.py` y `tests/test_eco_orion.py`.

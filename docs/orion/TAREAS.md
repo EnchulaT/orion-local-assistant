@@ -1,0 +1,1412 @@
+# Seguimiento de tareas
+
+Los criterios por fase y los archivos de partida están en la [guía de implementación](../../ORION-2.0-GUIA-DE-IMPLEMENTACION.md).
+
+> **Relevo nocturno del 15 de diciembre de 2026.** A09 requiere una sesión de audio física con
+> música/vídeo y voz cercana, así que queda bloqueada mientras el usuario no esté disponible. A10–A12
+> dependen de A09 y B01–B14 de A12/B02; quedan en espera y se preservan sus fichas. La agenda
+> (D01–D07) sí puede avanzar, como permite la guía mientras se espera la sesión de audio.
+>
+> C03 (grabar 150 frases) y C04 (estrato espontáneo real) requieren tomas del usuario; quedan
+> bloqueadas. C05 se completó con las referencias existentes; C06–C11 esperan a C03/C04.
+> E09–E17 requieren descargas (varias >300 MB) y autorización explícita; no se descargó nada.
+
+### A01 — Inventariar dispositivos y rutas PipeWire
+
+- Estado — completada
+- Dependencias — ninguna
+- Procedimiento — Captura con wpctl status y pactl info la ruta predeterminada y con pactl list short sources los monitores. Dibuja entrada → filtros → consumidor y salida → dispositivo. Indica herramientas ausentes.
+- Aceptación — Informe reproducible de entradas, salidas y filtros
+- Resultado — Ver [inventario y comprobaciones](PROGRESO.md#a01--inventario-de-audio).
+
+### A02 — Registrar frecuencias, latencias y búferes efectivos
+
+- Estado — completada
+- Dependencias — A01
+- Procedimiento — Compara tasa solicitada con la negociada, frames, latencia y capacidad de cola. Marca desconocidos y comprueba el arranque sin micrófono.
+- Aceptación — Diagnóstico disponible al iniciar
+- Resultado — [Medición durante el arranque real y pruebas](PROGRESO.md#a02--diagnóstico-del-bus-al-arrancar).
+
+### A03 — Contabilizar pérdidas y desbordamientos de audio
+
+- Estado — completada
+- Dependencias — A02
+- Procedimiento — Inyecta status de desbordamiento y cola llena por separado en AudioBus._callback. Distingue pérdidas de entrada y descartes por suscriptor. Verifica muestras intactas y evita E/S en el callback.
+- Aceptación — Simulación con errores detectados correctamente
+- Resultado — [Contadores, simulación y prueba física](PROGRESO.md#a03--pérdidas-de-audio).
+
+### A04 — Reproducir el fallo ALSA de forma controlada
+
+- Estado — completada
+- Dependencias — A03
+- Procedimiento — Repite abrir, reproducir, cambiar salida y cerrar por separado. Correlaciona hora y operación con el error ALSA. Registra intentos sin fallo.
+- Aceptación — Identificar la operación asociada o documentar que no se reproduce
+- Resultado — [Evidencia de A04](PROGRESO.md#a04--reproducción-del-fallo-alsa).
+
+### A05 — Limitar mensajes repetitivos y tamaño de registros nuevos
+
+- Estado — completada
+- Dependencias — A04
+- Procedimiento — Agrupa mensajes por causa y rota registros nuevos. Fuerza una ráfaga y verifica límite, resumen y conservación de errores distintos.
+- Aceptación — Ningún registro nuevo crece indefinidamente
+- Resultado — [Evidencia de A05](PROGRESO.md#a05--límite-de-registros).
+
+### A06 — Crear prueba con Orión cerrado, abierto e inactivo
+
+- Estado — completada
+- Dependencias — A03
+- Procedimiento — Fija pista, volumen, ruta y duración. Compara cerrado, activo y en espera con RMS en pausas, picos, pérdidas por minuto y escucha humana.
+- Aceptación — Medición comparable del ruido
+- Resultado — [Evidencia de A06](PROGRESO.md#a06--ruido-durante-reproducción).
+
+### A07 — Comparar captura con y sin cancelación de eco
+
+- Estado — completada
+- Dependencias — A06
+- Procedimiento — Cambia solo AEC y repite A06. Guarda diferencias y devuelve el ajuste inicial.
+- Aceptación — Determinar si AEC introduce estática
+- Resultado — [Comparación con y sin AEC](PROGRESO.md#a07--captura-con-y-sin-cancelación-de-eco).
+
+### A08 — Comparar captura nativa a 48 kHz y conversión a 16 kHz
+
+- Estado — completada
+- Dependencias — A06
+- Procedimiento — Usa la misma señal a 48 kHz y remuestreada a 16 kHz. Verifica duración, continuidad entre bloques y carga.
+- Aceptación — Elegir configuración con menos pérdidas y ruido
+- Resultado — [Comparación 48 kHz frente a 16 kHz](PROGRESO.md#a08--captura-a-48-khz-frente-a-conversión-a-16-khz).
+
+### A09 — Evaluar referencia de reproducción del sistema para AEC
+
+- Estado — bloqueada
+- Dependencias — A07,A08
+- Procedimiento — Contrasta monitor y referencia física sin reenviar la captura a la salida. Mide eco residual con música y vídeo, conserva voz cercana y revierte si hay realimentación.
+- Aceptación — Medir rechazo de música y vídeos
+- Resultado — Sesión preparada (`benchmarks/eco_orion.py`, ver PROGRESO); falta ejecutarla con el usuario. Antes: requiere intervención del usuario: sesión de audio física con música/vídeo y voz cercana. Una simulación no acredita el rechazo de eco ni la conservación de voz; se retoma cuando haya disponibilidad para coordinar la sesión. A10–A12 y la cadena B dependen de esta tarea.
+
+### A10 — Separar el audio de entrada, síntesis y efectos
+
+- Estado — pendiente
+- Dependencias — A09
+- Procedimiento — Traza propietarios y cierre de captura, TTS y efectos. Solapa los tres y verifica que parar uno conserva los demás.
+- Aceptación — Ningún flujo interfiere con otro
+- Resultado — Pendiente.
+
+### A11 — Implementar recuperación controlada del dispositivo
+
+- Estado — pendiente
+- Dependencias — A10
+- Procedimiento — Simula desconexión, retorno y fallo persistente con stream_factory. Limita reintentos, aplica espera y prueba parada durante recuperación sin hilos duplicados.
+- Aceptación — Recuperación sin ciclos infinitos
+- Resultado — Pendiente.
+
+### A12 — Validar Spotify, YouTube, juegos y auriculares
+
+- Estado — pendiente
+- Dependencias — A11
+- Procedimiento — Repite A06 por fuente y auriculares. Ejecuta la puerta A con registro de cortes y evaluación del oyente.
+- Aceptación — Sesión de audio sin estática perceptible
+- Resultado — Pendiente.
+
+### B01 — Ampliar el socket con `ptt_iniciar` y `ptt_terminar`
+
+- Estado — pendiente
+- Dependencias — A12
+- Procedimiento — Amplía los manejadores de ServidorControl conservando ptt. Usa un socket temporal para inicio doble, fin doble y fin sin inicio.
+- Aceptación — Operaciones independientes e idempotentes
+- Resultado — Pendiente.
+
+### B02 — Conectar el inicio y final de grabación al socket
+
+- Estado — pendiente
+- Dependencias — B01
+- Procedimiento — Despacha al hilo de interfaz. Separa los eventos del antirrebote de handle_ptt_toggle. Comprueba liberación rápida, captura única y cancelación.
+- Aceptación — Mantener para hablar y soltar para enviar
+- Resultado — Pendiente.
+
+### B03 — Integrar Alt Gr mediante la configuración personal de Hyprland
+
+- Estado — pendiente
+- Dependencias — B02
+- Procedimiento — Identifica teclas y enlaces personales efectivos. Ensaya pulsación breve, sostenida, repetición y liberación antes de aplicar un cambio autorizado y reversible.
+- Aceptación — Activación mediante pulsación prolongada
+- Resultado — Pendiente.
+
+### B04 — Conservar combinaciones internacionales de Alt Gr
+
+- Estado — pendiente
+- Dependencias — B03
+- Procedimiento — Cancela la espera de PTT ante una combinación. Prueba caracteres reales de la distribución y confirma cero envíos accidentales.
+- Aceptación — Caracteres especiales funcionales
+- Resultado — Pendiente.
+
+### B05 — Verificar F9 y Alt + Espacio
+
+- Estado — pendiente
+- Dependencias — B04
+- Procedimiento — Comprueba ambos atajos de Superwhisper con Orión abierto y cerrado. Verifica una sola activación por atajo.
+- Aceptación — Superwhisper sigue funcionando
+- Resultado — Pendiente.
+
+### B06 — Mantener activación por nombre
+
+- Estado — pendiente
+- Dependencias — B02
+- Procedimiento — Simula coincidencia entre nombre y tecla. Comprueba un solo turno y reanudación del detector.
+- Aceptación — «Orión» funciona simultáneamente
+- Resultado — Pendiente.
+
+### B07 — Añadir «modo Live» y «modo habla»
+
+- Estado — pendiente
+- Dependencias — B06
+- Procedimiento — Parametriza las dos entradas a Live y su repetición. Comprueba que citarlas en una pregunta no cambia el modo.
+- Aceptación — Ambas expresiones activan conversación
+- Resultado — Pendiente.
+
+### B08 — Ampliar expresiones de salida
+
+- Estado — pendiente
+- Dependencias — B07
+- Procedimiento — Prueba la frase de salida aprobada y variantes. Comprueba retorno a espera y que una negación ambigua no cierre la aplicación.
+- Aceptación — «Ya no quiero charlar» termina Live
+- Resultado — Pendiente.
+
+### B09 — Añadir cierre ordenado por voz
+
+- Estado — pendiente
+- Dependencias — B08
+- Procedimiento — Usa la ruta existente de apagado. Verifica liberación del socket, captura y trabajadores incluso al repetir la orden.
+- Aceptación — «Orión, ciérrate» ejecuta la salida
+- Resultado — Pendiente.
+
+### B10 — Revisar perfil de voz existente
+
+- Estado — pendiente
+- Dependencias — A12
+- Procedimiento — Inspecciona formato y disponibilidad sin volcar biometría. Prueba perfil ausente, corrupto y válido.
+- Aceptación — Diagnóstico explícito de disponibilidad
+- Resultado — Pendiente.
+
+### B11 — Calibrar voz cercana, distante y baja
+
+- Estado — pendiente
+- Dependencias — B10
+- Procedimiento — Separa sesiones de calibración y prueba con consentimiento. Mide aceptaciones y rechazos por distancia y nivel, fija umbral antes de evaluar.
+- Aceptación — Umbral basado en grabaciones independientes
+- Resultado — Pendiente.
+
+### B12 — Evaluar música, vídeos y televisión como negativos
+
+- Estado — pendiente
+- Dependencias — B11
+- Procedimiento — Reproduce negativos etiquetados. Cuenta falsos despertares por hora de exposición y separa fallos del detector y del verificador.
+- Aceptación — Medición de activaciones falsas por hora
+- Resultado — Pendiente.
+
+### B13 — Integrar verificación adicional tras despertar
+
+- Estado — pendiente
+- Dependencias — B06,B12
+- Procedimiento — Coloca la decisión antes de cualquier efecto, incluido usuario_hablo. Prueba persona ajena, usuario y resultado incierto con herramientas espía.
+- Aceptación — Rechazo de voces ajenas antes de ejecutar órdenes
+- Resultado — Pendiente.
+
+### B14 — Añadir modo tolerante a voz baja
+
+- Estado — pendiente
+- Dependencias — B13
+- Procedimiento — Compara voz baja con el mismo conjunto negativo. Congela configuración y valida la puerta B con sesiones nuevas.
+- Aceptación — Recuperar intervenciones válidas sin aumentar activaciones falsas
+- Resultado — Pendiente.
+
+### C01 — Auditar los 50 audios existentes
+
+- Estado — completada
+- Dependencias — ninguna
+- Procedimiento — Cuenta archivos legibles, referencias, tasas, duración y duplicados. Informa discrepancias con los 50 previstos sin modificar originales.
+- Aceptación — Referencias y metadatos comprobados
+- Resultado — [Auditoría de los 50 WAV, referencias y plan Orión](PROGRESO.md#c01--auditar-los-50-audios-existentes).
+
+### C02 — Separar entrenamiento, validación y evaluación independiente
+
+- Estado — completada
+- Dependencias — C01
+- Procedimiento — Asigna grupos por sesión y huella a particiones estables. Haz fallar la validación si se repite contenido al agregar datos.
+- Aceptación — Ningún audio compartido entre conjuntos
+- Resultado — [Particiones estables por sesión y huella](PROGRESO.md#c02--particiones-estables-por-sesión-y-huella). Limitación: el corpus actual es una sola sesión, por lo que las 50 tomas quedan en entrenamiento y validación/evaluación esperan sesiones nuevas.
+
+### C03 — Completar las 150 frases pendientes
+
+- Estado — bloqueada
+- Dependencias — C02,A12
+- Procedimiento — Solicita al usuario las tomas faltantes mediante el grabador existente. Reanuda por ID, revisa cada referencia y verifica el total real.
+- Aceptación — Corpus inicial de 200 grabaciones
+- Resultado — Requiere intervención del usuario: grabar las 150 tomas que faltan con `benchmarks/grabar_corpus.py --orion`; las 50 existentes ya están auditadas y particionadas. El grabador ya guarda la sesión explícita.
+
+### C04 — Añadir frases espontáneas de español colombiano
+
+- Estado — bloqueada
+- Dependencias — C02
+- Procedimiento — Añade un estrato espontáneo con vacilaciones y correcciones reales. Conserva literal y normalización por separado.
+- Aceptación — Cobertura de muletillas y autocorrecciones
+- Resultado — Requiere intervención del usuario: hace falta audio espontáneo real con vacilaciones y autocorrecciones; no se sustituye por habla sintética.
+
+### C05 — Incorporar nombres de aplicaciones, artistas y servicios
+
+- Estado — completada
+- Dependencias — C02
+- Procedimiento — Etiqueta términos de la lista prioritaria y cuenta ejemplos por categoría y partición.
+- Aceptación — Conjunto de términos personales
+- Resultado — [Vocabulario de 16 términos y recuento por categoría y partición](PROGRESO.md#c05--términos-personales-por-categoría-y-partición). 12 términos aún no tienen ejemplos en las 50 tomas actuales.
+
+### C06 — Medir WER, nombres propios, números y negaciones
+
+- Estado — pendiente
+- Dependencias — C03,C04,C05
+- Procedimiento — Fija normalización y versión del motor. Mide en validación WER como (sustituciones + omisiones + inserciones) / palabras de referencia. Desglosa aciertos por categoría.
+- Aceptación — Línea base reproducible
+- Resultado — Pendiente.
+
+### C07 — Implementar tokenización compatible con Nemotron
+
+- Estado — pendiente
+- Dependencias — C06
+- Procedimiento — Verifica tokens contra el vocabulario del modelo instalado. Ensaya acentos, espacios y términos desconocidos con Sherpa.
+- Aceptación — Palabras personalizadas aceptadas por Sherpa
+- Resultado — Pendiente.
+
+### C08 — Comparar búsqueda greedy y beam de 2 y 4 caminos
+
+- Estado — pendiente
+- Dependencias — C07
+- Procedimiento — Compara las tres búsquedas con idéntico audio, hilos y calentamiento. Registra errores y latencia por frase.
+- Aceptación — Informe de precisión y latencia
+- Resultado — Pendiente.
+
+### C09 — Implementar vocabulario personal configurable
+
+- Estado — pendiente
+- Dependencias — C08
+- Procedimiento — Carga una lista opcional y prueba lista vacía, inválida y personalizada. Mide ganancias y falsas sustituciones fuera de lista.
+- Aceptación — Mejora medida en palabras difíciles
+- Resultado — Pendiente.
+
+### C10 — Seleccionar vocabulario por contexto
+
+- Estado — pendiente
+- Dependencias — C09
+- Procedimiento — Activa una lista por contexto. Cambia de dominio entre turnos y verifica que desaparezca el sesgo previo.
+- Aceptación — Música, servidor, agenda y aplicaciones
+- Resultado — Pendiente.
+
+### C11 — Evaluar tamaños de bloque y cierre de reconocimiento
+
+- Estado — pendiente
+- Dependencias — C10
+- Procedimiento — Varía bloque y detección de fin por separado. Mide tiempo desde fin de voz y palabras finales truncadas.
+- Aceptación — Menor espera sin regresión significativa
+- Resultado — Pendiente.
+
+### C12 — Comparar Nemotron contra Cohere Nano y Parakeet
+
+- Estado — pendiente
+- Dependencias — C11,E10
+- Procedimiento — Ejecuta los tres motores con las mismas particiones y condiciones. Indica incompatibilidades y reserva la evaluación final.
+- Aceptación — Mismo corpus y condiciones
+- Resultado — Pendiente.
+
+### C13 — Crear corrección manual de transcripciones en el tablero
+
+- Estado — pendiente
+- Dependencias — C02
+- Procedimiento — Vincula corrección a ID y versión en ui/tablero.py. Verifica edición y recarga sin incorporar automáticamente ejemplos de evaluación.
+- Aceptación — Correcciones persistentes y revisables
+- Resultado — Pendiente.
+
+### C14 — Estudiar una segunda transcripción selectiva
+
+- Estado — pendiente
+- Dependencias — C12
+- Procedimiento — Define el disparador con validación. Mide cuántas frases pasan de error a acierto y viceversa, incluido el coste total.
+- Aceptación — Beneficio medido en casos dudosos
+- Resultado — Pendiente.
+
+### C15 — Validar viabilidad de entrenamiento con NeMo
+
+- Estado — pendiente
+- Dependencias — C12
+- Procedimiento — Ensaya exportación mínima en entorno aislado y carga en el motor objetivo. Comprueba equivalencia de una muestra.
+- Aceptación — Prueba de exportación y compatibilidad
+- Resultado — Pendiente.
+
+### C16 — Entrenar un candidato personalizado si los datos lo justifican
+
+- Estado — pendiente
+- Dependencias — C15
+- Procedimiento — Si hay datos suficientes y mejora plausible, entrena fuera de la referencia. Guarda configuración, versión y vía de retorno.
+- Aceptación — Modelo separado y reversible
+- Resultado — Pendiente.
+
+### C17 — Comparar el candidato con el modelo original
+
+- Estado — pendiente
+- Dependencias — C16
+- Procedimiento — Congela candidato y original. Evalúa una vez sobre reserva independiente, aplica las metas C y prueba volver al original.
+- Aceptación — Aprobación basada en conjunto independiente
+- Resultado — Pendiente.
+
+### D01 — Crear pruebas con los errores de la última sesión
+
+- Estado — completada
+- Dependencias — ninguna
+- Procedimiento — Busca los tres casos reales en evidencia local permitida. Anonimiza y reproduce cada alta con almacén temporal. Si faltan, distingue pruebas sintéticas y deja pendiente la reproducción real.
+- Aceptación — Tres creaciones incorrectas reproducidas
+- Resultado — [Tres altas reproducidas con almacén temporal](PROGRESO.md#d01--reproducir-altas-incorrectas-de-la-última-sesión).
+
+### D02 — Exigir evidencia de intención de crear un recordatorio
+
+- Estado — completada
+- Dependencias — D01
+- Procedimiento — Exige intención afirmativa antes de escribir desde cualquier ruta. Prueba los tres negativos, una cita y una petición válida con una sola alta.
+- Aceptación — Las tres frases dejan de activar la herramienta
+- Resultado — [Guarda de intención en atajo, router, modelo y handler](PROGRESO.md#d02--exigir-intención-antes-de-crear-recordatorios).
+
+### D03 — Separar avisado y completado
+
+- Estado — completada
+- Dependencias — D02
+- Procedimiento — Sigue las escrituras de avisado y hecho desde Vigilante hasta Almacen. Emite dos avisos y comprueba pendiente hasta completar explícitamente.
+- Aceptación — Un aviso nunca completa la tarea
+- Resultado — [El aviso marca solo `avisado` y exige completar aparte](PROGRESO.md#d03--separar-avisado-y-completado).
+
+### D04 — Mantener visibles los recordatorios vencidos
+
+- Estado — completada
+- Dependencias — D03
+- Procedimiento — Avanza el reloj al día siguiente. Comprueba pendientes, vencidos y exclusión de completados tras recarga.
+- Aceptación — Aparecen en las consultas pendientes
+- Resultado — [Vencidos, pendientes y completados tras cambiar de día](PROGRESO.md#d04--mantener-visibles-los-vencidos).
+
+### D05 — Corregir el disparador «cuando vuelva a hablar»
+
+- Estado — completada
+- Dependencias — D03
+- Procedimiento — Rastrea usuario_hablo desde agent.py. Mueve el disparador al turno aceptado y prueba silencio, rechazo, eco y voz válida.
+- Aceptación — Solo se activa después de aceptar voz válida
+- Resultado — [El disparador espera a la voz aceptada](PROGRESO.md#d05--mover-usuario_hablo-al-turno-aceptado).
+
+### D06 — Conservar contexto de agenda
+
+- Estado — completada
+- Dependencias — D02
+- Procedimiento — Conserva tema y periodo en la sesión. Prueba el seguimiento aprobado y un cambio de tema sin escrituras.
+- Aceptación — «¿Y mañana?» sigue consultando recordatorios
+- Resultado — [Seguimiento «¿Y mañana?» y limpieza al cambiar de tema](PROGRESO.md#d06--conservar-tema-y-periodo-de-la-agenda).
+
+### D07 — Proteger fechas, cifras y negaciones del reformulador
+
+- Estado — completada
+- Dependencias — D02
+- Procedimiento — Compara datos protegidos antes y después de reformular. Si cambian, conserva el original. Inyecta fechas, cifras y negaciones alteradas.
+- Aceptación — Ningún dato importante alterado
+- Resultado — [Comparación exacta de fechas, cifras y negaciones](PROGRESO.md#d07--proteger-fechas-cifras-y-negaciones-del-reformulador).
+
+### D08 — Crear almacenamiento SQLite de agenda
+
+- Estado — completada
+- Dependencias — D03,D04
+- Procedimiento — Define operaciones compatibles con Almacen, esquema versionado y transacciones. Ejecuta las mismas pruebas contra JSON temporal y SQLite temporal.
+- Aceptación — Identificadores y estados persistentes
+- Resultado — [Almacén SQLite con el mismo contrato que el JSON](PROGRESO.md#d08--almacenamiento-sqlite-de-agenda). Aún no está conectado al agente.
+
+### D09 — Crear importación idempotente del JSON
+
+- Estado — completada
+- Dependencias — D08
+- Procedimiento — Importa una copia en transacción con clave de origen estable. Repite, interrumpe y reintenta. Compara IDs, campos y estados uno a uno. Conserva el JSON intacto.
+- Aceptación — Los 17 registros históricos se conservan
+- Resultado — [Importación transaccional; 17 de 17 iguales en una copia](PROGRESO.md#d09--importación-idempotente-del-json). El agente usa SQLite desde su próximo arranque.
+
+### D10 — Añadir revisión de históricos
+
+- Estado — completada
+- Dependencias — D09
+- Procedimiento — Presenta históricos sin reactivarlos. Restaura uno seleccionado y verifica aislamiento frente a los demás.
+- Aceptación — Recuperación manual de tareas antiguas
+- Resultado — [Lista y restauración de completados](PROGRESO.md#d10--revisión-de-históricos) por `scripts/historicos_recordatorios.py`.
+
+### D11 — Incorporar historial de cambios
+
+- Estado — completada
+- Dependencias — D09
+- Procedimiento — Registra transición y motivo en la misma transacción. Fuerza rollback y comprueba que tampoco quede historial ficticio.
+- Aceptación — Cada modificación queda registrada
+- Resultado — [Historial en la misma transacción](PROGRESO.md#d11--historial-de-cambios) (almacén SQLite).
+
+### D12 — Registrar entregas visuales y habladas por separado
+
+- Estado — completada
+- Dependencias — D11
+- Procedimiento — Guarda estado por ocurrencia y canal. Simula fallo antes y después de confirmar entrega. Usa deduplicación y reconcilia envíos inciertos antes de repetir.
+- Aceptación — Reinicios sin avisos duplicados
+- Resultado — [Entrega por canal con recibo de la voz](PROGRESO.md#d12--entregas-visuales-y-habladas), probada en simulación; falta oírla y verla con el agente real.
+
+### D13 — Recuperar vencimientos tras suspensión o reinicio
+
+- Estado — hecha
+- Dependencias — D12
+- Procedimiento — Simula suspensión cruzando varios plazos y dos reinicios. Agrupa lo pendiente y ejecuta D4 con señales simuladas.
+- Aceptación — Ninguna tarea desaparece
+- Resultado — [Avisos agrupados y señal de disponibilidad](PROGRESO.md#d13--recuperar-vencimientos), probado en simulación; la señal real de vídeo/silencio aún no existe.
+
+### D14 — Posponer recordatorios
+
+- Estado — hecha
+- Dependencias — D13
+- Procedimiento — Pospón una ocurrencia identificada. Verifica que el plazo original deja de dispararse y el nuevo avisa una vez.
+- Aceptación — «Avísame otra vez en diez minutos»
+- Resultado — [Posponer el último aviso](PROGRESO.md#d14--posponer), probado en simulación.
+
+### D15 — Cambiar fecha y hora
+
+- Estado — hecha
+- Dependencias — D13
+- Procedimiento — Resuelve fecha con reloj fijo y conserva campos no solicitados. Pregunta ante varios destinos.
+- Aceptación — «Pásalo para el viernes»
+- Resultado — [Cambiar fecha y hora](PROGRESO.md#d15--cambiar-fecha-y-hora), probado con reloj fijo.
+
+### D16 — Completar mediante contexto
+
+- Estado — hecha
+- Dependencias — D13
+- Procedimiento — Vincula la respuesta al último referente inequívoco. Con dos candidatos exige aclaración y conserva ambos.
+- Aceptación — «Ya lo hice»
+- Resultado — [Completar por contexto](PROGRESO.md#d16--completar-por-contexto), probado en simulación.
+
+### D17 — Repetición diaria y semanal
+
+- Estado — hecha
+- Dependencias — D13
+- Procedimiento — Genera la siguiente ocurrencia con identidad propia. Prueba cruces de semana y reinicio sin duplicados.
+- Aceptación — «Todos los lunes»
+- Resultado — [Repetición diaria y semanal](PROGRESO.md#d17--repetición-diaria-y-semanal), probada con reloj simulado.
+
+### D18 — Repetición mensual
+
+- Estado — pendiente
+- Dependencias — D17
+- Procedimiento — Define con el usuario la regla para días inexistentes si afecta al resultado. Prueba febrero bisiesto y cambio de año.
+- Aceptación — «El cinco de cada mes»
+- Resultado — Pendiente.
+
+### D19 — Consulta por periodo
+
+- Estado — hecha
+- Dependencias — D04
+- Procedimiento — Filtra por intervalos locales con inicio incluido y fin excluido. Prueba medianoche y límites semanales.
+- Aceptación — «¿Qué tengo esta semana?»
+- Resultado — [Consulta por periodo](PROGRESO.md#d19--consulta-por-periodo), probada con reloj fijo y reinicio.
+
+### D20 — Consulta de atrasados
+
+- Estado — hecha
+- Dependencias — D19
+- Procedimiento — Consulta pendientes anteriores a ahora y separa los que vencen justo ahora. Repite tras reinicio.
+- Aceptación — «¿Qué me falta por hacer?»
+- Resultado — [Consulta de atrasados](PROGRESO.md#d20--consulta-de-atrasados), probada con reloj fijo y reinicio.
+
+### D21 — Recordatorios por aplicación
+
+- Estado — hecha
+- Dependencias — D13
+- Procedimiento — Detecta transición de cerrada a abierta con proveedor simulado. Varias lecturas seguidas deben producir un solo aviso.
+- Aceptación — «Cuando abra Steam»
+- Resultado — [Disparo por transición de app](PROGRESO.md#d21--recordatorios-por-aplicación), probado con proveedor simulado.
+
+### D22 — Resumen inicial configurable
+
+- Estado — hecha
+- Dependencias — D13
+- Procedimiento — Prueba resumen desactivado, primer arranque y segundo arranque del día con acumulados.
+- Aceptación — Pendientes y agenda del día
+- Resultado — [Resumen inicial](PROGRESO.md#d22--resumen-inicial-configurable), probado: desactivado, primer y segundo arranque.
+
+### D23 — Añadir vista de agenda al tablero
+
+- Estado — pendiente
+- Dependencias — D14–D22
+- Procedimiento — Conecta listado y edición al mismo almacén. Verifica actualización tras recarga, conflictos y las siete situaciones de D4. Repite con H06 cuando esté disponible.
+- Aceptación — Edición, estado y vencimientos visibles
+- Resultado — Pendiente.
+
+### E01 — Inventariar modelos instalados y benchmarks anteriores
+
+- Estado — completada
+- Dependencias — ninguna
+- Procedimiento — Lista artefactos locales y resultados en benchmarks/results. Identifica equivalencias por versión y huella antes de descargar.
+- Aceptación — Evitar descargas duplicadas
+- Resultado — [Inventario con SHA-256, variantes y resultados locales](PROGRESO.md#e01--inventario-de-modelos-y-resultados). 62 artefactos, 0 duplicados exactos, 3 grupos de variantes con huellas distintas.
+
+### E02 — Crear catálogo de modelos y cuantizaciones
+
+- Estado — completada
+- Dependencias — E01
+- Procedimiento — Registra formato, origen, licencia, cuantización, tamaño y motor. Señala datos no comprobados.
+- Aceptación — Tamaño, licencia, motor y procedencia
+- Resultado — [Catálogo de 40 artefactos con datos no comprobados marcados](PROGRESO.md#e02--catálogo-de-modelos-y-cuantizaciones). 6 licencias comprobadas localmente; 34 sin comprobar.
+
+### E03 — Construir corpus conversacional independiente
+
+- Estado — completada
+- Dependencias — E01
+- Procedimiento — Etiqueta diálogos independientes por tema y contexto. Separa ejemplos de ajuste y evaluación.
+- Aceptación — Español colombiano y contexto
+- Resultado — [24 diálogos es-CO en archivos separados de ajuste y evaluación](PROGRESO.md#e03--corpus-conversacional-independiente). 6 temas, 4 contextos, sin mensajes compartidos entre particiones.
+
+### E04 — Construir corpus de ejecución de herramientas
+
+- Estado — completada
+- Dependencias — E01
+- Procedimiento — Extrae esquemas de tools/registry.py. Define herramienta y argumentos esperados o abstención con ejecutores simulados.
+- Aceptación — Acciones, argumentos y abstención
+- Resultado — [Esquemas activos y 64 casos validados con ejecutor simulado](PROGRESO.md#e04--corpus-de-ejecución-de-herramientas). 52 herramientas, 58 llamadas y 6 abstenciones.
+
+### E05 — Incorporar casos negativos y órdenes ambiguas
+
+- Estado — completada
+- Dependencias — E04
+- Procedimiento — Añade citas, negaciones, ambigüedad y permisos denegados. Cuenta llamadas indebidas además de errores de argumentos.
+- Aceptación — Detección de acciones inventadas
+- Resultado — [24 abstenciones y evaluador de llamadas indebidas/argumentos](PROGRESO.md#e05--casos-negativos-y-órdenes-ambiguas). Citas, negaciones, ambigüedad y permisos denegados, 6 casos de cada tipo.
+
+### E06 — Medir memoria, CPU y latencias completas
+
+- Estado — completada
+- Dependencias — E01
+- Procedimiento — Instrumenta arranque frío y caliente, CPU, memoria del conjunto y latencias extremo a extremo. Reporta tamaño de muestra y percentiles.
+- Aceptación — p50, p95 y consumo máximo
+- Resultado — [Turno completo en frío y caliente](PROGRESO.md#e06--memoria-cpu-y-latencias-completas): p50, p95 y RSS máximo. No incluye fin de turno, audio de salida ni ventana.
+
+### E07 — Crear comparador de respuestas a ciegas
+
+- Estado — completada
+- Dependencias — E03
+- Procedimiento — Mezcla respuestas con semilla registrada. Guarda la clave aparte hasta cerrar puntuaciones y prueba reconstrucción.
+- Aceptación — Evaluación sin identificar el modelo
+- Resultado — [Comparador a ciegas con semilla](PROGRESO.md#e07--comparador-de-respuestas-a-ciegas). Aún no se ha puntuado ninguna comparación.
+
+### E08 — Automatizar informe comparativo
+
+- Estado — completada
+- Dependencias — E05,E06,E07
+- Procedimiento — Genera informe por función con la tabla E. Normaliza a una escala común con mayor puntuación para mejores resultados. Prueba descartes y empates.
+- Aceptación — Clasificación por función y recursos
+- Resultado — [Informe por función con los pesos de la fase E](PROGRESO.md#e08--informe-comparativo). Las notas de calidad y exactitud se suministran en el JSON de entrada.
+
+### E09 — LFM3-1.7B Q4_K_M
+
+- Estado — pendiente
+- Dependencias — E02,E08
+- Procedimiento — Verifica el artefacto exacto según E2 y ensaya conversación con la línea base local.
+- Aceptación — Primer candidato conversacional
+- Resultado — Pendiente.
+
+### E10 — Cohere Transcribe Nano
+
+- Estado — pendiente
+- Dependencias — E02
+- Procedimiento — Verifica formato de entrada e integración STT con una frase conocida antes de C12. Documenta si el artefacto no existe o es incompatible.
+- Aceptación — Competidor de STT para C12
+- Resultado — Pendiente.
+
+### E11 — LFM3-1.7B QAD Q4_0
+
+- Estado — pendiente
+- Dependencias — E09
+- Procedimiento — Repite E09 cambiando cuantización. Compara calidad, RAM y demora.
+- Aceptación — Comparar cuantización
+- Resultado — Pendiente.
+
+### E12 — Nemotron Bolt E2B
+
+- Estado — pendiente
+- Dependencias — E08
+- Procedimiento — Justifica primero el coste. Mide diálogo y capacidad visual por separado con datos de prueba.
+- Aceptación — Calidad conversacional y capacidades multimodales
+- Resultado — Pendiente.
+
+### E13 — Olala mini 7A1B
+
+- Estado — pendiente
+- Dependencias — E08
+- Procedimiento — Mide planes válidos, tiempo de carga bajo demanda y liberación posterior.
+- Aceptación — Planificación bajo demanda
+- Resultado — Pendiente.
+
+### E14 — Salamandra 7B FC
+
+- Estado — pendiente
+- Dependencias — E08
+- Procedimiento — Ejecuta E04 y E05 en español. Desglosa nombre, argumentos y abstención.
+- Aceptación — Evaluación de herramientas en español
+- Resultado — Pendiente.
+
+### E15 — Aion 2.3B
+
+- Estado — pendiente
+- Dependencias — E08
+- Procedimiento — Compara resúmenes con hechos anotados y penaliza invenciones.
+- Aceptación — Resúmenes y memoria
+- Resultado — Pendiente.
+
+### E16 — Qwen3.5-2B Conversational
+
+- Estado — pendiente
+- Dependencias — E08
+- Procedimiento — Usa E07 y compara naturalidad y conservación de contexto.
+- Aceptación — Naturalidad
+- Resultado — Pendiente.
+
+### E17 — ZONOS3-Mini
+
+- Estado — pendiente
+- Dependencias — E08
+- Procedimiento — Usa frases idénticas y mide inteligibilidad, tiempo al primer audio y velocidad.
+- Aceptación — Calidad y velocidad de voz
+- Resultado — Pendiente.
+
+### E18 — llama.cpp CPU con diferentes cantidades de hilos
+
+- Estado — pendiente
+- Dependencias — E06
+- Procedimiento — Fija modelo y contexto. Barre cantidades de hilos con repeticiones y mide contención.
+- Aceptación — Fija modelo y contexto. Barre cantidades de hilos con repeticiones y mide contención.
+- Resultado — Pendiente.
+
+### E19 — Afinidad entre núcleos de rendimiento y eficiencia
+
+- Estado — pendiente
+- Dependencias — E18
+- Procedimiento — Detecta topología real. Compara afinidad por proceso y predeterminada, restaura al terminar.
+- Aceptación — Detecta topología real. Compara afinidad por proceso y predeterminada, restaura al terminar.
+- Resultado — Pendiente.
+
+### E20 — llama.cpp Vulkan con descarga parcial y completa
+
+- Estado — pendiente
+- Dependencias — E18
+- Procedimiento — Verifica backend efectivo y capas transferidas a GPU. Compara parcial y total con CPU y RAM compartida.
+- Aceptación — Verifica backend efectivo y capas transferidas a GPU. Compara parcial y total con CPU y RAM compartida.
+- Resultado — Pendiente.
+
+### E21 — llama.cpp SYCL para Iris Xe
+
+- Estado — pendiente
+- Dependencias — E18
+- Procedimiento — Comprueba soporte SYCL y dispositivo efectivo con la misma carga. Marca cualquier ejecución que vuelva a CPU.
+- Aceptación — Comprueba soporte SYCL y dispositivo efectivo con la misma carga. Marca cualquier ejecución que vuelva a CPU.
+- Resultado — Pendiente.
+
+### E22 — OpenVINO GenAI en CPU e iGPU
+
+- Estado — pendiente
+- Dependencias — E18
+- Procedimiento — Compara CPU e iGPU con exportación compatible. Registra conversión y comprueba fidelidad.
+- Aceptación — Compara CPU e iGPU con exportación compatible. Registra conversión y comprueba fidelidad.
+- Resultado — Pendiente.
+
+### E23 — Comparación Q4, Q5, Q6 e IQ compatibles
+
+- Estado — pendiente
+- Dependencias — E18
+- Procedimiento — Mantén familia y corpus fijos. Anota cuantizaciones incompatibles y curva de calidad frente a memoria.
+- Aceptación — Mantén familia y corpus fijos. Anota cuantizaciones incompatibles y curva de calidad frente a memoria.
+- Resultado — Pendiente.
+
+### E24 — Caché KV y reutilización de prompts
+
+- Estado — pendiente
+- Dependencias — E18
+- Procedimiento — Mide prefijos iguales y distintos, aciertos y primera respuesta. Verifica aislamiento entre sesiones.
+- Aceptación — Mide prefijos iguales y distintos, aciertos y primera respuesta. Verifica aislamiento entre sesiones.
+- Resultado — Pendiente.
+
+### E25 — Contextos de 2.048, 4.096 y 8.192 tokens
+
+- Estado — pendiente
+- Dependencias — E18
+- Procedimiento — Prueba los tres límites de contexto con entradas equivalentes y cercanas al límite. Registra truncamiento y pico.
+- Aceptación — Prueba los tres límites de contexto con entradas equivalentes y cercanas al límite. Registra truncamiento y pico.
+- Resultado — Pendiente.
+
+### E26 — Decodificación especulativa cuando sea compatible
+
+- Estado — pendiente
+- Dependencias — E18
+- Procedimiento — Comprueba compatibilidad del borrador. Compara tasa de aceptación, velocidad neta y memoria adicional.
+- Aceptación — Comprueba compatibilidad del borrador. Compara tasa de aceptación, velocidad neta y memoria adicional.
+- Resultado — Pendiente.
+
+### E27 — Competencia entre STT, TTS, conversación y trabajador
+
+- Estado — pendiente
+- Dependencias — E18
+- Procedimiento — Solapa transcripción, síntesis, chat y encargo. Mide pérdidas, p95 y pico conjunto.
+- Aceptación — Solapa transcripción, síntesis, chat y encargo. Mide pérdidas, p95 y pico conjunto.
+- Resultado — Pendiente.
+
+### E28 — Selección automática de configuración por función
+
+- Estado — pendiente
+- Dependencias — E08,E27
+- Procedimiento — Aplica filtros y pesos E a resultados disponibles. Repite con Orión activo y verifica retorno al perfil previo ante fallo.
+- Aceptación — Aplica filtros y pesos E a resultados disponibles. Repite con Orión activo y verifica retorno al perfil previo ante fallo.
+- Resultado — Pendiente.
+
+### F01 — Separar conversación, consulta, orden y encargo
+
+- Estado — pendiente
+- Dependencias — E04,E05
+- Procedimiento — Crea matriz por clase con casos limítrofes y registra confusiones sin ejecutar efectos.
+- Aceptación — Clasificación verificable
+- Resultado — Pendiente.
+
+### F02 — Crear contexto de última intención
+
+- Estado — pendiente
+- Dependencias — F01
+- Procedimiento — Guarda intención, entidades y alcance de sesión. Prueba continuidad, cambio de tema y reinicio.
+- Aceptación — «¿Y mañana?» conserva el tema
+- Resultado — Pendiente.
+
+### F03 — Resolver referencias
+
+- Estado — pendiente
+- Dependencias — F02
+- Procedimiento — Resuelve referencias sobre lista ordenada. Prueba índice inválido y dos referentes plausibles.
+- Aceptación — «Ese», «el segundo», «lo anterior»
+- Resultado — Pendiente.
+
+### F04 — Detectar autocorrecciones
+
+- Estado — pendiente
+- Dependencias — F02
+- Procedimiento — Sustituye solo el dato corregido. Prueba dos correcciones y conservación de los demás campos.
+- Aceptación — «El martes, perdón, el jueves»
+- Resultado — Pendiente.
+
+### F05 — Bloquear acciones mencionadas o negadas
+
+- Estado — pendiente
+- Dependencias — F01
+- Procedimiento — Evalúa polaridad por cláusula y prueba una orden positiva junto a una negada con espías.
+- Aceptación — Ningún efecto accidental
+- Resultado — Pendiente.
+
+### F06 — Priorizar información local del computador
+
+- Estado — pendiente
+- Dependencias — F01
+- Procedimiento — Resuelve métricas del equipo con proveedor local. Bloquea red en la prueba y verifica cero intentos.
+- Aceptación — Consultas de RAM permanecen locales
+- Resultado — Pendiente.
+
+### F07 — Validar herramientas disponibles
+
+- Estado — pendiente
+- Dependencias — F01
+- Procedimiento — Comprueba herramienta, argumentos y autorización en el límite de ejecución. Rechaza nombres inventados y permisos vencidos.
+- Aceptación — El modelo no inventa capacidades
+- Resultado — Pendiente.
+
+### F08 — Crear planes estructurados de acciones
+
+- Estado — pendiente
+- Dependencias — F03–F07
+- Procedimiento — Representa pasos con ID, argumentos, dependencias y estado. Exige cuatro pasos en el ejemplo F y rechaza ciclos.
+- Aceptación — Todos los pasos quedan identificados
+- Resultado — Pendiente.
+
+### F09 — Ejecutar pasos dependientes en orden
+
+- Estado — pendiente
+- Dependencias — F08
+- Procedimiento — Ejecuta con dobles, valida resultados y bloquea dependientes tras fallo. Revalida permisos al actuar.
+- Aceptación — Verificación antes de continuar
+- Resultado — Pendiente.
+
+### F10 — Detectar órdenes parcialmente resueltas
+
+- Estado — pendiente
+- Dependencias — F09
+- Procedimiento — Inyecta un fallo parcial y contrasta el resumen con los efectos realmente observados.
+- Aceptación — Informar qué faltó
+- Resultado — Pendiente.
+
+### F11 — Permitir cancelación y corrección de planes
+
+- Estado — pendiente
+- Dependencias — F09
+- Procedimiento — Cancela entre pasos y corrige los pendientes. Verifica una sola ejecución de cada efecto previo.
+- Aceptación — Sin repetir acciones completadas
+- Resultado — Pendiente.
+
+### F12 — Generar conjunto de entrenamiento actualizado
+
+- Estado — pendiente
+- Dependencias — C17,F07
+- Procedimiento — Genera ejemplos desde el registro vigente y transcripciones verificadas. Excluye reserva, duplicados y datos sensibles.
+- Aceptación — Datos de herramientas reales
+- Resultado — Pendiente.
+
+### F13 — Reentrenar FunctionGemma
+
+- Estado — pendiente
+- Dependencias — F12
+- Procedimiento — Entrena candidato aislado y compara con el router previo en órdenes independientes. Conserva la versión anterior y su configuración.
+- Aceptación — Comparación independiente con el router previo
+- Resultado — Pendiente.
+
+### F14 — Añadir abstención y aclaración
+
+- Estado — pendiente
+- Dependencias — F10,F11
+- Procedimiento — Prueba preguntas de aclaración y abstención sin efectos. Repite toda la regresión F con el router elegido.
+- Aceptación — Preguntar cuando la intención sea ambigua
+- Resultado — Pendiente.
+
+### G01 — Ampliar la cola persistente existente
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Reabre una cola de prueba anterior. Verifica conservación de IDs y orden estable al empatar prioridades.
+- Aceptación — Identificadores y prioridades
+- Resultado — Pendiente.
+
+### G02 — Consultar todos los encargos
+
+- Estado — pendiente
+- Dependencias — G01
+- Procedimiento — Compara consulta por ID con listado completo en cola vacía, mixta y terminada.
+- Aceptación — Estado individual y conjunto
+- Resultado — Pendiente.
+
+### G03 — Cancelar encargos
+
+- Estado — pendiente
+- Dependencias — G01
+- Procedimiento — Cancela antes y durante ejecución. Reabre y verifica que no se reactive ni se anuncie éxito ficticio.
+- Aceptación — Cancelación persistente y segura
+- Resultado — Pendiente.
+
+### G04 — Pausar trabajo pesado durante una conversación
+
+- Estado — pendiente
+- Dependencias — G01
+- Procedimiento — Simula inicio y fin de conversación. Mide carga y latencia antes y después de pausar y reanudar.
+- Aceptación — Menor competencia por recursos
+- Resultado — Pendiente.
+
+### G05 — Registrar resultados verificables
+
+- Estado — pendiente
+- Dependencias — G01
+- Procedimiento — Asocia resultado con ID y comprobante mínimo sin secretos. Prueba fallos y resultados incompletos.
+- Aceptación — Evidencia de ejecución
+- Resultado — Pendiente.
+
+### G06 — Recuperar trabajos después de reiniciar
+
+- Estado — pendiente
+- Dependencias — G03,G05
+- Procedimiento — Interrumpe antes y después del efecto. Reconcilia estado externo antes de reintentar y retén casos inciertos.
+- Aceptación — Sin efectos duplicados
+- Resultado — Pendiente.
+
+### G07 — Permitir encargos condicionados a eventos
+
+- Estado — pendiente
+- Dependencias — G06
+- Procedimiento — Persiste condición y evento consumido. Repite la notificación tras reinicio y exige un único trabajo.
+- Aceptación — «Cuando termine la descarga»
+- Resultado — Pendiente.
+
+### G08 — Entregar resultados según disponibilidad
+
+- Estado — pendiente
+- Dependencias — G05,D12
+- Procedimiento — Aplica D4 a resultados acumulados. Prueba vídeo, pausa y reanudación sin aviso doble.
+- Aceptación — Sin interrumpir vídeos
+- Resultado — Pendiente.
+
+### G09 — Batería
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Simula descarga, conexión a corriente y equipo sin batería. Comprueba umbral y rearme.
+- Aceptación — Avisar antes de agotarse
+- Resultado — Pendiente.
+
+### G10 — RAM
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Simula pico y presión sostenida. Identifica procesos y verifica que solo se proponga intervenir.
+- Aceptación — Detectar presión sostenida e identificar procesos
+- Resultado — Pendiente.
+
+### G11 — Almacenamiento
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Usa espacio libre por volumen y prueba cruce y recuperación del umbral sin borrar archivos.
+- Aceptación — Advertir sobre espacio insuficiente
+- Resultado — Pendiente.
+
+### G12 — CPU
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Inyecta carga sostenida y proceso desaparecido durante la lectura. Verifica aviso sin cierre.
+- Aceptación — Detectar procesos con consumo anómalo sostenido
+- Resultado — Pendiente.
+
+### G13 — Red
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Simula desconexiones transitorias, persistentes y recuperación sin generar tráfico de prueba no autorizado.
+- Aceptación — Informar de pérdidas persistentes de conexión
+- Resultado — Pendiente.
+
+### G14 — Jellyfin
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Usa comprobación de lectura autorizada. Distingue tiempo agotado, acceso denegado y servicio caído sin reiniciar.
+- Aceptación — Consultar disponibilidad autorizada
+- Resultado — Pendiente.
+
+### G15 — Servicios domésticos
+
+- Estado — pendiente
+- Dependencias — G14
+- Procedimiento — Prueba lista de servicios permitidos y rechazo fuera de lista con dobles.
+- Aceptación — Comprobar estado mediante interfaces permitidas
+- Resultado — Pendiente.
+
+### G16 — Descargas y trabajos
+
+- Estado — pendiente
+- Dependencias — G07
+- Procedimiento — Detecta transición a finalizado. Distingue error, cancelación y éxito sin anuncios repetidos.
+- Aceptación — Informar al finalizar
+- Resultado — Pendiente.
+
+### G17 — Agenda
+
+- Estado — pendiente
+- Dependencias — D13
+- Procedimiento — Lee próximas y vencidas con reloj simulado. Evita duplicar entregas del vigilante.
+- Aceptación — Detectar tareas próximas y vencidas
+- Resultado — Pendiente.
+
+### G18 — Centro de avisos
+
+- Estado — pendiente
+- Dependencias — G08–G17
+- Procedimiento — Agrupa por origen e incidente, prioriza y rearma al recuperarse. Verifica reposo sin llamadas al modelo y niveles de autonomía de G.
+- Aceptación — Agrupar, priorizar y evitar repeticiones
+- Resultado — Pendiente.
+
+### H01 — Consultar espacios de trabajo de Hyprland
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Analiza respuesta simulada de hyprctl en JSON. Maneja sesión ausente y varios monitores.
+- Aceptación — Estado actual
+- Resultado — Pendiente.
+
+### H02 — Cambiar de workspace
+
+- Estado — pendiente
+- Dependencias — H01
+- Procedimiento — Valida destino y vuelve a consultar tras cambiar. Prueba destino activo y error.
+- Aceptación — «Ve al escritorio tres»
+- Resultado — Pendiente.
+
+### H03 — Localizar aplicaciones abiertas
+
+- Estado — pendiente
+- Dependencias — H01
+- Procedimiento — Identifica ventanas por clase e ID. Maneja títulos cambiantes y varias instancias.
+- Aceptación — Evitar aperturas duplicadas
+- Resultado — Pendiente.
+
+### H04 — Mover y enfocar ventanas
+
+- Estado — pendiente
+- Dependencias — H03
+- Procedimiento — Mueve o enfoca el ID seleccionado y verifica el resultado. Prueba cierre concurrente.
+- Aceptación — Control de aplicaciones
+- Resultado — Pendiente.
+
+### H05 — Consultar aplicaciones multimedia activas
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Simula sesiones multimedia activas, pausadas, ausentes y simultáneas.
+- Aceptación — Detección de reproducción
+- Resultado — Pendiente.
+
+### H06 — Distinguir música y vídeo
+
+- Estado — pendiente
+- Dependencias — H05
+- Procedimiento — Cruza reproducción, aplicación activa y pantalla completa. Prueba música con otra ventana maximizada, vídeo y pausa. Repite D4 y G08.
+- Aceptación — Política de avisos correcta
+- Resultado — Pendiente.
+
+### H07 — Mejorar control general del volumen
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Lee volumen antes y después en la salida correcta. Prueba límites, silencio y cambio de dispositivo.
+- Aceptación — Confirmación del nivel real
+- Resultado — Pendiente.
+
+### H08 — Comprobar Spotify Connect en la Samsung AU8000
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Comprueba visibilidad desde el cliente oficial con la AU8000 disponible. Anota dispositivo y resultado sin credenciales.
+- Aceptación — Televisor visible desde la app oficial
+- Resultado — Pendiente.
+
+### H09 — Validar encendido y disponibilidad del televisor
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Consulta estado antes de continuar. Verifica apagada, disponible y sin respuesta con tiempos acotados.
+- Aceptación — Estado confirmado antes de continuar
+- Resultado — Pendiente.
+
+### H10 — Comprobar disponibilidad de la aplicación oficial de Spotify en Tizen
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Confirma en el televisor modelo, región y disponibilidad de la aplicación oficial. Documenta versión o bloqueo.
+- Aceptación — Compatibilidad documentada
+- Resultado — Pendiente.
+
+### H11 — Evaluar panel manual independiente para Spotify
+
+- Estado — pendiente
+- Dependencias — H10
+- Procedimiento — Revisa política vigente en fuente oficial y registra fecha y alcance. Mantén el panel manual aislado de voz y herramientas.
+- Aceptación — Cumplimiento de la política vigente
+- Resultado — Pendiente.
+
+### H12 — Verificar reproducción en TV y retorno al computador desde Spotify Connect
+
+- Estado — pendiente
+- Dependencias — H08–H10
+- Procedimiento — Usa el cliente oficial para transferir y regresar. Verifica destino audible en ambos sentidos y registra prueba física.
+- Aceptación — Prueba física documentada
+- Resultado — Pendiente.
+
+### H13 — Mejorar control local de YouTube y aplicaciones del televisor
+
+- Estado — pendiente
+- Dependencias — H09
+- Procedimiento — Prueba controles locales autorizados, verifica aplicación activa y maneja desconexión sin afirmar éxito.
+- Aceptación — Resultados comprobables
+- Resultado — Pendiente.
+
+### I01 — Crear controlador de sesión independiente
+
+- Estado — pendiente
+- Dependencias — B08
+- Procedimiento — Define estados y transiciones de sesión. Simula salida durante escucha, generación y reproducción.
+- Aceptación — Separar escucha, pensamiento y reproducción
+- Resultado — Pendiente.
+
+### I02 — Asignar identificadores a intervenciones
+
+- Estado — pendiente
+- Dependencias — I01
+- Procedimiento — Propaga ID desde entrada hasta TTS. Inyecta respuesta tardía y descártala.
+- Aceptación — Resultados asociados al turno correcto
+- Resultado — Pendiente.
+
+### I03 — Unificar escucha de cola e interrupciones
+
+- Estado — pendiente
+- Dependencias — I02
+- Procedimiento — Alimenta ambos detectores con el mismo tramo. Comprueba deduplicación sin perder una segunda frase distinta.
+- Aceptación — Una frase genera un único turno
+- Resultado — Pendiente.
+
+### I04 — Propagar cancelación al modelo
+
+- Estado — pendiente
+- Dependencias — I02
+- Procedimiento — Cancela generación y descarta fragmentos tardíos. Verifica que el turno siguiente permanece activo.
+- Aceptación — Descartar generaciones antiguas
+- Resultado — Pendiente.
+
+### I05 — Interrumpir reproducción inmediatamente
+
+- Estado — pendiente
+- Dependencias — I03,I04
+- Procedimiento — Mide desde confirmación hasta última muestra audible, incluida cola. Prueba interrupciones repetidas.
+- Aceptación — Corte en menos de 200 ms tras confirmación
+- Resultado — Pendiente.
+
+### I06 — Detectar señales de escucha
+
+- Estado — pendiente
+- Dependencias — I03
+- Procedimiento — Contrasta asentimiento breve con orden de parar. Verifica continuidad solo en el primer caso.
+- Aceptación — «Ajá» permite continuar
+- Resultado — Pendiente.
+
+### I07 — Detectar correcciones
+
+- Estado — pendiente
+- Dependencias — I06,F04
+- Procedimiento — Interrumpe con una corrección y valida el nuevo referente antes de actuar.
+- Aceptación — Reformular en contexto
+- Resultado — Pendiente.
+
+### I08 — Conservar únicamente el contenido reproducido
+
+- Estado — pendiente
+- Dependencias — I05
+- Procedimiento — Registra avance confirmado de reproducción. Interrumpe a mitad de frase e inspecciona el contexto siguiente.
+- Aceptación — Memoria coherente
+- Resultado — Pendiente.
+
+### I09 — Permitir encargos durante la charla
+
+- Estado — pendiente
+- Dependencias — I02,G04
+- Procedimiento — Envía un encargo con ID y continúa el diálogo. Comprueba pausa de trabajo pesado y entrega posterior.
+- Aceptación — Trabajo y conversación simultáneos
+- Resultado — Pendiente.
+
+### I10 — Afinar el tono en español colombiano
+
+- Estado — pendiente
+- Dependencias — I01
+- Procedimiento — Evalúa a ciegas diálogos breves con hablantes locales. Registra ejemplos y criterio de preferencia.
+- Aceptación — Respuestas naturales y breves
+- Resultado — Pendiente.
+
+### I11 — Evitar repetir el discurso del usuario en primera persona
+
+- Estado — pendiente
+- Dependencias — I10
+- Procedimiento — Contrasta pronombres, citas y atribución de acciones en respuestas de varios turnos.
+- Aceptación — Identidad conversacional consistente
+- Resultado — Pendiente.
+
+### I12 — Reducir el primer fragmento de voz
+
+- Estado — pendiente
+- Dependencias — I05
+- Procedimiento — Mide tiempo a primera muestra variando segmentación. Prueba números, abreviaturas y cortes naturales.
+- Aceptación — Menor latencia percibida
+- Resultado — Pendiente.
+
+### I13 — Evaluar TTS alternativos
+
+- Estado — pendiente
+- Dependencias — I12
+- Procedimiento — Compara voces disponibles con frases fijas, escucha ciega y consumo concurrente. Conserva referencia.
+- Aceptación — Calidad y velocidad comparables
+- Resultado — Pendiente.
+
+### I14 — Actualizar el círculo de Orión
+
+- Estado — pendiente
+- Dependencias — I02
+- Procedimiento — Sincroniza el círculo con eventos del turno vigente. Prueba cancelación y eventos fuera de orden.
+- Aceptación — Estados visuales sincronizados
+- Resultado — Pendiente.
+
+### I15 — Ejecutar conversación continua de una hora
+
+- Estado — pendiente
+- Dependencias — I01–I14
+- Procedimiento — Ejecuta 60 minutos con interrupciones, referencias y encargos. Registra bloqueos, memoria y pérdidas de contexto sin guardar conversaciones.
+- Aceptación — Sin bloqueo ni pérdida de contexto operativo
+- Resultado — Pendiente.
+
+### J01 — Separar memoria conversacional, personal, episódica y operativa.
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Define propietario, caducidad y alcance de cada tipo. Prueba aislamiento entre sesiones.
+- Aceptación — Define propietario, caducidad y alcance de cada tipo. Prueba aislamiento entre sesiones.
+- Resultado — Pendiente.
+
+### J02 — Añadir procedencia, fecha y vigencia de recuerdos.
+
+- Estado — pendiente
+- Dependencias — J01
+- Procedimiento — Añade metadatos y prueba recuerdos vencidos y antiguos sin procedencia conocida.
+- Aceptación — Añade metadatos y prueba recuerdos vencidos y antiguos sin procedencia conocida.
+- Resultado — Pendiente.
+
+### J03 — Permitir correcciones y revisión desde el tablero.
+
+- Estado — pendiente
+- Dependencias — J02
+- Procedimiento — Edita un recuerdo en el tablero. Verifica persistencia, trazabilidad e invalidación de caché.
+- Aceptación — Edita un recuerdo en el tablero. Verifica persistencia, trazabilidad e invalidación de caché.
+- Resultado — Pendiente.
+
+### J04 — Comparar FTS5 con embeddings locales especializados.
+
+- Estado — pendiente
+- Dependencias — J02
+- Procedimiento — Compara aciertos entre los primeros resultados, latencia y RAM en consultas etiquetadas idénticas.
+- Aceptación — Compara aciertos entre los primeros resultados, latencia y RAM en consultas etiquetadas idénticas.
+- Resultado — Pendiente.
+
+### J05 — Incorporar recuperación semántica si existe una mejora medible.
+
+- Estado — pendiente
+- Dependencias — J04
+- Procedimiento — Activa el índice alternativo solo con mejora reproducible. Simula índice ausente y retorno a búsqueda local.
+- Aceptación — Activa el índice alternativo solo con mejora reproducible. Simula índice ausente y retorno a búsqueda local.
+- Resultado — Pendiente.
+
+### J06 — Aprender preferencias confirmadas y rutinas habituales.
+
+- Estado — pendiente
+- Dependencias — J03
+- Procedimiento — Distingue propuesta de preferencia confirmada. Prueba rechazo, contradicción y corrección.
+- Aceptación — Distingue propuesta de preferencia confirmada. Prueba rechazo, contradicción y corrección.
+- Resultado — Pendiente.
+
+### J07 — Crear interfaz común de proveedores locales y remotos.
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Define contrato común con proveedor local por defecto. Simula indisponibilidad y verifica cero conexiones externas.
+- Aceptación — Define contrato común con proveedor local por defecto. Simula indisponibilidad y verifica cero conexiones externas.
+- Resultado — Pendiente.
+
+### J08 — Integrar la [API oficial de DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/).
+
+- Estado — pendiente
+- Dependencias — J07
+- Procedimiento — Verifica documentación oficial enlazada en J. Implementa adaptador inactivo con transporte falso y prueba errores, límites y tiempos de espera.
+- Aceptación — Verifica documentación oficial enlazada en J. Implementa adaptador inactivo con transporte falso y prueba errores, límites y tiempos de espera.
+- Resultado — Pendiente.
+
+### J09 — Guardar credenciales en el llavero del sistema.
+
+- Estado — pendiente
+- Dependencias — J07
+- Procedimiento — Simula llavero cerrado y clave ausente. Comprueba que configuración, errores y registros no contengan la clave.
+- Aceptación — Simula llavero cerrado y clave ausente. Comprueba que configuración, errores y registros no contengan la clave.
+- Resultado — Pendiente.
+
+### J10 — Incorporar activación explícita mediante «consulta esto con DeepSeek».
+
+- Estado — pendiente
+- Dependencias — J08,J09
+- Procedimiento — Habilita solo la consulta explícita del turno actual. Prueba frase citada, negativa y turno posterior con transporte falso.
+- Aceptación — Habilita solo la consulta explícita del turno actual. Prueba frase citada, negativa y turno posterior con transporte falso.
+- Resultado — Pendiente.
+
+### J11 — Añadir vista previa de información sensible antes del envío.
+
+- Estado — pendiente
+- Dependencias — J10
+- Procedimiento — Muestra contenido mínimo, permite omitir datos y cancelar. Comprueba el cuerpo exacto contra el aprobado antes de transmitir.
+- Aceptación — Muestra contenido mínimo, permite omitir datos y cancelar. Comprueba el cuerpo exacto contra el aprobado antes de transmitir.
+- Resultado — Pendiente.
+
+### J12 — Registrar consumo y establecer límites.
+
+- Estado — pendiente
+- Dependencias — J10
+- Procedimiento — Aplica límites antes de enviar y registra uso agregado tras responder. Prueba presupuesto agotado y reinicio.
+- Aceptación — Aplica límites antes de enviar y registra uso agregado tras responder. Prueba presupuesto agotado y reinicio.
+- Resultado — Pendiente.
+
+### J13 — Confirmar funcionamiento completamente local sin credenciales.
+
+- Estado — pendiente
+- Dependencias — J11,J12
+- Procedimiento — Ejecuta sin claves y con red interceptada. Exige operación local completa y cero llamadas remotas implícitas.
+- Aceptación — Ejecuta sin claves y con red interceptada. Exige operación local completa y cero llamadas remotas implícitas.
+- Resultado — Pendiente.
+
+### J14 — Recuperar captura de pantalla únicamente bajo petición.
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Comprueba rutas presentes antes de recuperar funciones retiradas. Simula permiso denegado y captura puntual solicitada sin almacenamiento continuo.
+- Aceptación — Comprueba rutas presentes antes de recuperar funciones retiradas. Simula permiso denegado y captura puntual solicitada sin almacenamiento continuo.
+- Resultado — Pendiente.
+
+### J15 — Añadir OCR y accesibilidad antes de cargar modelos visuales.
+
+- Estado — pendiente
+- Dependencias — J14
+- Procedimiento — Prueba texto accesible y OCR local en pantallas sintéticas. Evita cargar visión cuando basten.
+- Aceptación — Prueba texto accesible y OCR local en pantallas sintéticas. Evita cargar visión cuando basten.
+- Resultado — Pendiente.
+
+### J16 — Comparar LFM3-VL-2B, Bolt y otros candidatos compatibles.
+
+- Estado — pendiente
+- Dependencias — J15
+- Procedimiento — Compara candidatos compatibles con las mismas pantallas autorizadas. Mide precisión, tiempo y memoria.
+- Aceptación — Compara candidatos compatibles con las mismas pantallas autorizadas. Mide precisión, tiempo y memoria.
+- Resultado — Pendiente.
+
+### J17 — Evolucionar el portal privado actual a aplicación web instalable.
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Conserva el acceso privado. Verifica instalación, actualización y caché sin contenido personal ni credenciales.
+- Aceptación — Conserva el acceso privado. Verifica instalación, actualización y caché sin contenido personal ni credenciales.
+- Resultado — Pendiente.
+
+### J18 — Sincronizar pendientes y encargos entre dispositivos.
+
+- Estado — pendiente
+- Dependencias — J17,D13,G06
+- Procedimiento — Sincroniza por ID y versión. Simula conflicto, desconexión y reenvío sin duplicar tareas ni efectos.
+- Aceptación — Sincroniza por ID y versión. Simula conflicto, desconexión y reenvío sin duplicar tareas ni efectos.
+- Resultado — Pendiente.
+
+### J19 — Registrar fallos recurrentes y generar propuestas de mejora.
+
+- Estado — pendiente
+- Dependencias — ninguna
+- Procedimiento — Agrupa errores depurados por causa. Comprueba que solo se generen propuestas revisables.
+- Aceptación — Agrupa errores depurados por causa. Comprueba que solo se generen propuestas revisables.
+- Resultado — Pendiente.
+
+### J20 — Probar nuevas herramientas en aislamiento.
+
+- Estado — pendiente
+- Dependencias — J19
+- Procedimiento — Prueba herramientas con entradas sintéticas, recursos limitados y sin efectos reales. Verifica aislamiento ante error.
+- Aceptación — Prueba herramientas con entradas sintéticas, recursos limitados y sin efectos reales. Verifica aislamiento ante error.
+- Resultado — Pendiente.
+
+### J21 — Exigir revisión antes de incorporar código generado.
+
+- Estado — pendiente
+- Dependencias — J20
+- Procedimiento — Presenta cambios, pruebas, riesgos y reversión para revisión. Comprueba que rechazo o falta de aprobación impidan la incorporación.
+- Aceptación — Presenta cambios, pruebas, riesgos y reversión para revisión. Comprueba que rechazo o falta de aprobación impidan la incorporación.
+- Resultado — Pendiente.
