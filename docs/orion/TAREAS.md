@@ -237,11 +237,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### C03 — Completar las 150 frases pendientes
 
-- Estado — bloqueada
+- Estado — completada
 - Dependencias — C02,A12
 - Procedimiento — Solicita al usuario las tomas faltantes mediante el grabador existente. Reanuda por ID, revisa cada referencia y verifica el total real.
 - Aceptación — Corpus inicial de 200 grabaciones
-- Resultado — Requiere intervención del usuario: grabar las 150 tomas que faltan con `benchmarks/grabar_corpus.py --orion`; las 50 existentes ya están auditadas y particionadas. El grabador ya guarda la sesión explícita.
+- Resultado — El usuario grabó las 150 tomas: 200 WAV legibles (16 kHz, mono, 594 s), 200 referencias en `corpus.csv`, 0 pendientes y la secuencia coincide con `orion.tsv` ([detalle](PROGRESO.md#c03--corpus-de-200-grabaciones)).
 
 ### C04 — Añadir frases espontáneas de español colombiano
 

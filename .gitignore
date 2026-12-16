@@ -87,3 +87,6 @@ cola.wav
 benchmarks/results/orion-privado/
 # Added by code-review-graph
 .code-review-graph/
+
+# Habla espontánea grabada (C04): tu voz
+benchmarks/corpus/espontaneo/

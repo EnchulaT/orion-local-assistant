@@ -902,3 +902,11 @@ Con el OK del usuario se aplicó `monitor.mode = true` en `config/pipewire/bmo-e
 Al probar el agente real con `monitor.mode = true` **no sonaba ninguna voz**: el log muestra `PulseAudio: Unable to create stream: Timeout` en cada reproducción por el dispositivo ALSA `pulse` (PortAudio/sounddevice); `paplay`, `aplay` y `pw-play` sí sonaban. Reproducido fuera del agente con `sd.play(..., device='pulse')`: se cuelga con monitor y funciona con la configuración anterior. Se restauró `monitor.mode = false` en `~/.config/pipewire/pipewire.conf.d/` y en `config/pipewire/bmo-echo-cancel.conf`, y el audio volvió a funcionar. El README ya no promete la cancelación de música/vídeo. Se conserva el cambio de `aplicar_aec` (solo fija `PULSE_SINK` si `bmo_ec_sink` existe), que es inofensivo con `false`.
 
 **Pendiente de A09/A12:** el rechazo de 39/49 dB es real con la fuente de monitor, pero el agente no puede reproducir por `pulse` con ese módulo. Líneas a investigar: abrir la salida del agente por otro dispositivo (p. ej. `default` o por nombre) con monitor, o usar `bmo_ec_sink` como salida predeterminada.
+
+## C03 — Corpus de 200 grabaciones
+
+16 dic 2026. El usuario completó las 150 tomas con `grabar_corpus.py --orion`. `auditar_corpus.py`: 200 WAV legibles, 200 referencias, 0 duplicados de audio, plan Orión 200/200 con audio. Sus 6 «ERROR» restantes son expectativas viejas de C01 (50 audios, 20 comandos…): el auditor aún no sabe del corpus de 200; no es un fallo de los datos. `particionar_corpus.py`: 50 de entrenamiento y 150 de validación, 2 sesiones. Pendiente menor: parametrizar el total esperado del auditor.
+
+## C04 — Herramienta de grabación espontánea (en curso)
+
+`benchmarks/grabar_espontaneo.py`: 12 temas/situaciones; el usuario habla libre y luego escribe lo dicho **literal**; se guardan `esp_NNN.wav` y `espontaneo.csv` (literal y normalizado por separado, sin muletillas ni tildes) en `benchmarks/corpus/espontaneo/` (ignorado por git: es la voz del usuario). Reanuda por tema. Pruebas de la normalización en `tests/test_grabar_espontaneo.py`. C04 queda en curso hasta que el usuario grabe. Revertir: borrar el script, su prueba y la línea de `.gitignore`.
