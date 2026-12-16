@@ -877,11 +877,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G01 — Ampliar la cola persistente existente
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Reabre una cola de prueba anterior. Verifica conservación de IDs y orden estable al empatar prioridades.
 - Aceptación — Identificadores y prioridades
-- Resultado — Pendiente.
+- Resultado — [Prioridad e IDs estables en la cola](PROGRESO.md#g01--prioridades-en-la-cola-persistente).
 
 ### G02 — Consultar todos los encargos
 

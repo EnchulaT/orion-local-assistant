@@ -117,3 +117,42 @@ def test_memoria_idempotente(tmp_path):
     for _ in range(2):
         procesar("memoria", "me gusta la salsa", {"dato":"me gusta la salsa"})
     assert memoria_larga.listar(ruta) == ["me gusta la salsa"]
+
+
+def _cola(ruta, hechos=None):
+    hechos = [] if hechos is None else hechos
+    return ColaTrabajos(ruta, lambda t, x, d: hechos.append(x) or "ok", lambda *_: None), hechos
+
+
+def test_g01_mayor_prioridad_primero_y_empates_por_llegada(tmp_path):
+    cola, hechos = _cola(tmp_path / "c.db")
+    a = cola.agregar("memoria", "a", {"dato": "x"})
+    b = cola.agregar("memoria", "b", {"dato": "x"}, prioridad=5)
+    c = cola.agregar("memoria", "c", {"dato": "x"})
+    d = cola.agregar("memoria", "d", {"dato": "x"}, prioridad=5)
+    assert (a, b, c, d) == (1, 2, 3, 4)
+    for _ in range(4):
+        assert cola.paso()
+    assert hechos == ["b", "d", "a", "c"]
+
+
+def test_g01_reabre_cola_anterior_sin_prioridad_y_conserva_ids(tmp_path):
+    import sqlite3
+    ruta = tmp_path / "vieja.db"
+    with sqlite3.connect(ruta) as db:  # esquema previo a G01
+        db.execute("""CREATE TABLE trabajos (id INTEGER PRIMARY KEY, creado TEXT NOT NULL, tipo TEXT NOT NULL,
+            texto TEXT NOT NULL, datos TEXT NOT NULL, estado TEXT NOT NULL DEFAULT 'pendiente',
+            intentos INTEGER NOT NULL DEFAULT 0, resultado TEXT, actualizado TEXT, clave TEXT UNIQUE)""")
+        for i in (7, 9):
+            db.execute("INSERT INTO trabajos(id,creado,tipo,texto,datos) VALUES(?,?,?,?,?)",
+                       (i, "2026-12-01T00:00:00", "memoria", f"v{i}", '{"dato": "x"}'))
+    cola, hechos = _cola(ruta)
+    assert [r["id"] for r in cola.recientes()] == [9, 7]
+    assert all(r["prioridad"] == 0 for r in cola.recientes())
+    nuevo = cola.agregar("memoria", "nuevo", {"dato": "x"}, prioridad=1)
+    assert nuevo == 10
+    for _ in range(3):
+        cola.paso()
+    assert hechos == ["nuevo", "v7", "v9"]
+    again, _ = _cola(ruta)  # reabrir de nuevo no rompe la migración
+    assert [r["id"] for r in again.recientes()] == [10, 9, 7]

@@ -882,3 +882,9 @@ Revertir: borrar `tests/test_flujos_audio.py`.
 Con el OK del usuario se aplicó `monitor.mode = true` en `config/pipewire/bmo-echo-cancel.conf` y en `~/.config/pipewire/pipewire.conf.d/` (copia de la anterior en el scratchpad de la sesión; se reinició `pipewire` y `pipewire-pulse`). Se mantiene el nombre `bmo_ec_source`, así que `FUENTE_AEC` no cambia. En modo monitor ya no existe `bmo_ec_sink`: `aplicar_aec` solo fija `PULSE_SINK` si el sumidero existe (`existe_sumidero_pulse`), y la voz de Orión sale por la salida predeterminada, que es la referencia. Pruebas nuevas en `tests/test_config.py`; suite: 936 aprobadas.
 
 **Pendiente para A12 (necesita al usuario):** abrir `./start_agent.sh` y comprobar con voz de Orión, Spotify, YouTube, juegos y auriculares que no hay estática, que se oye a Orión y que el barge-in no se dispara con la propia voz. Si algo falla, revertir: copiar de vuelta el `.conf` anterior (`monitor.mode = false`, que recrea `bmo_ec_sink`) y reiniciar PipeWire.
+
+## G01 — Prioridades en la cola persistente
+
+`core/trabajos.py`: `ColaTrabajos` gana la columna `prioridad` (entero, 0 por defecto) y `agregar(..., prioridad=0)`. Se atiende primero la mayor prioridad y, a igual prioridad, el ID menor (orden de llegada, estable). Una base anterior se migra al abrirla con `ALTER TABLE` (los trabajos viejos quedan en 0, IDs intactos; reabrir otra vez no repite la migración). `recientes()` ahora devuelve también `prioridad`. Pruebas: orden con empates y reapertura de una cola con el esquema anterior (`tests/test_trabajos_orion.py`). Suite completa verde.
+
+**Revertir:** quitar el parámetro `prioridad`, el `ALTER TABLE` y el `ORDER BY prioridad DESC`; la columna sobrante en una base ya migrada es inofensiva.

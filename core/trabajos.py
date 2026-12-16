@@ -30,6 +30,10 @@ class ColaTrabajos:
                 intentos INTEGER NOT NULL DEFAULT 0, resultado TEXT, actualizado TEXT,
                 clave TEXT UNIQUE)""")
             db.execute("CREATE INDEX IF NOT EXISTS por_estado ON trabajos(estado,id)")
+            # G01: una cola anterior se reabre sin perder IDs; los trabajos viejos quedan en prioridad 0.
+            if "prioridad" not in {f[1] for f in db.execute("PRAGMA table_info(trabajos)")}:
+                db.execute("ALTER TABLE trabajos ADD COLUMN prioridad INTEGER NOT NULL DEFAULT 0")
+            db.execute("CREATE INDEX IF NOT EXISTS por_prioridad ON trabajos(estado,prioridad DESC,id)")
 
     @contextmanager
     def _db(self):
@@ -37,11 +41,13 @@ class ColaTrabajos:
             db.row_factory = sqlite3.Row
             yield db
 
-    def agregar(self, tipo, texto, datos=None, clave=None):
+    def agregar(self, tipo, texto, datos=None, clave=None, prioridad=0):
+        """Mayor `prioridad` se atiende antes; a igual prioridad, por orden de llegada (ID)."""
         with self._db() as db:
-            cur = db.execute("INSERT INTO trabajos(creado,tipo,texto,datos,clave) VALUES(?,?,?,?,?) "
+            cur = db.execute("INSERT INTO trabajos(creado,tipo,texto,datos,clave,prioridad) VALUES(?,?,?,?,?,?) "
                              "ON CONFLICT(clave) DO NOTHING",
-                             (ahora(), tipo, texto, json.dumps(datos or {}, ensure_ascii=False), clave))
+                             (ahora(), tipo, texto, json.dumps(datos or {}, ensure_ascii=False), clave,
+                              int(prioridad)))
             ident = cur.lastrowid if cur.rowcount else db.execute(
                 "SELECT id FROM trabajos WHERE clave=?", (clave,)).fetchone()[0]
         self._despertar.set()
@@ -49,13 +55,13 @@ class ColaTrabajos:
 
     def recientes(self, limite=12):
         with self._db() as db:
-            return [dict(r) for r in db.execute("SELECT id,creado,tipo,texto,estado,intentos,resultado,actualizado "
+            return [dict(r) for r in db.execute("SELECT id,creado,tipo,texto,estado,intentos,resultado,actualizado,prioridad "
                                                 "FROM trabajos ORDER BY id DESC LIMIT ?", (limite,))]
 
     def _tomar(self):
         with self._db() as db:
             fila = db.execute("""UPDATE trabajos SET estado='en curso', intentos=intentos+1, actualizado=?
-                WHERE id=(SELECT id FROM trabajos WHERE estado='pendiente' ORDER BY id LIMIT 1)
+                WHERE id=(SELECT id FROM trabajos WHERE estado='pendiente' ORDER BY prioridad DESC, id LIMIT 1)
                 RETURNING *""", (ahora(),)).fetchone()
         return dict(fila) if fila else None
 
