@@ -129,7 +129,7 @@ systemctl --user restart pipewire pipewire-pulse
 pactl list short sources | grep bmo_ec_source   # debe aparecer
 ```
 
-Después pon `"aec_enabled": true` en `config.local.json`. Si la fuente `bmo_ec_source` no existe, BMO avisa en el log y sigue sin cancelación. El cancelador usa como referencia lo que suena por la salida predeterminada (voz de BMO, música, vídeo); la TV externa y la gente que habla en la casa no se cancelan.
+Después pon `"aec_enabled": true` en `config.local.json`. Si la fuente `bmo_ec_source` no existe, BMO avisa en el log y sigue sin cancelación. El cancelador solo quita el audio de BMO (de momento no cancela música ni vídeo, ver A09); la TV externa y la gente que habla en la casa no se cancelan.
 
 ### Cosas que aprendimos a la mala
 

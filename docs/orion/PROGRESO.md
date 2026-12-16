@@ -896,3 +896,9 @@ Con el OK del usuario se aplicó `monitor.mode = true` en `config/pipewire/bmo-e
 ## G03 — Cancelar encargos
 
 `ColaTrabajos.cancelar(id)`: pasa un trabajo `pendiente` o `en curso` a `cancelado` (devuelve `False` si no existe o ya terminó). El cierre de `paso()` solo escribe el resultado si el trabajo sigue `en curso`; si se canceló mientras corría, el resultado se descarta y no se avisa. Reabrir la cola no lo reactiva (la recuperación solo toca `en curso`, pero el cancelado ya no lo está). Un trabajo ya lanzado al modelo no se interrumpe a la fuerza: termina su paso y se ignora. Pruebas: cancelar antes, reabrir y cancelar durante la ejecución sin aviso. Revertir: quitar `cancelar` y la condición `AND estado='en curso'`.
+
+## A09 — Opción A revertida (16 dic, 14:10)
+
+Al probar el agente real con `monitor.mode = true` **no sonaba ninguna voz**: el log muestra `PulseAudio: Unable to create stream: Timeout` en cada reproducción por el dispositivo ALSA `pulse` (PortAudio/sounddevice); `paplay`, `aplay` y `pw-play` sí sonaban. Reproducido fuera del agente con `sd.play(..., device='pulse')`: se cuelga con monitor y funciona con la configuración anterior. Se restauró `monitor.mode = false` en `~/.config/pipewire/pipewire.conf.d/` y en `config/pipewire/bmo-echo-cancel.conf`, y el audio volvió a funcionar. El README ya no promete la cancelación de música/vídeo. Se conserva el cambio de `aplicar_aec` (solo fija `PULSE_SINK` si `bmo_ec_sink` existe), que es inofensivo con `false`.
+
+**Pendiente de A09/A12:** el rechazo de 39/49 dB es real con la fuente de monitor, pero el agente no puede reproducir por `pulse` con ese módulo. Líneas a investigar: abrir la salida del agente por otro dispositivo (p. ej. `default` o por nombre) con monitor, o usar `bmo_ec_sink` como salida predeterminada.
