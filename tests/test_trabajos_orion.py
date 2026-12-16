@@ -156,3 +156,18 @@ def test_g01_reabre_cola_anterior_sin_prioridad_y_conserva_ids(tmp_path):
     assert hechos == ["nuevo", "v7", "v9"]
     again, _ = _cola(ruta)  # reabrir de nuevo no rompe la migración
     assert [r["id"] for r in again.recientes()] == [10, 9, 7]
+
+
+def test_g02_consulta_por_id_coincide_con_el_listado(tmp_path):
+    cola, _ = _cola(tmp_path / "c.db")
+    assert cola.listar() == [] and cola.consultar(1) is None  # cola vacía
+    a = cola.agregar("memoria", "a", {"dato": "x"})
+    b = cola.agregar("memoria", "b", {"dato": "x"}, prioridad=3)
+    assert [r["id"] for r in cola.listar()] == [a, b]  # mixta: ambos pendientes
+    assert cola.paso()  # atiende b (mayor prioridad)
+    assert cola.consultar(b)["estado"] == "hecho" and cola.consultar(a)["estado"] == "pendiente"
+    assert {r["id"] for r in cola.listar("pendiente")} == {a}
+    assert cola.paso()  # terminada
+    assert all(r["estado"] == "hecho" for r in cola.listar())
+    assert all(cola.consultar(r["id"]) == r for r in cola.listar())
+    assert cola.consultar(999) is None

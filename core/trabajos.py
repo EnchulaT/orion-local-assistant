@@ -58,6 +58,23 @@ class ColaTrabajos:
             return [dict(r) for r in db.execute("SELECT id,creado,tipo,texto,estado,intentos,resultado,actualizado,prioridad "
                                                 "FROM trabajos ORDER BY id DESC LIMIT ?", (limite,))]
 
+    _CAMPOS = "id,creado,tipo,texto,estado,intentos,resultado,actualizado,prioridad"
+
+    def consultar(self, ident):
+        """Estado de un encargo por ID, o None si no existe."""
+        with self._db() as db:
+            fila = db.execute(f"SELECT {self._CAMPOS} FROM trabajos WHERE id=?", (ident,)).fetchone()
+        return dict(fila) if fila else None
+
+    def listar(self, estado=None):
+        """Todos los encargos en orden de ID (opcionalmente solo de un estado); [] si la cola está vacía."""
+        with self._db() as db:
+            if estado:
+                filas = db.execute(f"SELECT {self._CAMPOS} FROM trabajos WHERE estado=? ORDER BY id", (estado,))
+            else:
+                filas = db.execute(f"SELECT {self._CAMPOS} FROM trabajos ORDER BY id")
+            return [dict(r) for r in filas]
+
     def _tomar(self):
         with self._db() as db:
             fila = db.execute("""UPDATE trabajos SET estado='en curso', intentos=intentos+1, actualizado=?

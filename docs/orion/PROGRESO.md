@@ -888,3 +888,7 @@ Con el OK del usuario se aplicó `monitor.mode = true` en `config/pipewire/bmo-e
 `core/trabajos.py`: `ColaTrabajos` gana la columna `prioridad` (entero, 0 por defecto) y `agregar(..., prioridad=0)`. Se atiende primero la mayor prioridad y, a igual prioridad, el ID menor (orden de llegada, estable). Una base anterior se migra al abrirla con `ALTER TABLE` (los trabajos viejos quedan en 0, IDs intactos; reabrir otra vez no repite la migración). `recientes()` ahora devuelve también `prioridad`. Pruebas: orden con empates y reapertura de una cola con el esquema anterior (`tests/test_trabajos_orion.py`). Suite completa verde.
 
 **Revertir:** quitar el parámetro `prioridad`, el `ALTER TABLE` y el `ORDER BY prioridad DESC`; la columna sobrante en una base ya migrada es inofensiva.
+
+## G02 — Consultar encargos
+
+`ColaTrabajos.consultar(id)` (un encargo o `None`) y `listar(estado=None)` (todos en orden de ID, `[]` si está vacía). Prueba con cola vacía, mixta y terminada; la consulta por ID coincide con cada fila del listado. Revertir: quitar ambos métodos.

@@ -885,11 +885,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G02 — Consultar todos los encargos
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — G01
 - Procedimiento — Compara consulta por ID con listado completo en cola vacía, mixta y terminada.
 - Aceptación — Estado individual y conjunto
-- Resultado — Pendiente.
+- Resultado — [Consulta individual y conjunta](PROGRESO.md#g02--consultar-encargos).
 
 ### G03 — Cancelar encargos
 
