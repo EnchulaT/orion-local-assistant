@@ -1069,11 +1069,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H07 — Mejorar control general del volumen
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Lee volumen antes y después en la salida correcta. Prueba límites, silencio y cambio de dispositivo.
 - Aceptación — Confirmación del nivel real
-- Resultado — Pendiente.
+- Resultado — Volumen del PC con lectura antes/después, límites, silencio y cambio de salida ([detalle](PROGRESO.md#h07--mejorar-control-general-del-volumen))
 
 ### H08 — Comprobar Spotify Connect en la Samsung AU8000
 

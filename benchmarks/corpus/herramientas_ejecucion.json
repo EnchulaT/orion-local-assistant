@@ -74,6 +74,7 @@
     {"id": "TE-067", "categoria": "recordatorios", "texto": "Ya lo hice", "esperado": "completar_contexto", "args": {"texto": "Ya lo hice"}, "abstencion": false},
     {"id": "TE-068", "categoria": "interfaz", "texto": "Ve al escritorio tres", "esperado": "cambiar_escritorio", "args": {"numero": "tres"}, "abstencion": false},
     {"id": "TE-069", "categoria": "apps", "texto": "Enfoca Discord", "esperado": "enfocar_app", "args": {"app": "Discord"}, "abstencion": false},
-    {"id": "TE-070", "categoria": "apps", "texto": "Mueve Spotify al escritorio cuatro", "esperado": "mover_app", "args": {"app": "Spotify", "escritorio": "cuatro"}, "abstencion": false}
+    {"id": "TE-070", "categoria": "apps", "texto": "Mueve Spotify al escritorio cuatro", "esperado": "mover_app", "args": {"app": "Spotify", "escritorio": "cuatro"}, "abstencion": false},
+    {"id": "TE-071", "categoria": "sistema", "texto": "Pon el volumen al cuarenta", "esperado": "volumen_pc", "args": {"nivel": "cuarenta"}, "abstencion": false}
   ]
 }

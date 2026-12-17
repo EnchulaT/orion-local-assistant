@@ -20,8 +20,8 @@ def _caso(ident, texto, esperado, args=None, abstencion=False):
 def test_corpus_real_cubre_las_38_herramientas_y_simula_sin_efectos():
     corpus = cargar_corpus()
     casos = corpus["casos"]
-    assert corpus["resumen"]["casos"] == 70
-    assert corpus["resumen"]["herramientas"] == 58
+    assert corpus["resumen"]["casos"] == 71
+    assert corpus["resumen"]["herramientas"] == 59
     assert corpus["resumen"]["abstenciones"] == 6
     esperadas = {c["esperado"] for c in casos if not c["abstencion"]}
     assert esperadas == {s["function"]["name"] for s in esquemas_registro()}
@@ -30,18 +30,18 @@ def test_corpus_real_cubre_las_38_herramientas_y_simula_sin_efectos():
     for caso in casos:
         if not caso["abstencion"]:
             simulado.ejecutar(caso["esperado"], caso["args"])
-    assert len(simulado.llamadas) == 64
+    assert len(simulado.llamadas) == 65
     assert all(f["simulado"] for f in [simulado.ejecutar("get_time")])
 
 
 def test_extraer_esquemas_y_guardarlos(tmp_path):
     datos = extraer_esquemas()
-    assert datos["version"] == 1 and datos["total"] == 58
+    assert datos["version"] == 1 and datos["total"] == 59
     nombres = [s["function"]["name"] for s in datos["esquemas"]]
     assert nombres == sorted(nombres) and "crear_recordatorio" in nombres
     ruta = tmp_path / "esquemas.json"
     guardar_esquemas(ruta)
-    assert '"total": 58' in ruta.read_text(encoding="utf-8")
+    assert '"total": 59' in ruta.read_text(encoding="utf-8")
 
 
 def test_validar_rechaza_argumentos_incorrectos_y_herramienta_desconocida():
