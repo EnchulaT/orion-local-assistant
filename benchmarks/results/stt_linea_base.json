@@ -1,0 +1,47 @@
+{
+ "meta": {
+  "motor": "nemotron560-es",
+  "particion": "validacion",
+  "normalizacion": "norm-1",
+  "sherpa_onnx": "2.0.3",
+  "modelo": "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11",
+  "fecha": "2026-12-17 08:06",
+  "latencia_media_s": 0.285,
+  "huellas_modelo": {
+   "decoder.int8.onnx": "19f9c98fc6d0a2c3",
+   "encoder.int8.onnx": "f3c0610958d01bcd",
+   "joiner.int8.onnx": "4101c7c679a0bc30"
+  }
+ },
+ "resultado": {
+  "frases": 150,
+  "palabras": 812,
+  "sustituciones": 35,
+  "omisiones": 15,
+  "inserciones": 2,
+  "wer_corpus": 0.064,
+  "wer_por_frase": 0.0679,
+  "categorias": {
+   "nombre": {
+    "palabras": 40,
+    "aciertos": 35,
+    "acierto": 0.875
+   },
+   "numero": {
+    "palabras": 40,
+    "aciertos": 39,
+    "acierto": 0.975
+   },
+   "negacion": {
+    "palabras": 8,
+    "aciertos": 7,
+    "acierto": 0.875
+   },
+   "otra": {
+    "palabras": 724,
+    "aciertos": 681,
+    "acierto": 0.9406
+   }
+  }
+ }
+}

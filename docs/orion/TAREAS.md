@@ -261,11 +261,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### C06 — Medir WER, nombres propios, números y negaciones
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — C03,C04,C05
 - Procedimiento — Fija normalización y versión del motor. Mide en validación WER como (sustituciones + omisiones + inserciones) / palabras de referencia. Desglosa aciertos por categoría.
 - Aceptación — Línea base reproducible
-- Resultado — Pendiente.
+- Resultado — Línea base reproducible de Nemotron en validación: WER 6,4 %; nombres propios 87,5 %, números 97,5 %, negaciones 87,5 % ([detalle](PROGRESO.md#c06--medir-wer-nombres-propios-números-y-negaciones))
 
 ### C07 — Implementar tokenización compatible con Nemotron
 
