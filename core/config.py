@@ -19,6 +19,10 @@ DEFAULT_CONFIG = {
     "servidor_ssh": "",  # usuario@IPv4 privada de casa. Sin contraseñas.
     "jellyfin_url": "",  # http://IP:8096 (red de la casa); G14 solo lee, nunca reinicia
     "jellyfin_http_timeout_s": 4,
+    "monitores_activos": False,  # G18: RAM, disco, CPU, red, descargas y agenda avisan solos
+    "monitores_intervalo_s": 15,
+    "monitor_ram_pct": 90,
+    "monitor_cpu_pct": 85,
     "servicios_casa": {},  # {"Nombre": "http://IP:puerto/ruta-de-salud"}: lo único que se consulta (G15)
     "voz_orden_min": 0.90,
     "turnos_jsonl": "logs/orion/turnos.jsonl",

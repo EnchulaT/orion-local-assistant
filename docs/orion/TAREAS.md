@@ -1013,11 +1013,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G18 — Centro de avisos
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — G08–G17
 - Procedimiento — Agrupa por origen e incidente, prioriza y rearma al recuperarse. Verifica reposo sin llamadas al modelo y niveles de autonomía de G.
 - Aceptación — Agrupar, priorizar y evitar repeticiones
-- Resultado — Pendiente.
+- Resultado — `CentroAvisos` agrupa, prioriza, no repite y se rearma; en reposo no toca el modelo ([detalle](PROGRESO.md#g18--centro-de-avisos))
 
 ### H01 — Consultar espacios de trabajo de Hyprland
 

@@ -744,6 +744,14 @@ class BotGUI:
                                               disponible=getattr(self, "voz_disponible", None)).iniciar()
             except Exception as exc:
                 print(f"[TRABAJOS] Cola no disponible ({exc}).", flush=True)
+        try:                                              # G18: monitores y centro de avisos (opt-in)
+            from core import centro_avisos
+            self.centro_avisos = centro_avisos.crear(cfg, tools.recordatorios._almacen(self), self.avisos.avisar,
+                                                     getattr(self, "voz_disponible", None) or (lambda: True))
+            if self.centro_avisos:
+                self.centro_avisos.iniciar()
+        except Exception as exc:
+            print(f"[AVISOS] Centro de avisos no disponible ({exc}).", flush=True)
         if cfg["tablero_puerto"]:
             try:
                 self.tablero = Tablero(int(cfg["tablero_puerto"]), cfg["turnos_jsonl"], self.trabajos).iniciar()
