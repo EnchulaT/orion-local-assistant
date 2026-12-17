@@ -950,3 +950,7 @@ Al probar el agente real con `monitor.mode = true` **no sonaba ninguna voz**: el
 ## G05 — Registrar resultados verificables
 
 Al cerrar un intento, `ColaTrabajos.paso` guarda en la columna `comprobante` (se añade a colas viejas) un JSON con id, tipo, estado, intento, fin, largo, huella SHA-256 (16 hex) del resultado y `completo` — nunca el texto. El resultado se limpia antes de guardarse (`sin_secretos`: Bearer, `sk-…`, `token=…`, contraseñas, hex largo). `verificar(id)` recalcula la huella: falla si el resultado se alteró, si no existe o si terminó incompleto (resultado vacío/None) o con error. Pruebas: `tests/test_trabajos_orion.py` (secretos, alteración, fallo tras 2 intentos, resultado vacío, cola anterior sin la columna). Revertir: quitar la columna, las funciones y los dos métodos.
+
+## G06 — Recuperar trabajos después de reiniciar
+
+`ColaTrabajos.recuperar()` (llamado por `iniciar`) ya no devuelve todo a pendiente: los tipos `idempotentes` (encargo, memoria, recordatorio: repetirlos no duplica nada) vuelven a pendiente; los demás consultan su `reconciliar[tipo](trabajo)` que mira el estado externo: `hecho` → se cierra sin reejecutar, `no_hecho` → pendiente, `incierto`, excepción o sin reconciliador → estado `revisar` (retenido, nunca se reintenta solo). Pruebas con interrupción antes del efecto (se reintenta), después del efecto (no se duplica), caso incierto y recuperación repetida. Pruebas: `tests/test_trabajos_orion.py`. Revertir: restaurar el UPDATE de `iniciar` y quitar `recuperar`.

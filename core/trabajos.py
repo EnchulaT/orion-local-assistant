@@ -31,11 +31,15 @@ def ahora():
 
 class ColaTrabajos:
     def __init__(self, ruta, procesar, avisar, ocupado=lambda: False, reloj=time.monotonic,
-                 pesados=("encargo",), conversacion_s=45.0):
+                 pesados=("encargo",), conversacion_s=45.0,
+                 idempotentes=("encargo", "memoria", "recordatorio"), reconciliar=None):
         self.ruta = Path(ruta)
         self.procesar, self.avisar, self.ocupado = procesar, avisar, ocupado
         # G04: mientras dura una conversación los tipos `pesados` (los que cargan un modelo) no arrancan.
         self._reloj, self.pesados, self.conversacion_s = reloj, tuple(pesados), float(conversacion_s)
+        # G06: tras un reinicio un trabajo «en curso» solo se repite si repetirlo no duplica nada
+        # (`idempotentes`) o si su `reconciliar[tipo](trabajo) -> hecho|no_hecho|incierto` lo confirma.
+        self.idempotentes, self.reconciliar = tuple(idempotentes), dict(reconciliar or {})
         self._ultima_charla = None
         self.metricas = {"retenidos": 0, "espera_s": []}      # cuántas veces se retuvo y cuánto esperó cada uno
         self._fin = threading.Event()
@@ -191,14 +195,38 @@ class ColaTrabajos:
         self._lock = self.ruta.with_suffix(".lock").open("a")
         try:
             fcntl.flock(self._lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            with self._db() as db:
-                db.execute("UPDATE trabajos SET estado='pendiente' WHERE estado='en curso'")
+            self.recuperar()
             self._hilo = threading.Thread(target=self._bucle, name="trabajos-orion", daemon=True)
             self._hilo.start()
         except Exception:
             self._lock.close()
             raise
         return self
+
+    def recuperar(self):
+        """Resuelve los trabajos que quedaron «en curso». → {id: destino}, destino ∈ pendiente | hecho | revisar.
+        «revisar» retiene los casos inciertos: no se reintentan solos ni se anuncian como hechos."""
+        destinos = {}
+        with self._db() as db:
+            quedaron = [dict(r) for r in db.execute("SELECT * FROM trabajos WHERE estado='en curso' ORDER BY id")]
+        for t in quedaron:
+            if t["tipo"] in self.idempotentes:
+                destino, nota = "pendiente", None
+            elif t["tipo"] in self.reconciliar:
+                try:
+                    veredicto = self.reconciliar[t["tipo"]](t)
+                except Exception:
+                    veredicto = "incierto"
+                destino, nota = {"hecho": ("hecho", "Ya estaba hecho antes del reinicio"),
+                                 "no_hecho": ("pendiente", None)}.get(
+                    veredicto, ("revisar", "Interrumpido: no se pudo confirmar si el efecto ocurrió"))
+            else:
+                destino, nota = "revisar", "Interrumpido: no se pudo confirmar si el efecto ocurrió"
+            with self._db() as db:
+                db.execute("UPDATE trabajos SET estado=?, resultado=COALESCE(?, resultado), actualizado=? "
+                           "WHERE id=? AND estado='en curso'", (destino, nota, ahora(), t["id"]))
+            destinos[t["id"]] = destino
+        return destinos
 
     def _bucle(self):
         try:

@@ -283,3 +283,51 @@ def test_g05_cola_anterior_sin_columna_se_reabre(tmp_path):
         db.execute("INSERT INTO trabajos(creado,tipo,texto,datos) VALUES('2026-01-01','nota','a','{}')")
     cola = ColaTrabajos(ruta, lambda *a: "ok", lambda x: None)
     assert cola.paso() and cola.verificar(1)
+
+
+def _cola_g06(tmp_path, reconciliar=None, procesar=None):
+    return ColaTrabajos(tmp_path / "c.db", procesar or (lambda *a: "ok"), lambda x: None, reconciliar=reconciliar)
+
+
+def test_g06_interrupcion_antes_del_efecto_reintenta_y_despues_no_duplica(tmp_path):
+    efectos = []
+    estado_externo = {"enviado": False}
+    def procesar(tipo, texto, datos):
+        efectos.append(texto)
+        estado_externo["enviado"] = True
+        return "enviado"
+    rec = {"envio": lambda t: "hecho" if estado_externo["enviado"] else "no_hecho"}
+    # antes del efecto: el proceso murió sin enviar
+    c = _cola_g06(tmp_path, rec, procesar)
+    a = c.agregar("envio", "mensaje 1")
+    c._tomar()
+    assert c.recuperar() == {a: "pendiente"}
+    assert c.paso() and efectos == ["mensaje 1"]
+    # después del efecto: se envió pero el proceso murió antes de anotarlo
+    b = c.agregar("envio", "mensaje 2")
+    c._tomar()
+    assert c.recuperar() == {b: "hecho"}
+    assert not c.paso() and efectos == ["mensaje 1"]            # no se reenvió
+    assert c.consultar(b)["estado"] == "hecho" and "Ya estaba hecho" in c.consultar(b)["resultado"]
+
+
+def test_g06_caso_incierto_se_retiene_sin_reintentar(tmp_path):
+    efectos = []
+    c = _cola_g06(tmp_path, {"envio": lambda t: (_ for _ in ()).throw(OSError("sin red"))},
+                  lambda *a: efectos.append(a))
+    a = c.agregar("envio", "x")
+    d = c.agregar("pago", "y")                                   # sin reconciliador
+    c._tomar(); c._tomar()
+    assert c.recuperar() == {a: "revisar", d: "revisar"}
+    assert not c.paso() and efectos == []
+    assert [t["id"] for t in c.listar("revisar")] == [a, d]
+
+
+def test_g06_idempotentes_vuelven_a_pendiente_y_iniciar_recupera(tmp_path):
+    ruta = tmp_path / "c.db"
+    primera = ColaTrabajos(ruta, lambda *a: "ok", lambda x: None)
+    i = primera.agregar("encargo", "ver disco")
+    primera._tomar()
+    segunda = ColaTrabajos(ruta, lambda *a: "ok", lambda x: None)
+    assert segunda.recuperar() == {i: "pendiente"}
+    assert segunda.recuperar() == {}                              # ya resuelto: repetir no hace nada

@@ -917,11 +917,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G06 — Recuperar trabajos después de reiniciar
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — G03,G05
 - Procedimiento — Interrumpe antes y después del efecto. Reconcilia estado externo antes de reintentar y retén casos inciertos.
 - Aceptación — Sin efectos duplicados
-- Resultado — Pendiente.
+- Resultado — Los trabajos interrumpidos se repiten solo si es seguro; los inciertos se retienen ([detalle](PROGRESO.md#g06--recuperar-trabajos-después-de-reiniciar))
 
 ### G07 — Permitir encargos condicionados a eventos
 
