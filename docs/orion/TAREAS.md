@@ -8,7 +8,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 > (D01–D07) sí puede avanzar, como permite la guía mientras se espera la sesión de audio.
 >
 > C03 (grabar 150 frases) y C04 (estrato espontáneo real) requieren tomas del usuario; quedan
-> bloqueadas. C05 se completó con las referencias existentes; C06–C11 esperan a C03/C04.
+> bloqueadas. C05 se completó con las referencias existentes; C06–C07 hechas; C08–C11 siguen.
 > E09–E17 requieren descargas (varias >300 MB) y autorización explícita; no se descargó nada.
 
 ### A01 — Inventariar dispositivos y rutas PipeWire
@@ -269,11 +269,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### C07 — Implementar tokenización compatible con Nemotron
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — C06
 - Procedimiento — Verifica tokens contra el vocabulario del modelo instalado. Ensaya acentos, espacios y términos desconocidos con Sherpa.
 - Aceptación — Palabras personalizadas aceptadas por Sherpa
-- Resultado — Pendiente.
+- Resultado — Los 16 términos personales se parten en piezas del vocabulario y sherpa los acepta con búsqueda beam ([detalle](PROGRESO.md#c07--tokenización-compatible-con-nemotron))
 
 ### C08 — Comparar búsqueda greedy y beam de 2 y 4 caminos
 
