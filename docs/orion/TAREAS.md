@@ -1389,11 +1389,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J19 — Registrar fallos recurrentes y generar propuestas de mejora.
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Agrupa errores depurados por causa. Comprueba que solo se generen propuestas revisables.
 - Aceptación — Agrupa errores depurados por causa. Comprueba que solo se generen propuestas revisables.
-- Resultado — Pendiente.
+- Resultado — `core/fallos.py` agrupa fallos depurados por causa y genera solo propuestas pendientes de revisión ([detalle](PROGRESO.md#j19--registrar-fallos-recurrentes-y-proponer-mejoras))
 
 ### J20 — Probar nuevas herramientas en aislamiento.
 

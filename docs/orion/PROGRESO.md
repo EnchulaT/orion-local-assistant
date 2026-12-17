@@ -1066,3 +1066,7 @@ Estados propuesta/confirmada/rechazada/en_conflicto en `preferencias.db`. Solo l
 ## J07 — Interfaz común de proveedores locales y remotos
 
 `Proveedor` (capacidad, nombre, local, disponible, invocar), `Funcion` para envolver lo existente y `Registro(remotos_permitidos=False)`: los locales van primero, el remoto solo entra si el usuario lo permitió y todos los locales fallaron o no estaban disponibles; `Resultado` informa quién respondió, si salió de la máquina y los intentos. Con remotos no permitidos ni se llama a su `disponible()`. Prueba con `socket.connect`/`create_connection` saboteados: cero conexiones cuando el local falla y el remoto no está permitido. Pruebas: `tests/test_proveedores.py`. **Aún no se migraron LLM/búsqueda/STT existentes a este contrato.** Revertir: borrar módulo y prueba.
+
+## J19 — Registrar fallos recurrentes y proponer mejoras
+
+`registrar(componente, error)` guarda el fallo depurado (correos, secretos, rutas personales, IP/MAC, teléfonos, texto citado y números fuera) y lo agrupa por componente + tipo + mensaje normalizado. `propuestas(min_veces=3)` crea una propuesta por causa repetida (sin duplicar; contador al día) en estado «pendiente»; `resolver` solo admite aprobada/rechazada/hecha y es cosa del usuario; un rechazo no se reabre. No aplica nada. Pruebas: `tests/test_fallos.py`. **No está cableado a los puntos donde el agente captura excepciones.** Revertir: borrar módulo y prueba.
