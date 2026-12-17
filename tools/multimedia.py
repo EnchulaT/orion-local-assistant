@@ -150,10 +150,12 @@ def youtube_tv(consulta: str, video_id: str = ""):
     video = video_id or primer_video(consulta)
     if not video or not re.fullmatch(r"[A-Za-z0-9_-]{11}", video):
         return "No pude encontrar el video en YouTube."
+    estaba = tv._app_corriendo(tv.APPS["youtube"]["tizen_id"])
     try:
         r = requests.post(tv._dial_url() + "/YouTube", data="v=" + video, timeout=6, allow_redirects=False,
                           headers={"Origin": tv.APPS["youtube"]["origin"], "Content-Type": "text/plain"})
         if 200 <= r.status_code < 300:
+            tv._elegir_perfil_youtube(estaba)
             yt = tv.APPS["youtube"]
             if tv._esperar_corriendo(yt["dial"], yt["espera"], yt["tizen_id"]):
                 return "Envié el video y YouTube está abierto en la tele. No puedo comprobar si empezó a sonar."

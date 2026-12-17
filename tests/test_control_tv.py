@@ -302,3 +302,55 @@ def test_h13_app_corriendo_sin_confirmar_pantalla(mando, monkeypatch):
     monkeypatch.setattr(tv, "_app_corriendo", lambda i: i == tv.APPS["youtube"]["tizen_id"])
     monkeypatch.setattr(tv, "_abrir_app", lambda clave: False)
     assert "no puedo confirmar que esté en pantalla" in tv.tv_abrir_app(app="youtube")
+
+
+# --- elegir el perfil de YouTube al abrirlo ------------------------------------------------------
+@pytest.fixture
+def perfil(monkeypatch, mando):
+    esperas = []
+    monkeypatch.setattr(tv, "_espera_perfil_s", lambda: 5.0)
+    monkeypatch.setattr(tv.time, "sleep", lambda s: esperas.append(s))
+    mando.esperas = esperas
+    return mando
+
+
+def test_perfil_espera_cinco_segundos_y_pulsa_enter(perfil):
+    assert tv._elegir_perfil_youtube(False) is True
+    assert perfil.esperas == [5.0] and perfil.teclas == ["KEY_ENTER"]
+
+
+@pytest.mark.parametrize("estaba", [True, None])
+def test_perfil_no_pulsa_si_ya_corria_o_no_se_sabe(perfil, estaba):
+    assert tv._elegir_perfil_youtube(estaba) is False
+    assert perfil.teclas == [] and perfil.esperas == []
+
+
+def test_perfil_apagado_por_defecto(perfil, monkeypatch):
+    monkeypatch.setattr(tv, "_espera_perfil_s", lambda: 0.0)
+    assert tv._elegir_perfil_youtube(False) is False and perfil.teclas == []
+
+
+def test_perfil_si_la_tele_falla_no_lanza(perfil):
+    def falla(tecla):
+        raise ConnectionResetError
+    perfil.send_key = falla
+    assert tv._elegir_perfil_youtube(False) is False
+
+
+def test_perfil_solo_con_youtube_y_antes_de_confirmar(perfil, monkeypatch):
+    monkeypatch.setattr(tv, "_dial_url", lambda: "http://10.0.0.2:8080/ws/apps")
+    monkeypatch.setattr(tv.requests, "post", lambda *a, **k: None)
+    monkeypatch.setattr(tv, "_app_corriendo", lambda i: False)
+    monkeypatch.setattr(tv, "_esperar_corriendo", lambda *a: perfil.teclas.append("confirma") or True)
+    tv._abrir_app("youtube")
+    assert perfil.teclas == ["KEY_ENTER", "confirma"]
+    perfil.teclas.clear()
+    tv._abrir_app("netflix")
+    assert perfil.teclas == ["confirma"]
+
+
+def test_espera_de_perfil_se_lee_de_la_configuracion(monkeypatch):
+    monkeypatch.setattr(tv, "load_config", lambda r: {"youtube_perfil_espera_s": 5})
+    assert tv._espera_perfil_s() == 5.0
+    monkeypatch.setattr(tv, "load_config", lambda r: {"youtube_perfil_espera_s": "x"})
+    assert tv._espera_perfil_s() == 0.0

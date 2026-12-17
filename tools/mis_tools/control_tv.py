@@ -281,8 +281,32 @@ def _esperar_corriendo(nombre, segundos, tizen_id=None):
     return False
 
 
+def _espera_perfil_s():
+    """Segundos a esperar tras lanzar YouTube antes de elegir el perfil (0 = no elegir). config.local.json."""
+    try:
+        return max(0.0, float(load_config(os.path.join(RAIZ, "config.json")).get("youtube_perfil_espera_s") or 0))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _elegir_perfil_youtube(estaba_corriendo):
+    """Tras abrir YouTube desde cero aparece la pantalla «¿Quién está viendo?»: ENTER elige el perfil resaltado.
+    Solo si YouTube NO estaba ya corriendo (si lo estaba, retoma lo que hacía y ENTER lo pausaría) y si
+    `youtube_perfil_espera_s` > 0. True si mandó la tecla; nunca lanza."""
+    espera = _espera_perfil_s()
+    if not espera or estaba_corriendo is not False:        # None = no se pudo saber: mejor no pulsar
+        return False
+    time.sleep(espera)
+    try:
+        _tv().send_key("KEY_ENTER")
+    except Exception:
+        return False
+    return True
+
+
 def _abrir_app(clave):
     app = APPS[clave]
+    estaba = _app_corriendo(app.get("tizen_id")) if clave == "youtube" else None
     cabeceras = {"Content-Type": "text/plain; charset=utf-8"}
     if app.get("origin"):
         cabeceras["Origin"] = app["origin"]
@@ -290,6 +314,8 @@ def _abrir_app(clave):
         requests.post(f"{_dial_url()}/{app['dial']}", data="", headers=cabeceras, timeout=6)
     except requests.RequestException:
         pass
+    if clave == "youtube":
+        _elegir_perfil_youtube(estaba)
     if _esperar_corriendo(app["dial"], app["espera"], app.get("tizen_id")):
         return True
     if app.get("ws_id"):  # respaldo: en esta TV no suele funcionar, pero no cuesta nada

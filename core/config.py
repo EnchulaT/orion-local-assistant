@@ -82,6 +82,7 @@ DEFAULT_CONFIG = {
     "tv_ip": "",
     "tv_mac": "",
     "tv_broadcast": "",
+    "youtube_perfil_espera_s": 0,   # >0: tras abrir YouTube en la TV espera esos s y pulsa ENTER en el perfil resaltado
     # Dispositivo de salida de sounddevice (None = el por defecto; "pulse" con aec_enabled).
     "output_device": None,
     # Interfaz: "orion" (círculo), "culebrita" (vista anterior) o "consola".
