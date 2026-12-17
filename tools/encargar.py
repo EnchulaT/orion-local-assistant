@@ -6,6 +6,7 @@ Un encargo a la vez. Con llama.cpp el trabajador corre en su propio llama-server
 (`llm/llamacpp.servidor_trabajador`), que se apaga al terminar para soltar la RAM.
 """
 import os
+import re
 import threading
 
 from tools.decorator import tool
@@ -71,6 +72,11 @@ def _trabajar_y_avisar(tarea, cfg, avisar):
             pass
 
 
+# G07/G16: «avísame cuando termine la descarga» espera el evento en vez de correr ya.
+_CUANDO_DESCARGA = re.compile(r"\bcuando\s+(?:termine|acabe|finalice|se\s+(?:complete|acabe|termine))\s+"
+                              r"(?:la|las|esa|esta|mi)\s+descargas?\b", re.I)
+
+
 def handle_encargar(args=None, context=None):
     tarea = ((args or {}).get("tarea") or "").strip(" ,.;:¿?¡!")
     cfg = getattr(context, "config", None) or {}
@@ -80,6 +86,10 @@ def handle_encargar(args=None, context=None):
         return "SAY::¿De qué me encargo?"
     cola = getattr(context, "trabajos", None)
     if cola:
+        if _CUANDO_DESCARGA.search(tarea) and hasattr(cola, "agregar_condicionado"):
+            cola.agregar_condicionado("encargo", _CUANDO_DESCARGA.sub("", tarea).strip(" ,.") or
+                                      "avisar que la descarga terminó", "descarga_termino")
+            return "SAY::Listo, te aviso cuando termine la descarga."
         cola.agregar("encargo", tarea)
         return "SAY::Dale, me encargo y te aviso."
     if "trabajos_db" in cfg:
@@ -107,6 +117,8 @@ register_tool(
     handle_encargar,
     aliases=["delegar", "encargo", "background_task"],
     patterns=[r"\b(?:enc[aá]rgate|encargarte)\s+de\s+(?P<tarea>.+)",
+              r"^\W*(?:(?:oye|bmo|ori[oó]n|oriel)\W+)*(?P<tarea>(?:av[ií]same|d[ií]melo|av[ií]same)\s+cuando\s+"
+              r"(?:termine|acabe|finalice|se\s+(?:complete|acabe|termine))\s+(?:la|las|esa|esta|mi)\s+descargas?)\W*$",
               r"^\W*(?:(?:oye|bmo|vimo|ori[oó]n|oriel)\W+)*(?:podr[ií]as\s+|puedes\s+)?(?P<tarea>(?:revisa|averigua|mira|fíjate|fijate)"
               r"\b.+?)\s*,?\s+y\s+(?:luego\s+|despu[eé]s\s+)?me\s+(?:avisas|cuentas|dices)\b.*"],
 )

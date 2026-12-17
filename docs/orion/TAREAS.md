@@ -997,11 +997,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G16 — Descargas y trabajos
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — G07
 - Procedimiento — Detecta transición a finalizado. Distingue error, cancelación y éxito sin anuncios repetidos.
 - Aceptación — Informar al finalizar
-- Resultado — Pendiente.
+- Resultado — `MonitorDescargas` distingue éxito, cancelación y estancamiento sin repetir anuncios; «avísame cuando termine la descarga» queda esperando el evento ([detalle](PROGRESO.md#g16--descargas-y-trabajos))
 
 ### G17 — Agenda
 
