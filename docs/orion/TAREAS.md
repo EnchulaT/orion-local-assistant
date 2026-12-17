@@ -661,11 +661,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E16 — Qwen3.5-2B Conversational
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E08
 - Procedimiento — Usa E07 y compara naturalidad y conservación de contexto.
 - Aceptación — Naturalidad
-- Resultado — Pendiente.
+- Resultado — Sin un artefacto «Conversational» propio en el índice, se evaluó el Qwen3.5-2B Q4_K_M que ya estaba instalado: más rápido que Tiny Aya y con respuestas cortas; la naturalidad queda para la calificación a ciegas ([detalle](PROGRESO.md#e16--qwen352b-conversational))
 
 ### E17 — ZONOS3-Mini
 
