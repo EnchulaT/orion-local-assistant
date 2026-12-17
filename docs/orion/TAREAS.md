@@ -1293,11 +1293,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J07 — Crear interfaz común de proveedores locales y remotos.
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Define contrato común con proveedor local por defecto. Simula indisponibilidad y verifica cero conexiones externas.
 - Aceptación — Define contrato común con proveedor local por defecto. Simula indisponibilidad y verifica cero conexiones externas.
-- Resultado — Pendiente.
+- Resultado — `core/proveedores.py`: contrato único con el local por defecto y remotos solo con permiso explícito ([detalle](PROGRESO.md#j07--interfaz-común-de-proveedores-locales-y-remotos))
 
 ### J08 — Integrar la [API oficial de DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/).
 

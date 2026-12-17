@@ -1062,3 +1062,7 @@ Columna `procedencia` (migración automática). `memoria_tipos.detalle()` devuel
 ## J06 — Aprender preferencias confirmadas y rutinas
 
 Estados propuesta/confirmada/rechazada/en_conflicto en `preferencias.db`. Solo lo confirmado sale en `vigentes()`; una propuesta que contradice una confirmada queda en conflicto y se pregunta (no la pisa); lo rechazado no revive; `corregir` deja el valor del usuario confirmado. `observar(accion)` cuenta días distintos por franja horaria y propone la rutina a los 3 días (sin repetir). Pruebas: `tests/test_preferencias.py`. **No está cableado al agente** (falta el diálogo de confirmación por voz/tablero). Revertir: borrar módulo y prueba.
+
+## J07 — Interfaz común de proveedores locales y remotos
+
+`Proveedor` (capacidad, nombre, local, disponible, invocar), `Funcion` para envolver lo existente y `Registro(remotos_permitidos=False)`: los locales van primero, el remoto solo entra si el usuario lo permitió y todos los locales fallaron o no estaban disponibles; `Resultado` informa quién respondió, si salió de la máquina y los intentos. Con remotos no permitidos ni se llama a su `disponible()`. Prueba con `socket.connect`/`create_connection` saboteados: cero conexiones cuando el local falla y el remoto no está permitido. Pruebas: `tests/test_proveedores.py`. **Aún no se migraron LLM/búsqueda/STT existentes a este contrato.** Revertir: borrar módulo y prueba.
