@@ -170,10 +170,16 @@ def corregir(hecho_id, texto_nuevo, ruta=ml.ARCHIVO, autor="tablero", ahora=None
         con.execute("INSERT INTO hechos_fts(hechos_fts, rowid, texto) VALUES ('delete', ?, ?)", (hecho_id, fila[0]))
         con.execute("UPDATE hechos SET texto = ?, procedencia = ? WHERE id = ?", (nuevo, f"corregido por {autor}", hecho_id))
         con.execute("INSERT INTO hechos_fts(rowid, texto) VALUES (?, ?)", (hecho_id, nuevo))
+        try:                                                    # J05: el vector del texto viejo se invalida en la misma transacción
+            con.execute("DELETE FROM vectores WHERE id = ?", (hecho_id,))
+        except Exception:                                       # sin índice semántico no existe la tabla
+            pass
         con.execute("INSERT INTO historial_memoria(hecho_id, accion, antes, despues, autor, cuando) VALUES (?, 'corregir', ?, ?, ?, ?)",
                     (hecho_id, fila[0], nuevo, autor, ahora))
         _subir_version(con)
-        return True
+    if ml._SEMANTICO is not None and str(ml._SEMANTICO.ruta) == str(ruta):
+        ml._SEMANTICO.notificar()                       # J05: se vuelve a vectorizar en segundo plano
+    return True
 
 
 def borrar(hecho_id, ruta=ml.ARCHIVO, autor="tablero", ahora=None):

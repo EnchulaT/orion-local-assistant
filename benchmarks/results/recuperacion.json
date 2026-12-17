@@ -1,0 +1,74 @@
+[
+ {
+  "metodo": "FTS5 (bm25, memoria larga real)",
+  "puntos": {
+   "literales": [
+    30,
+    30,
+    30
+   ],
+   "paráfrasis": [
+    1,
+    1,
+    30
+   ]
+  },
+  "ms_por_consulta": 0.3151479667091432,
+  "ram_max_mib": 0,
+  "lote_s": 0.0
+ },
+ {
+  "metodo": "tiny-aya-global-q4_k_m.gguf",
+  "puntos": {
+   "literales": [
+    20,
+    23,
+    30
+   ],
+   "paráfrasis": [
+    8,
+    12,
+    30
+   ]
+  },
+  "ms_por_consulta": 2614.847167991684,
+  "ram_max_mib": 459.75,
+  "lote_s": 8.896860284003196
+ },
+ {
+  "metodo": "Qwen3.5-2B-Q4_K_M.gguf",
+  "puntos": {
+   "literales": [
+    16,
+    22,
+    30
+   ],
+   "paráfrasis": [
+    10,
+    14,
+    30
+   ]
+  },
+  "ms_por_consulta": 5078.637072001584,
+  "ram_max_mib": 5328.70703125,
+  "lote_s": 26.84469177298888
+ },
+ {
+  "metodo": "LFM3-1.7B-Q4_K_M.gguf",
+  "puntos": {
+   "literales": [
+    10,
+    12,
+    30
+   ],
+   "paráfrasis": [
+    0,
+    2,
+    30
+   ]
+  },
+  "ms_por_consulta": 1139.4605269888416,
+  "ram_max_mib": 419.51953125,
+  "lote_s": 23.69383823100361
+ }
+]

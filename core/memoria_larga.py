@@ -51,6 +51,8 @@ def _conectar(ruta):
                                ("sesion", "TEXT"), ("caduca", "REAL"), ("procedencia", "TEXT")):
         if nombre not in columnas:
             con.execute(f"ALTER TABLE hechos ADD COLUMN {nombre} {definicion}")
+    from core.memoria_semantica import preparar_tabla      # J05: vectores junto al recuerdo; se borran con él
+    preparar_tabla(con)
     con.execute("CREATE VIRTUAL TABLE IF NOT EXISTS hechos_fts USING fts5(texto, content='hechos', "
                 "content_rowid='id', tokenize='unicode61 remove_diacritics 2')")
     if migrada:                                   # base anterior: indexar lo que ya había
@@ -90,15 +92,22 @@ def _con(ruta):
     return con
 
 
-def recordar(dato, ruta=ARCHIVO, origen="pedido"):
-    """Guarda `dato` (si no estaba). Devuelve True si era nuevo."""
+PROCEDENCIAS = {"pedido": "dicho por el usuario (voz)", "auto": "inferido de una frase del usuario"}
+
+
+def recordar(dato, ruta=ARCHIVO, origen="pedido", procedencia=None):
+    """Guarda `dato` (si no estaba). Devuelve True si era nuevo. J02: todo recuerdo nuevo lleva su procedencia
+    (por el origen, o la dada), así no nace como «desconocida»."""
     dato = (dato or "").strip().rstrip(".").strip()
     if not dato:
         return False
     with _LOCK, _con(ruta) as con:
-        cur = con.execute("INSERT OR IGNORE INTO hechos(texto, origen, creado) VALUES (?, ?, ?)",
-                          (dato, origen, time.time()))
-        return cur.rowcount > 0
+        cur = con.execute("INSERT OR IGNORE INTO hechos(texto, origen, creado, procedencia) VALUES (?, ?, ?, ?)",
+                          (dato, origen, time.time(), procedencia or PROCEDENCIAS.get(origen)))
+        nuevo = cur.rowcount > 0
+    if nuevo and _SEMANTICO is not None and str(_SEMANTICO.ruta) == str(ruta):
+        _SEMANTICO.notificar()                      # J05: su vector se calcula en segundo plano
+    return nuevo
 
 
 def listar(ruta=ARCHIVO, origen=None):
@@ -126,7 +135,30 @@ def palabras_clave(texto):
     return [p for p in re.findall(r"\w+", _fold(texto)) if len(p) > 2 and p not in _VACIAS]
 
 
+_SEMANTICO = None      # J05: el `Indice` activo (o None = solo FTS5)
+
+
+def usar_semantica(indice):
+    global _SEMANTICO
+    _SEMANTICO = indice
+
+
 def buscar(texto, n=3, ruta=ARCHIVO, *, sesion=None, ahora=None):
+    """Los `n` datos que más tienen que ver con `texto`. Con un índice semántico activo para ESTA base, por
+    significado (J05); si no está disponible o no hay vectores todavía, FTS5 (bm25), como siempre."""
+    indice = _SEMANTICO
+    if indice is not None and str(indice.ruta) == str(ruta) and Path(ruta).exists():
+        try:
+            r = indice.buscar(texto, n, sesion=sesion, ahora=ahora)
+        except Exception as exc:
+            print(f"[MEMORIA] Búsqueda semántica falló ({type(exc).__name__}); uso FTS5.", flush=True)
+            r = None
+        if r:
+            return r
+    return buscar_fts5(texto, n, ruta, sesion=sesion, ahora=ahora)
+
+
+def buscar_fts5(texto, n=3, ruta=ARCHIVO, *, sesion=None, ahora=None):
     """Los `n` datos que más tienen que ver con `texto` (ranking bm25 de FTS5), o []. Solo datos vigentes y
     visibles: los de alcance «sesión» únicamente para su sesión; los caducados no salen (J01)."""
     claves = palabras_clave(texto)

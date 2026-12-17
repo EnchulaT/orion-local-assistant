@@ -1,0 +1,362 @@
+{
+ "FTS5": {
+  "puntos": {
+   "literales": {
+    "n": 30,
+    "top1": 27,
+    "top3": 30,
+    "top5": 30,
+    "opuesto_primero": 0
+   },
+   "paráfrasis": {
+    "n": 30,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "opuesto_primero": 0
+   },
+   "colombiano literal": {
+    "n": 10,
+    "top1": 9,
+    "top3": 10,
+    "top5": 10,
+    "opuesto_primero": 0
+   },
+   "colombiano paráfrasis": {
+    "n": 10,
+    "top1": 0,
+    "top3": 0,
+    "top5": 0,
+    "opuesto_primero": 0
+   },
+   "negaciones": {
+    "n": 16,
+    "top1": 3,
+    "top3": 10,
+    "top5": 13,
+    "opuesto_primero": 3
+   },
+   "contradictorios (nuevo primero)": {
+    "n": 6,
+    "top1": 0,
+    "top3": 2,
+    "top5": 4,
+    "opuesto_primero": 3
+   }
+  },
+  "consulta_caliente_ms": 0.85045993125509,
+  "ram_mib": 0
+ },
+ "embeddinggemma-300M-Q8_0": {
+  "puntos": {
+   "literales": {
+    "n": 30,
+    "top1": 26,
+    "top3": 30,
+    "top5": 30,
+    "opuesto_primero": 0
+   },
+   "paráfrasis": {
+    "n": 30,
+    "top1": 23,
+    "top3": 29,
+    "top5": 29,
+    "opuesto_primero": 0
+   },
+   "colombiano literal": {
+    "n": 10,
+    "top1": 10,
+    "top3": 10,
+    "top5": 10,
+    "opuesto_primero": 0
+   },
+   "colombiano paráfrasis": {
+    "n": 10,
+    "top1": 6,
+    "top3": 9,
+    "top5": 10,
+    "opuesto_primero": 0
+   },
+   "negaciones": {
+    "n": 16,
+    "top1": 14,
+    "top3": 16,
+    "top5": 16,
+    "opuesto_primero": 1
+   },
+   "contradictorios (nuevo primero)": {
+    "n": 6,
+    "top1": 1,
+    "top3": 5,
+    "top5": 5,
+    "opuesto_primero": 3
+   }
+  },
+  "arranque_s": 0.8123883250082145,
+  "primera_consulta_ms": 1179.070625003078,
+  "consulta_caliente_ms": 57.34867700084578,
+  "ram_mib": 110.8359375,
+  "indexar_s": 6.034142871998483,
+  "indexar_ms_por_recuerdo": 61.57288644896411
+ },
+ "FTS5+embeddinggemma-300M-Q8_0 (RRF 1:1)": {
+  "puntos": {
+   "literales": {
+    "n": 30,
+    "top1": 27,
+    "top3": 30,
+    "top5": 30,
+    "opuesto_primero": 0
+   },
+   "paráfrasis": {
+    "n": 30,
+    "top1": 8,
+    "top3": 29,
+    "top5": 29,
+    "opuesto_primero": 0
+   },
+   "colombiano literal": {
+    "n": 10,
+    "top1": 10,
+    "top3": 10,
+    "top5": 10,
+    "opuesto_primero": 0
+   },
+   "colombiano paráfrasis": {
+    "n": 10,
+    "top1": 3,
+    "top3": 8,
+    "top5": 10,
+    "opuesto_primero": 0
+   },
+   "negaciones": {
+    "n": 16,
+    "top1": 10,
+    "top3": 16,
+    "top5": 16,
+    "opuesto_primero": 5
+   },
+   "contradictorios (nuevo primero)": {
+    "n": 6,
+    "top1": 0,
+    "top3": 5,
+    "top5": 5,
+    "opuesto_primero": 2
+   }
+  },
+  "arranque_s": 0.8123883250082145,
+  "primera_consulta_ms": 1179.070625003078,
+  "consulta_caliente_ms": 57.34867700084578,
+  "ram_mib": 110.8359375,
+  "indexar_s": 6.034142871998483,
+  "indexar_ms_por_recuerdo": 61.57288644896411
+ },
+ "FTS5+embeddinggemma-300M-Q8_0 (RRF FTS 0,3)": {
+  "puntos": {
+   "literales": {
+    "n": 30,
+    "top1": 27,
+    "top3": 30,
+    "top5": 30,
+    "opuesto_primero": 0
+   },
+   "paráfrasis": {
+    "n": 30,
+    "top1": 12,
+    "top3": 29,
+    "top5": 29,
+    "opuesto_primero": 0
+   },
+   "colombiano literal": {
+    "n": 10,
+    "top1": 10,
+    "top3": 10,
+    "top5": 10,
+    "opuesto_primero": 0
+   },
+   "colombiano paráfrasis": {
+    "n": 10,
+    "top1": 4,
+    "top3": 9,
+    "top5": 10,
+    "opuesto_primero": 0
+   },
+   "negaciones": {
+    "n": 16,
+    "top1": 14,
+    "top3": 16,
+    "top5": 16,
+    "opuesto_primero": 1
+   },
+   "contradictorios (nuevo primero)": {
+    "n": 6,
+    "top1": 1,
+    "top3": 5,
+    "top5": 5,
+    "opuesto_primero": 3
+   }
+  },
+  "arranque_s": 0.8123883250082145,
+  "primera_consulta_ms": 1179.070625003078,
+  "consulta_caliente_ms": 57.34867700084578,
+  "ram_mib": 110.8359375,
+  "indexar_s": 6.034142871998483,
+  "indexar_ms_por_recuerdo": 61.57288644896411
+ },
+ "bge-m3-q8_0": {
+  "puntos": {
+   "literales": {
+    "n": 30,
+    "top1": 27,
+    "top3": 30,
+    "top5": 30,
+    "opuesto_primero": 0
+   },
+   "paráfrasis": {
+    "n": 30,
+    "top1": 23,
+    "top3": 28,
+    "top5": 29,
+    "opuesto_primero": 0
+   },
+   "colombiano literal": {
+    "n": 10,
+    "top1": 10,
+    "top3": 10,
+    "top5": 10,
+    "opuesto_primero": 0
+   },
+   "colombiano paráfrasis": {
+    "n": 10,
+    "top1": 7,
+    "top3": 8,
+    "top5": 9,
+    "opuesto_primero": 0
+   },
+   "negaciones": {
+    "n": 16,
+    "top1": 14,
+    "top3": 16,
+    "top5": 16,
+    "opuesto_primero": 1
+   },
+   "contradictorios (nuevo primero)": {
+    "n": 6,
+    "top1": 1,
+    "top3": 5,
+    "top5": 6,
+    "opuesto_primero": 3
+   }
+  },
+  "arranque_s": 1.2082686859939713,
+  "primera_consulta_ms": 1005.0206370069645,
+  "consulta_caliente_ms": 62.83527050254634,
+  "ram_mib": 192.32421875,
+  "indexar_s": 5.410315718007041,
+  "indexar_ms_por_recuerdo": 55.20730324496981
+ },
+ "FTS5+bge-m3-q8_0 (RRF 1:1)": {
+  "puntos": {
+   "literales": {
+    "n": 30,
+    "top1": 28,
+    "top3": 30,
+    "top5": 30,
+    "opuesto_primero": 0
+   },
+   "paráfrasis": {
+    "n": 30,
+    "top1": 10,
+    "top3": 27,
+    "top5": 29,
+    "opuesto_primero": 0
+   },
+   "colombiano literal": {
+    "n": 10,
+    "top1": 10,
+    "top3": 10,
+    "top5": 10,
+    "opuesto_primero": 0
+   },
+   "colombiano paráfrasis": {
+    "n": 10,
+    "top1": 3,
+    "top3": 8,
+    "top5": 9,
+    "opuesto_primero": 0
+   },
+   "negaciones": {
+    "n": 16,
+    "top1": 10,
+    "top3": 16,
+    "top5": 16,
+    "opuesto_primero": 4
+   },
+   "contradictorios (nuevo primero)": {
+    "n": 6,
+    "top1": 0,
+    "top3": 5,
+    "top5": 6,
+    "opuesto_primero": 2
+   }
+  },
+  "arranque_s": 1.2082686859939713,
+  "primera_consulta_ms": 1005.0206370069645,
+  "consulta_caliente_ms": 62.83527050254634,
+  "ram_mib": 192.32421875,
+  "indexar_s": 5.410315718007041,
+  "indexar_ms_por_recuerdo": 55.20730324496981
+ },
+ "FTS5+bge-m3-q8_0 (RRF FTS 0,3)": {
+  "puntos": {
+   "literales": {
+    "n": 30,
+    "top1": 27,
+    "top3": 30,
+    "top5": 30,
+    "opuesto_primero": 0
+   },
+   "paráfrasis": {
+    "n": 30,
+    "top1": 14,
+    "top3": 27,
+    "top5": 29,
+    "opuesto_primero": 0
+   },
+   "colombiano literal": {
+    "n": 10,
+    "top1": 10,
+    "top3": 10,
+    "top5": 10,
+    "opuesto_primero": 0
+   },
+   "colombiano paráfrasis": {
+    "n": 10,
+    "top1": 3,
+    "top3": 8,
+    "top5": 9,
+    "opuesto_primero": 0
+   },
+   "negaciones": {
+    "n": 16,
+    "top1": 14,
+    "top3": 16,
+    "top5": 16,
+    "opuesto_primero": 1
+   },
+   "contradictorios (nuevo primero)": {
+    "n": 6,
+    "top1": 1,
+    "top3": 5,
+    "top5": 6,
+    "opuesto_primero": 3
+   }
+  },
+  "arranque_s": 1.2082686859939713,
+  "primera_consulta_ms": 1005.0206370069645,
+  "consulta_caliente_ms": 62.83527050254634,
+  "ram_mib": 192.32421875,
+  "indexar_s": 5.410315718007041,
+  "indexar_ms_por_recuerdo": 55.20730324496981
+ }
+}
