@@ -8,7 +8,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 > (D01–D07) sí puede avanzar, como permite la guía mientras se espera la sesión de audio.
 >
 > C03 (grabar 150 frases) y C04 (estrato espontáneo real) requieren tomas del usuario; quedan
-> bloqueadas. C05 se completó con las referencias existentes; C06–C07 hechas; C08–C11 siguen.
+> bloqueadas. C05 se completó con las referencias existentes; C06–C08 hechas; C09–C11 siguen.
 > E09–E17 requieren descargas (varias >300 MB) y autorización explícita; no se descargó nada.
 
 ### A01 — Inventariar dispositivos y rutas PipeWire
@@ -277,11 +277,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### C08 — Comparar búsqueda greedy y beam de 2 y 4 caminos
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — C07
 - Procedimiento — Compara las tres búsquedas con idéntico audio, hilos y calentamiento. Registra errores y latencia por frase.
 - Aceptación — Informe de precisión y latencia
-- Resultado — Pendiente.
+- Resultado — Beam no mejora el WER y es más lento: se mantiene la búsqueda voraz ([detalle](PROGRESO.md#c08--búsqueda-voraz-contra-beam-de-2-y-4-caminos))
 
 ### C09 — Implementar vocabulario personal configurable
 

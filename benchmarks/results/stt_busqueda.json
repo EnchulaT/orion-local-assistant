@@ -1,0 +1,115 @@
+{
+ "meta": {
+  "particion": "validacion",
+  "frases": 150,
+  "sherpa_onnx": "2.0.3",
+  "hilos": 4,
+  "fecha": "2026-12-17 10:34",
+  "normalizacion": "norm-1",
+  "nota_latencia": "La corrida de 150 tomas coincidió con otras tareas de CPU: su latencia no es comparable. La latencia válida es la de las primeras 40 tomas con la máquina sin otra carga."
+ },
+ "busquedas": {
+  "voraz": {
+   "frases": 150,
+   "palabras": 812,
+   "sustituciones": 35,
+   "omisiones": 15,
+   "inserciones": 2,
+   "wer_corpus": 0.064,
+   "wer_por_frase": 0.0679,
+   "categorias": {
+    "nombre": {
+     "palabras": 40,
+     "aciertos": 35,
+     "acierto": 0.875
+    },
+    "numero": {
+     "palabras": 40,
+     "aciertos": 39,
+     "acierto": 0.975
+    },
+    "negacion": {
+     "palabras": 8,
+     "aciertos": 7,
+     "acierto": 0.875
+    },
+    "otra": {
+     "palabras": 724,
+     "aciertos": 681,
+     "acierto": 0.9406
+    }
+   },
+   "latencia_completa_con_carga_media_s": 1.187,
+   "latencia_40_tomas_sin_carga_media_s": 0.705,
+   "latencia_40_tomas_sin_carga_p95_s": 0.895
+  },
+  "beam2": {
+   "frases": 150,
+   "palabras": 812,
+   "sustituciones": 35,
+   "omisiones": 17,
+   "inserciones": 1,
+   "wer_corpus": 0.0653,
+   "wer_por_frase": 0.0651,
+   "categorias": {
+    "nombre": {
+     "palabras": 40,
+     "aciertos": 36,
+     "acierto": 0.9
+    },
+    "numero": {
+     "palabras": 40,
+     "aciertos": 39,
+     "acierto": 0.975
+    },
+    "negacion": {
+     "palabras": 8,
+     "aciertos": 7,
+     "acierto": 0.875
+    },
+    "otra": {
+     "palabras": 724,
+     "aciertos": 678,
+     "acierto": 0.9365
+    }
+   },
+   "latencia_completa_con_carga_media_s": 0.825,
+   "latencia_40_tomas_sin_carga_media_s": 1.046,
+   "latencia_40_tomas_sin_carga_p95_s": 1.376
+  },
+  "beam4": {
+   "frases": 150,
+   "palabras": 812,
+   "sustituciones": 35,
+   "omisiones": 27,
+   "inserciones": 1,
+   "wer_corpus": 0.0776,
+   "wer_por_frase": 0.0769,
+   "categorias": {
+    "nombre": {
+     "palabras": 40,
+     "aciertos": 33,
+     "acierto": 0.825
+    },
+    "numero": {
+     "palabras": 40,
+     "aciertos": 39,
+     "acierto": 0.975
+    },
+    "negacion": {
+     "palabras": 8,
+     "aciertos": 7,
+     "acierto": 0.875
+    },
+    "otra": {
+     "palabras": 724,
+     "aciertos": 671,
+     "acierto": 0.9268
+    }
+   },
+   "latencia_completa_con_carga_media_s": 0.918,
+   "latencia_40_tomas_sin_carga_media_s": 1.132,
+   "latencia_40_tomas_sin_carga_p95_s": 1.471
+  }
+ }
+}
