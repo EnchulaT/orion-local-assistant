@@ -741,11 +741,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E26 — Decodificación especulativa cuando sea compatible
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E18
 - Procedimiento — Comprueba compatibilidad del borrador. Compara tasa de aceptación, velocidad neta y memoria adicional.
 - Aceptación — Comprueba compatibilidad del borrador. Compara tasa de aceptación, velocidad neta y memoria adicional.
-- Resultado — Pendiente.
+- Resultado — Compatible (Qwen3.5-2B como borrador de Qwen3.5-4B) pero más lenta: 4,2 tok/s frente a 7,5, con 40 % de aceptación y +0,4 GB ([detalle](PROGRESO.md#e26--decodificación-especulativa-cuando-sea-compatible))
 
 ### E27 — Competencia entre STT, TTS, conversación y trabajador
 
