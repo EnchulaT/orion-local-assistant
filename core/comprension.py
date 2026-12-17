@@ -99,3 +99,82 @@ def clasificar(texto):
     if _INTERROGATIVO.match(t) or "?" in texto or "¿" in texto:
         return "consulta", "pregunta"
     return "conversacion", "sin verbo de mando ni pregunta"
+
+
+# ---- F02: contexto de última intención ------------------------------------------------------------------
+import time
+
+_TEMAS = {
+    "clima": r"\b(?:clima|lluvia|llover|llueve|lloviendo|temperatura|calor|frio|pronostico|tiempo hara|sol)\b",
+    "agenda": r"\b(?:agenda|pendientes?|recordatorios?|tareas?|citas?|reuniones?|compromisos?)\b",
+    "hora": r"\b(?:que hora|la hora|hora es)\b",
+    "musica": r"\b(?:musica|cancion|canciones|spotify|playlist|disco de|artista)\b",
+    "tele": r"\b(?:tele|tv|televisor|televisión|television|netflix|youtube)\b",
+    "noticias": r"\b(?:noticias?|titulares|que paso)\b",
+    "volumen": r"\b(?:volumen|sonido|audio)\b",
+    "recursos": r"\b(?:ram|memoria|disco|cpu|procesador|bateria|red|wifi)\b",
+}
+_CUANDO = re.compile(r"\b(?:hoy|manana|pasado manana|esta noche|esta tarde|esta manana|ayer|anoche|el lunes|el martes|"
+                     r"el miercoles|el jueves|el viernes|el sabado|el domingo|este fin de semana|la proxima semana|"
+                     r"la semana que viene|esta semana|ahorita|ahora)\b")
+_LUGAR = re.compile(r"\ben\s+(?!la\s|el\s|los\s|las\s|un\s|una\s|mi\s|tu\s|casa\b|serio\b)([a-z]+(?:\s+[a-z]+)?)\s*$")
+_SEGUIMIENTO = re.compile(r"^(?:y|pero|entonces|y entonces)\s+(?P<resto>.+)$")
+
+
+def tema_de(texto):
+    t = plegar(texto)
+    for tema, patron in _TEMAS.items():
+        if re.search(patron, t):
+            return tema
+    return None
+
+
+def entidades_de(texto):
+    t = plegar(texto).strip(" ?¿")
+    e = {}
+    m = _CUANDO.search(t)
+    if m:
+        e["cuando"] = m.group(0)
+        t = (t[:m.start()] + " " + t[m.end():]).strip()            # «en Cali hoy» → «en Cali»
+    m = _LUGAR.search(t)
+    if m:
+        e["lugar"] = m.group(1)
+    return e
+
+
+class ContextoIntencion:
+    """La última intención de la sesión: clase, tema y entidades. Un seguimiento («¿Y mañana?») hereda el
+    tema y cambia solo la entidad dicha; un tema nuevo o el paso de `ttl_s` lo reemplaza. Vive en memoria:
+    reiniciar el agente lo vacía (alcance de sesión, sin disco)."""
+    def __init__(self, ttl_s=300.0, reloj=time.monotonic):
+        self.ttl_s, self._reloj = float(ttl_s), reloj
+        self._actual = None
+        self._desde = 0.0
+
+    @property
+    def actual(self):
+        if self._actual and self._reloj() - self._desde > self.ttl_s:
+            self._actual = None
+        return self._actual
+
+    def olvidar(self):
+        self._actual = None
+
+    def interpretar(self, texto):
+        """→ {clase, tema, entidades, seguimiento, motivo}. Actualiza el contexto."""
+        clase, motivo = clasificar(texto)
+        previo = self.actual
+        ent = entidades_de(texto)
+        t = plegar(texto)
+        m = _SEGUIMIENTO.match(re.sub(r"^(?:oye|orion|bmo)\s+", "", t.strip(" ¿?")))
+        tema_propio = tema_de(texto)
+        if previo and m and not tema_propio and ent:
+            # «¿Y mañana?»: mismo tema y clase que antes, con la entidad nueva sobre las anteriores.
+            res = {"clase": previo["clase"], "tema": previo["tema"], "entidades": {**previo["entidades"], **ent},
+                   "seguimiento": True, "motivo": "seguimiento de la intención anterior"}
+        else:
+            res = {"clase": clase, "tema": tema_propio, "entidades": ent, "seguimiento": False, "motivo": motivo}
+            if previo and tema_propio is None and not ent and clase == "conversacion":
+                res["tema"] = None
+        self._actual, self._desde = {k: res[k] for k in ("clase", "tema", "entidades")}, self._reloj()
+        return res

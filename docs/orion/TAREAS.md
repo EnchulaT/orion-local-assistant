@@ -773,11 +773,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F02 — Crear contexto de última intención
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — F01
 - Procedimiento — Guarda intención, entidades y alcance de sesión. Prueba continuidad, cambio de tema y reinicio.
 - Aceptación — «¿Y mañana?» conserva el tema
-- Resultado — Pendiente.
+- Resultado — `ContextoIntencion`: «¿Y mañana?» hereda tema, clase y lugar; un tema nuevo, el paso del tiempo o el reinicio lo vacían ([detalle](PROGRESO.md#f02--crear-contexto-de-última-intención))
 
 ### F03 — Resolver referencias
 
