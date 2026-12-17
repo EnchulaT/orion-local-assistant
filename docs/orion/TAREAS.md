@@ -757,11 +757,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E28 — Selección automática de configuración por función
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E08,E27
 - Procedimiento — Aplica filtros y pesos E a resultados disponibles. Repite con Orión activo y verifica retorno al perfil previo ante fallo.
 - Aceptación — Aplica filtros y pesos E a resultados disponibles. Repite con Orión activo y verifica retorno al perfil previo ante fallo.
-- Resultado — Pendiente.
+- Resultado — Selector con los filtros y pesos de E08, repetible con la competencia de E27 y con retorno al perfil previo si falla la verificación; sin ejecutar aún sobre candidatos reales (faltan las notas de calidad a ciegas) ([detalle](PROGRESO.md#e28--selección-automática-de-configuración-por-función))
 
 ### F01 — Separar conversación, consulta, orden y encargo
 
