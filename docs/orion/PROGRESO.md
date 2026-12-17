@@ -914,3 +914,7 @@ Al probar el agente real con `monitor.mode = true` **no sonaba ninguna voz**: el
 ## C04 — Habla espontánea revisada
 
 16 dic 2026. El usuario grabó 33 de los 50 temas y prefirió no repetir ni completar. Revisión de `benchmarks/corpus/espontaneo/` (ignorado por git): 33 WAV de 16 kHz mono, entre 4,9 s y 88 s, sin celdas de `literal` vacías. **Se excluyen 3 tomas** con literal inservible: `esp_001` y `esp_011` («r») y `esp_031` (solo «Oye Ori»). `esp_014` (literal cortado en «nos») y `esp_020` (completa) se conservan; `esp_029` (88 s) tiene datos personales de familia, solo uso local. Quedan **30 tomas utilizables**, con muletillas, repeticiones y autocorrecciones («no, no no», «agh», «esperá, repetime»), suficientes para el estrato espontáneo de C06. Los temas 34–50 y los 3 excluidos pueden grabarse después (`grabar_espontaneo.py` reanuda por tema). CSV y audios no se versionan.
+
+## H01 — Estado de espacios de trabajo
+
+`core/hyprland.py`: `estado_espacios(leer)` analiza `hyprctl workspaces -j` y `monitors -j` (respuesta simulada en las pruebas): cuál espacio está enfocado, cuál se ve en cada monitor y cuántas ventanas tiene. Sesión ausente o JSON roto → `disponible=False` sin excepción; sin monitores lista los espacios sin enfocado; entradas inválidas se ignoran. Pruebas: `tests/test_hyprland.py`. Revertir: borrar el módulo y la prueba.

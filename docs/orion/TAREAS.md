@@ -1021,11 +1021,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H01 — Consultar espacios de trabajo de Hyprland
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Analiza respuesta simulada de hyprctl en JSON. Maneja sesión ausente y varios monitores.
 - Aceptación — Estado actual
-- Resultado — Pendiente.
+- Resultado — `core/hyprland.estado_espacios` lee espacios y monitores ([detalle](PROGRESO.md#h01--estado-de-espacios-de-trabajo))
 
 ### H02 — Cambiar de workspace
 
