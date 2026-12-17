@@ -96,3 +96,31 @@ def jellyfin(config, token=None, abrir=_abrir_real):
     base = (config.get("jellyfin_url") or "").rstrip("/")
     ruta = "/System/Info" if token else "/System/Info/Public"
     return comprobar(base + ruta if base else "", token, float(config.get("jellyfin_http_timeout_s", 4)), abrir)
+
+
+# ---- G15: servicios domésticos de una lista permitida -------------------------------------------------
+def _plegar(t):
+    import re
+    import unicodedata
+    sin = "".join(c for c in unicodedata.normalize("NFD", (t or "").lower()) if unicodedata.category(c) != "Mn")
+    return re.sub(r"[^a-z0-9]+", " ", sin).strip()
+
+
+def servicios_permitidos(config):
+    """{nombre plegado: (nombre, url)} desde `servicios_casa` ({«Jellyfin»: «http://…»}) más `jellyfin_url`.
+    Lo que no esté aquí no se consulta, diga lo que diga el pedido."""
+    lista = dict(config.get("servicios_casa") or {})
+    if config.get("jellyfin_url"):
+        lista.setdefault("Jellyfin", config["jellyfin_url"].rstrip("/") + "/System/Info/Public")
+    return {_plegar(n): (n, u) for n, u in lista.items() if isinstance(n, str) and isinstance(u, str)}
+
+
+def estado_servicio(pedido, config, abrir=_abrir_real):
+    """→ (nombre, Estado). Un nombre fuera de la lista da `no_permitido` sin abrir ninguna conexión."""
+    permitidos = servicios_permitidos(config)
+    clave = _plegar(pedido)
+    if clave not in permitidos:
+        return pedido.strip() or "ese servicio", Estado(
+            "no_permitido", "No está en mi lista de servicios permitidos.")
+    nombre, url = permitidos[clave]
+    return nombre, comprobar(url, None, float(config.get("jellyfin_http_timeout_s", 4)), abrir)

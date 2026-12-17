@@ -989,11 +989,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G15 — Servicios domésticos
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — G14
 - Procedimiento — Prueba lista de servicios permitidos y rechazo fuera de lista con dobles.
 - Aceptación — Comprobar estado mediante interfaces permitidas
-- Resultado — Pendiente.
+- Resultado — Lista de servicios permitidos: se consulta lo que está en ella y se rechaza lo demás ([detalle](PROGRESO.md#g15--servicios-domésticos))
 
 ### G16 — Descargas y trabajos
 

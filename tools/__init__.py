@@ -26,6 +26,7 @@ import tools.encargar
 import tools.cerrar
 import tools.escritorios
 import tools.volumen_pc
+import tools.servicios_casa
 import tools.estado_pc
 import tools.charla
 import tools.telephony  # noqa: F401 (estos imports solo registran sus tools)

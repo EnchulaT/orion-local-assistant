@@ -79,3 +79,34 @@ def test_g14_frases_y_vivo():
 def test_g14_no_sigue_redirecciones():
     assert sh._SinRedireccion().redirect_request(None, None, 302, "x", {}, "http://8.8.8.8/") is None
     assert "restart" not in open(sh.__file__).read().lower().replace("reiniciar", "").replace("reinicia", "")
+
+
+def test_g15_lista_permitida_y_rechazo_fuera_de_lista():
+    cfg = {"servicios_casa": {"Pi-hole": "http://192.168.1.2/admin"}, "jellyfin_url": "http://192.168.1.5:8096"}
+    ab = abrir_que(Resp())
+    n, e = sh.estado_servicio("pi hole", cfg, ab)
+    assert n == "Pi-hole" and e.estado == "disponible" and len(ab.llamadas) == 1
+    n, e = sh.estado_servicio("Jellyfin", cfg, ab)
+    assert e.estado == "disponible" and ab.llamadas[1][0].full_url.endswith("/System/Info/Public")
+    n, e = sh.estado_servicio("el router del vecino", cfg, ab)
+    assert e.estado == "no_permitido" and len(ab.llamadas) == 2            # no abrió nada
+
+
+def test_g15_url_de_la_lista_fuera_de_la_red_tambien_se_rechaza():
+    cfg = {"servicios_casa": {"Nube": "http://8.8.8.8/health"}}
+    ab = abrir_que(Resp())
+    assert sh.estado_servicio("nube", cfg, ab)[1].estado == "no_permitido" and ab.llamadas == []
+
+
+def test_g15_tool_y_frase(monkeypatch):
+    import tools
+    from types import SimpleNamespace
+    import tools.servicios_casa as t
+    r = tools.match_shortcut("¿Está funcionando jellyfin?")
+    assert r and r[0] == "estado_servicio" and r[1]["servicio"].lower() == "jellyfin"
+    ctx = SimpleNamespace(config={"servicios_casa": {}})
+    assert "no lo consulto" in t.handle_estado_servicio({"servicio": "Plex"}, ctx)
+    monkeypatch.setattr(sh, "_abrir_real", abrir_que(ConnectionRefusedError()))
+    monkeypatch.setattr(sh.estado_servicio, "__defaults__", (sh._abrir_real,))
+    ctx = SimpleNamespace(config={"jellyfin_url": "http://192.168.1.5:8096"})
+    assert "caído" in t.handle_estado_servicio({"servicio": "jellyfin"}, ctx)
