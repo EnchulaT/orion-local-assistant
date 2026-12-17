@@ -949,11 +949,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G10 — RAM
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Simula pico y presión sostenida. Identifica procesos y verifica que solo se proponga intervenir.
 - Aceptación — Detectar presión sostenida e identificar procesos
-- Resultado — Pendiente.
+- Resultado — `MonitorRAM` detecta presión sostenida, nombra procesos y solo propone ([detalle](PROGRESO.md#g10--ram))
 
 ### G11 — Almacenamiento
 

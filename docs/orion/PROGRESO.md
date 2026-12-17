@@ -962,3 +962,7 @@ Al cerrar un intento, `ColaTrabajos.paso` guarda en la columna `comprobante` (se
 ## G08 — Entregar resultados según disponibilidad
 
 `ColaTrabajos(disponible=…)` recibe la señal real de H06 (el agente la toma de `context.voz_disponible`, que `recordatorios.iniciar` fija). Al terminar un encargo queda `entregado=0` y `entregar()` (también en cada vuelta del bucle) solo lo dice si se puede hablar: lo marca entregado **antes** de decirlo, de modo que pausar y reanudar un vídeo no repite nada; varios acumulados salen en un solo aviso («Terminé 2 encargos…», con los fallos aparte). Lo pendiente de entrega sobrevive a un reinicio (columna `entregado`; NULL = anterior a G08). Pruebas: `tests/test_trabajos_orion.py` (vídeo → pausa → reanudación, reinicio, mezcla de fallos y éxitos). Revertir: quitar `entregar`, la columna y el argumento `disponible`.
+
+## G10 — RAM
+
+Nuevo `core/monitores.py` con la base común (`Incidente`, `Sostenido`: histéresis por conteo, un aviso por incidente y rearme tras recuperarse) y `MonitorRAM`: umbral configurable (90 %) sostenido 3 muestras; el mensaje da los 3 procesos que más pesan (sin los protegidos: systemd, hyprland, pipewire…), el swap si pasa de 256 MiB y una propuesta («¿Quieres que cierre X?»). Nivel crítico desde 97 %. Un pico aislado no avisa; no repite mientras dura; avisa «recuperado» y se rearma; sin lectura no inventa incidentes; el módulo no tiene ninguna ruta que cierre procesos (autonomía: proponer = automático, cerrar = con autorización). Pruebas: `tests/test_monitores.py`. Revertir: borrar módulo y prueba.
