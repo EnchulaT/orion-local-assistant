@@ -910,3 +910,7 @@ Al probar el agente real con `monitor.mode = true` **no sonaba ninguna voz**: el
 ## C04 — Herramienta de grabación espontánea (en curso)
 
 `benchmarks/grabar_espontaneo.py`: 50 temas/situaciones; el usuario habla libre y luego escribe lo dicho **literal**; se guardan `esp_NNN.wav` y `espontaneo.csv` (literal y normalizado por separado, sin muletillas ni tildes) en `benchmarks/corpus/espontaneo/` (ignorado por git: es la voz del usuario). Reanuda por tema. Pruebas de la normalización en `tests/test_grabar_espontaneo.py`. C04 queda en curso hasta que el usuario grabe. Revertir: borrar el script, su prueba y la línea de `.gitignore`.
+
+## C04 — Habla espontánea revisada
+
+16 dic 2026. El usuario grabó 33 de los 50 temas y prefirió no repetir ni completar. Revisión de `benchmarks/corpus/espontaneo/` (ignorado por git): 33 WAV de 16 kHz mono, entre 4,9 s y 88 s, sin celdas de `literal` vacías. **Se excluyen 3 tomas** con literal inservible: `esp_001` y `esp_011` («r») y `esp_031` (solo «Oye Ori»). `esp_014` (literal cortado en «nos») y `esp_020` (completa) se conservan; `esp_029` (88 s) tiene datos personales de familia, solo uso local. Quedan **30 tomas utilizables**, con muletillas, repeticiones y autocorrecciones («no, no no», «agh», «esperá, repetime»), suficientes para el estrato espontáneo de C06. Los temas 34–50 y los 3 excluidos pueden grabarse después (`grabar_espontaneo.py` reanuda por tema). CSV y audios no se versionan.

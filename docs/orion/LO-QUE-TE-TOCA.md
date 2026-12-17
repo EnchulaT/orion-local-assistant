@@ -15,7 +15,7 @@ Estado a 2026-12-16. Lo que no está aquí lo puede hacer el agente solo. Las ta
 
 ## 3. Grabaciones tuyas (desbloquean C06–C17)
 - ✋ **C03** — Grabar 150 frases: `./venv/bin/python benchmarks/grabar_corpus.py --orion` (reanuda por ID; ya hay 50).
-- ✋ **C04** — Habla espontánea real en español colombiano, con muletillas y autocorrecciones (no sirve voz sintética).
+- ✔ **C04** — Hecha con 30 tomas espontáneas utilizables (ver PROGRESO).
 - Después, **C06–C11** (WER, tokenización, vocabulario personal, bloques) y **C12–C17** (comparar modelos, entrenar con NeMo si los datos lo justifican) solo necesitan que existan esos audios; revisar luego resultados.
 
 ## 4. Casa y televisor (pruebas físicas)
