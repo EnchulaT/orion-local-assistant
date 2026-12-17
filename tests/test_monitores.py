@@ -61,3 +61,50 @@ def test_g10_nunca_actua_sobre_procesos():
 def test_lectura_real_no_rompe():
     mo.MonitorRAM().muestrear()
     assert isinstance(mo._leer_procesos("rss", 3), list)
+
+
+def disco(libres_por_volumen):
+    """libres_por_volumen: dict ruta → lista de GB libres por muestra."""
+    idx = {r: iter(v) for r, v in libres_por_volumen.items()}
+    actual = {}
+
+    def uso(ruta):
+        actual[ruta] = next(idx[ruta])
+        return 500 * GB, int(actual[ruta] * GB)
+    return uso
+
+
+def test_g11_cruce_del_umbral_y_recuperacion_con_margen():
+    uso = disco({"/": [50, 8, 8, 8, 10.5, 11.5, 12, 12, 8, 8]})
+    m = mo.MonitorDisco(rutas=["/"], minimo_gb=10, minimo_pct=0.5, uso=uso, volumen=lambda r: (1,))
+    r = [m.muestrear() for _ in range(10)]
+    assert r[0] == [] and r[1] == []                      # una muestra mala aún no cuenta
+    assert r[2][0].nivel == "aviso" and "8.0 GB" in r[2][0].mensaje and "borraré nada" in r[2][0].propuesta
+    assert r[3] == [] and r[4] == []                      # 10,5 GB: sobre el umbral pero sin margen del 10 %
+    assert r[5] == [] and r[6][0].nivel == "recuperado"
+    assert r[9][0].nivel == "aviso"                       # se rearmó y vuelve a avisar
+
+
+def test_g11_volumenes_independientes_y_mismo_disco_no_duplica():
+    uso = disco({"/": [50, 50, 50], "/home": [5, 5, 5], "/boot": [1, 1, 1]})
+    vol = {"/": (1,), "/home": (2,), "/boot": (2,)}.get          # /boot comparte disco con /home
+    m = mo.MonitorDisco(rutas=["/", "/home", "/boot"], minimo_gb=10, minimo_pct=0.5, uso=uso, volumen=vol)
+    m.muestrear()
+    salidas = m.muestrear()
+    assert [i.clave for i in salidas] == ["disco:/home"]
+
+
+def test_g11_critico_una_sola_vez_y_ruta_inexistente_se_ignora():
+    uso = disco({"/": [4, 4, 4, 3, 3]})
+    m = mo.MonitorDisco(rutas=["/", "/no-existe"], minimo_gb=10, minimo_pct=0.5, sostener=1, uso=uso,
+                        volumen=lambda r: (1,) if r == "/" else None)
+    niveles = [[i.nivel for i in m.muestrear()] for _ in range(5)]
+    assert niveles[0] == ["aviso"] and niveles[1] == ["critico"] and niveles[2:] == [[], [], []]
+
+
+def test_g11_no_toca_archivos():
+    assert "unlink" not in open(mo.__file__).read() and "rmtree" not in open(mo.__file__).read()
+
+
+def test_g11_lectura_real():
+    assert isinstance(mo.MonitorDisco().muestrear(), list)

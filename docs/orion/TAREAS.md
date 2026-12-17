@@ -957,11 +957,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G11 — Almacenamiento
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Usa espacio libre por volumen y prueba cruce y recuperación del umbral sin borrar archivos.
 - Aceptación — Advertir sobre espacio insuficiente
-- Resultado — Pendiente.
+- Resultado — `MonitorDisco` avisa por volumen al cruzar el umbral y al recuperarse, sin borrar nada ([detalle](PROGRESO.md#g11--almacenamiento))
 
 ### G12 — CPU
 

@@ -108,3 +108,68 @@ class MonitorRAM:
         if paso == "fin":
             return [Incidente("ram", "ram", "recuperado", f"La memoria se normalizó: {pct:.0f}% en uso.")]
         return []
+
+
+def _uso_disco(ruta):
+    import shutil
+    u = shutil.disk_usage(ruta)
+    return u.total, u.free
+
+
+def _volumen_de(ruta):
+    import os
+    try:
+        st = os.stat(ruta)
+        return (st.st_dev,)
+    except OSError:
+        return None
+
+
+class MonitorDisco:
+    """G11: poco espacio libre por volumen. Avisa al cruzar el umbral, otra vez como «crítico» si baja de la
+    mitad, y «recuperado» cuando sube un 10 % por encima del umbral (sin eso, oscilar en el borde avisaría
+    sin parar). Nunca borra: propone revisar qué ocupa."""
+    origen = "disco"
+
+    def __init__(self, rutas=("/", "/home"), minimo_gb=10.0, minimo_pct=5.0, sostener=2, recuperar=2,
+                 uso=_uso_disco, volumen=_volumen_de):
+        self.rutas, self.minimo_gb, self.minimo_pct = tuple(rutas), minimo_gb, minimo_pct
+        self._sostener, self._recuperar = sostener, recuperar
+        self._uso, self._volumen = uso, volumen
+        self._estados = {}                        # volumen → Sostenido
+        self._critico = set()
+
+    def _bajo(self, total, libre, margen=1.0):
+        return libre < self.minimo_gb * margen * 2**30 or 100 * libre / max(total, 1) < self.minimo_pct * margen
+
+    def muestrear(self):
+        incidentes, vistos = [], set()
+        for ruta in self.rutas:
+            vol = self._volumen(ruta)
+            if vol is None or vol in vistos:      # ruta inexistente, o el mismo disco que una anterior
+                continue
+            vistos.add(vol)
+            try:
+                total, libre = self._uso(ruta)
+            except OSError:
+                continue
+            est = self._estados.setdefault(vol, Sostenido(self._sostener, self._recuperar))
+            # histéresis de recuperación: mientras haya incidente, «bueno» exige un 10 % de margen
+            malo = self._bajo(total, libre, 1.1 if est.activo else 1.0)
+            paso = est.paso(malo)
+            clave = f"disco:{ruta}"
+            if paso == "inicio":
+                incidentes.append(Incidente(
+                    "disco", clave, "aviso", f"Queda poco espacio en {ruta}: {_gb(libre)} libres de {_gb(total)}.",
+                    f"¿Quieres que busque qué archivos grandes hay en {ruta}? No borraré nada sin que lo confirmes.",
+                    {"ruta": ruta, "libre": libre, "total": total}))
+            elif paso == "fin":
+                self._critico.discard(vol)
+                incidentes.append(Incidente("disco", clave, "recuperado",
+                                            f"{ruta} volvió a tener espacio: {_gb(libre)} libres."))
+            elif est.activo and vol not in self._critico and libre < self.minimo_gb * 2**29:
+                self._critico.add(vol)
+                incidentes.append(Incidente("disco", clave, "critico",
+                                            f"El espacio en {ruta} es crítico: {_gb(libre)} libres.",
+                                            "", {"ruta": ruta, "libre": libre, "total": total}))
+        return incidentes

@@ -966,3 +966,7 @@ Al cerrar un intento, `ColaTrabajos.paso` guarda en la columna `comprobante` (se
 ## G10 — RAM
 
 Nuevo `core/monitores.py` con la base común (`Incidente`, `Sostenido`: histéresis por conteo, un aviso por incidente y rearme tras recuperarse) y `MonitorRAM`: umbral configurable (90 %) sostenido 3 muestras; el mensaje da los 3 procesos que más pesan (sin los protegidos: systemd, hyprland, pipewire…), el swap si pasa de 256 MiB y una propuesta («¿Quieres que cierre X?»). Nivel crítico desde 97 %. Un pico aislado no avisa; no repite mientras dura; avisa «recuperado» y se rearma; sin lectura no inventa incidentes; el módulo no tiene ninguna ruta que cierre procesos (autonomía: proponer = automático, cerrar = con autorización). Pruebas: `tests/test_monitores.py`. Revertir: borrar módulo y prueba.
+
+## G11 — Almacenamiento
+
+`MonitorDisco` (en `core/monitores.py`): por cada volumen (rutas que comparten disco cuentan una vez) avisa si queda menos de `minimo_gb` (10) o `minimo_pct` (5 %) durante 2 muestras, otra vez como crítico si baja a la mitad, y «recuperado» cuando sube un 10 % por encima del umbral con 2 muestras buenas (evita avisar sin parar al oscilar en el borde); luego se rearma. Rutas inexistentes se ignoran. La propuesta es buscar archivos grandes; el módulo no contiene ninguna operación de borrado (autonomía: eliminar = confirmación explícita). Pruebas en `tests/test_monitores.py` (cruce, recuperación con margen, rearme, dos volúmenes, mismo disco, crítico único). Revertir: quitar la clase.
