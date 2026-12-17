@@ -1,0 +1,66 @@
+{
+ "0": [
+  [
+   "predeterminada (todos)",
+   {
+    "ttft_s": 0.416,
+    "tok_s": 22.9,
+    "rss_gb": 0.18,
+    "arranque_s": 0.9,
+    "n": 4
+   }
+  ],
+  [
+   "solo rendimiento",
+   {
+    "ttft_s": 0.646,
+    "tok_s": 19.5,
+    "rss_gb": 0.18,
+    "arranque_s": 0.9,
+    "n": 4
+   }
+  ],
+  [
+   "solo eficiencia",
+   {
+    "ttft_s": 0.411,
+    "tok_s": 22.1,
+    "rss_gb": 0.18,
+    "arranque_s": 1.0,
+    "n": 4
+   }
+  ]
+ ],
+ "4": [
+  [
+   "predeterminada (todos)",
+   {
+    "ttft_s": 0.648,
+    "tok_s": 16.0,
+    "rss_gb": 0.18,
+    "arranque_s": 1.0,
+    "n": 4
+   }
+  ],
+  [
+   "solo rendimiento",
+   {
+    "ttft_s": 0.521,
+    "tok_s": 21.4,
+    "rss_gb": 0.18,
+    "arranque_s": 1.1,
+    "n": 4
+   }
+  ],
+  [
+   "solo eficiencia",
+   {
+    "ttft_s": 0.422,
+    "tok_s": 21.3,
+    "rss_gb": 0.18,
+    "arranque_s": 1.1,
+    "n": 4
+   }
+  ]
+ ]
+}

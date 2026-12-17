@@ -13,6 +13,7 @@ Salida: benchmarks/results/<nombre>.md y .json (con --salida).
 import argparse
 import json
 import multiprocessing
+import os
 import statistics
 import sys
 import time
@@ -63,7 +64,7 @@ def rss_gb(proceso):
     return 0.0
 
 
-def medir(modelo, repeticiones=4, puerto=8330, **ajustes):
+def medir(modelo, repeticiones=4, puerto=8330, afinidad=None, **ajustes):
     """→ {ttft_s, tok_s, rss_gb, arranque_s, truncado} de un llama-server con `ajustes` (llamacpp_hilos, _ctx, _ngl…)."""
     cfg = load_config()
     cfg.update(llamacpp_modelo=str(modelo), llamacpp_puerto=puerto, llamacpp_cache_ram_mb=0, **ajustes)
@@ -71,6 +72,8 @@ def medir(modelo, repeticiones=4, puerto=8330, **ajustes):
     t0 = time.perf_counter()
     servidor.arrancar()
     arranque = time.perf_counter() - t0
+    if afinidad:                                   # solo el proceso del servidor; el nuestro no se toca
+        os.sched_setaffinity(servidor.proceso.pid, afinidad)
     ttfts, vels, cortes = [], [], 0
     try:
         for i in range(repeticiones):
@@ -115,6 +118,39 @@ def cmd_hilos(args):
     return resultados
 
 
+def topologia():
+    """→ (núcleos de rendimiento, núcleos de eficiencia) de /sys/devices/cpu_core|cpu_atom (CPU híbrida Intel)."""
+    def leer(n):
+        try:
+            texto = Path(f"/sys/devices/{n}/cpus").read_text().strip()
+        except OSError:
+            return set()
+        cpus = set()
+        for trozo in texto.split(","):
+            a, _, b = trozo.partition("-")
+            cpus.update(range(int(a), int(b or a) + 1))
+        return cpus
+    return leer("cpu_core"), leer("cpu_atom")
+
+
+def cmd_afinidad(args):
+    p, e = topologia()
+    todos = set(range(os.cpu_count()))
+    if not p or not e:
+        raise SystemExit("esta CPU no es híbrida (no hay cpu_core/cpu_atom): nada que comparar")
+    casos = [("predeterminada (todos)", None, len(todos)), ("solo rendimiento", p, len(p)), ("solo eficiencia", e, len(e))]
+    resultados = {}
+    for carga in args.carga:
+        filas = []
+        with Carga(carga):
+            for nombre, cpus, hilos in casos:
+                r = medir(args.modelo, args.repeticiones, afinidad=cpus, llamacpp_hilos=hilos, llamacpp_ctx=args.ctx, llamacpp_ngl=0)
+                print(f"carga={carga} {nombre} ({hilos} hilos): {r}", flush=True)
+                filas.append((nombre, r))
+        resultados[carga] = filas
+    return resultados
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -125,7 +161,24 @@ def main(argv=None):
     h.add_argument("--ctx", type=int, default=4096)
     h.add_argument("--repeticiones", type=int, default=4)
     h.add_argument("--salida", type=Path)
+    a = sub.add_parser("afinidad", help="E19: núcleos de rendimiento frente a eficiencia (afinidad del servidor)")
+    a.add_argument("--modelo", required=True)
+    a.add_argument("--carga", type=int, nargs="+", default=[0, 4])
+    a.add_argument("--ctx", type=int, default=4096)
+    a.add_argument("--repeticiones", type=int, default=4)
+    a.add_argument("--salida", type=Path)
     args = ap.parse_args(argv)
+    if args.cmd == "afinidad":
+        res = cmd_afinidad(args)
+        if args.salida:
+            md = [f"# E19 — afinidad entre núcleos de rendimiento y eficiencia\n\nModelo `{Path(args.modelo).name}`, contexto {args.ctx}, "
+                  f"{args.repeticiones - 1} medidas (mediana), {time.strftime('%Y-%m-%d %H:%M')}. La afinidad se aplica solo al proceso "
+                  "del servidor y termina con él: el sistema queda como estaba.\n"]
+            for carga, filas in res.items():
+                md.append(tabla("Equipo libre" if carga == 0 else f"Con {carga} procesos quemando CPU", "afinidad", filas))
+            args.salida.with_suffix(".md").write_text("\n".join(md), encoding="utf-8")
+            args.salida.with_suffix(".json").write_text(json.dumps({str(k): v for k, v in res.items()}, indent=1), encoding="utf-8")
+        return
     res = cmd_hilos(args)
     if args.salida:
         md = [f"# E18 — hilos de llama.cpp en CPU\n\nModelo `{Path(args.modelo).name}`, contexto {args.ctx}, {args.repeticiones - 1} medidas por punto "

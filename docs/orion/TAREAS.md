@@ -685,11 +685,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E19 — Afinidad entre núcleos de rendimiento y eficiencia
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E18
 - Procedimiento — Detecta topología real. Compara afinidad por proceso y predeterminada, restaura al terminar.
 - Aceptación — Detecta topología real. Compara afinidad por proceso y predeterminada, restaura al terminar.
-- Resultado — Pendiente.
+- Resultado — Fijar el servidor a los 8 núcleos de eficiencia da el mismo primer token que usar todos sin carga (0,41 s) y el mejor con carga (0,42 s frente a 0,65 s) ([detalle](PROGRESO.md#e19--afinidad-entre-núcleos-de-rendimiento-y-eficiencia))
 
 ### E20 — llama.cpp Vulkan con descarga parcial y completa
 
