@@ -199,3 +199,39 @@ def test_g13_no_genera_trafico():
     importados = set(re.findall(r"^\s*(?:import|from)\s+(\w+)", fuente, re.M))
     assert not importados & {"socket", "urllib", "requests", "http", "ssl", "asyncio"}
     assert set(mo._leer_red()) == {"conectada", "interfaz"}
+
+
+def test_g17_proximas_y_vencidas_con_reloj_simulado_sin_duplicar_al_vigilante():
+    import datetime as dt
+    t0 = dt.datetime(2026, 12, 17, 9, 0)
+    hora = [t0]
+    iso = lambda m: (t0 + dt.timedelta(minutes=m)).isoformat(timespec="minutes")
+    recs = [
+        {"id": "a", "texto": "llamar al médico", "cuando": iso(10), "avisado": False, "hecho": False},
+        {"id": "b", "texto": "pagar la luz", "cuando": iso(-60), "avisado": False, "hecho": False},
+        {"id": "c", "texto": "ya dicho", "cuando": iso(-60), "avisado": True, "hecho": False},
+        {"id": "d", "texto": "en vuelo", "cuando": iso(-60), "avisado": False, "hecho": False,
+         "entregas": {"voz": {"ocurrencia": iso(-60), "estado": "enviando"}}},
+        {"id": "e", "texto": "lejano", "cuando": iso(300), "avisado": False, "hecho": False},
+        {"id": "f", "texto": "hecho", "cuando": iso(-90), "avisado": False, "hecho": True},
+        {"id": "g", "texto": "reciente", "cuando": iso(-5), "avisado": False, "hecho": False},   # el vigilante aún puede
+    ]
+    m = mo.MonitorAgenda(lambda: recs, lambda: hora[0])
+    r = m.muestrear()
+    assert sorted(i.detalle["id"] for i in r) == ["a", "b"]
+    textos = {i.detalle["id"]: i for i in r}
+    assert "En 10 minutos: llamar al médico" in textos["a"].mensaje and "Se te pasó: pagar la luz" in textos["b"].mensaje
+    assert m.muestrear() == []                                    # cada ocurrencia, una vez
+    hora[0] = t0 + dt.timedelta(minutes=45)                       # g ahora lleva 50 min vencido
+    assert sorted(i.detalle["id"] for i in m.muestrear()) == ["a", "g"]       # a se venció sin avisarse; g pasó los 30 min
+    recs[1]["cuando"] = iso(2000)                                 # b reprogramado: ocurrencia nueva, no vencida
+    assert all(i.detalle["id"] != "b" for i in m.muestrear())
+
+
+def test_g17_fecha_rota_o_fallo_del_almacen_no_rompen():
+    import datetime as dt
+    ahora = lambda: dt.datetime(2026, 12, 17, 9, 0)
+    assert mo.MonitorAgenda(lambda: [{"id": "x", "texto": "t", "cuando": "no-fecha"}], ahora).muestrear() == []
+    def falla():
+        raise RuntimeError
+    assert mo.MonitorAgenda(falla, ahora).muestrear() == []

@@ -990,3 +990,7 @@ Nuevo `core/monitores.py` con la base común (`Incidente`, `Sostenido`: histére
 ## G16 — Descargas y trabajos
 
 `core/descargas.py`: vigila los parciales (`.part`, `.crdownload`, `.aria2`…) de las carpetas de descargas; el final se decide al desaparecer el parcial (con archivo final = éxito, sin él = cancelada) y un parcial que no crece `estancada_s` avisa una vez como estancado. Cada descarga se olvida al terminar, así que no hay anuncios repetidos; solo lee nombres y tamaños. `eventos()` entrega `(descarga_termino, id)` solo de los éxitos para `ColaTrabajos.notificar` (G07), con id estable para que una notificación repetida tras reiniciar no duplique el trabajo. `tools/encargar.py`: «avísame cuando termine la descarga» crea un encargo `esperando`. Los trabajos de la cola ya se anuncian al terminar por G08. Pruebas: `tests/test_descargas.py`. Pendiente: conectar el monitor al bucle del agente (G18). Revertir: borrar módulo y prueba y quitar el patrón/condición de `encargar`.
+
+## G17 — Agenda
+
+`MonitorAgenda` (en `core/monitores.py`) lee `activos()` con un reloj inyectable y emite (1) un aviso con antelación (15 min) y (2) los vencidos que el vigilante no logró entregar tras 30 min. Salta lo ya avisado, hecho, sin fecha, con fecha rota, y lo que está «enviando»/«entregado» por voz; cada ocurrencia (id + fecha) se informa una vez y un recordatorio reprogramado es otra. Un fallo del almacén no rompe el bucle. Pruebas en `tests/test_monitores.py` con siete recordatorios simulados. Revertir: quitar la clase.

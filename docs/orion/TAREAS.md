@@ -1005,11 +1005,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G17 — Agenda
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — D13
 - Procedimiento — Lee próximas y vencidas con reloj simulado. Evita duplicar entregas del vigilante.
 - Aceptación — Detectar tareas próximas y vencidas
-- Resultado — Pendiente.
+- Resultado — `MonitorAgenda` detecta próximas y vencidas sin duplicar lo que entrega el vigilante ([detalle](PROGRESO.md#g17--agenda))
 
 ### G18 — Centro de avisos
 

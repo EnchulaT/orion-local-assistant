@@ -302,3 +302,58 @@ class MonitorRed:
             return [Incidente("red", "red", "recuperado",
                               f"Volvió la conexión tras unos {minutos} minuto{'s' if minutos != 1 else ''}.")]
         return []
+
+
+class MonitorAgenda:
+    """G17: recordatorios y tareas PRÓXIMOS y VENCIDOS, para el centro de avisos (G18).
+    No compite con el vigilante de recordatorios, que es quien los dice a su hora: aquí solo salen
+    (1) un aviso con antelación (`adelanto_min`) y (2) los vencidos que el vigilante no logró entregar
+    tras `atraso_min` (estabas fuera, se colgó el audio). Lo ya avisado, hecho o «enviando» no se repite
+    y cada ocurrencia (id + fecha) se informa una sola vez."""
+    origen = "agenda"
+
+    def __init__(self, activos, ahora, adelanto_min=15, atraso_min=30):
+        self._activos, self._ahora = activos, ahora           # activos() → [Recordatorio]; ahora() → datetime
+        self.adelanto_min, self.atraso_min = adelanto_min, atraso_min
+        self._dichos = set()                                   # (id, cuando, tipo)
+
+    @staticmethod
+    def _voz(r):
+        e = (r.get("entregas") or {}).get("voz") or {}
+        return e.get("estado") if e.get("ocurrencia") == (r.get("cuando") or "") else None
+
+    def muestrear(self):
+        import datetime as dt
+        ahora, incidentes = self._ahora(), []
+        try:
+            lista = list(self._activos())
+        except Exception:
+            return []
+        for r in lista:
+            if r.get("hecho") or r.get("avisado") or not r.get("cuando") or self._voz(r) in ("enviando", "entregado"):
+                continue
+            try:
+                c = dt.datetime.fromisoformat(r["cuando"])
+            except ValueError:
+                continue
+            falta = (c - ahora).total_seconds() / 60
+            tipo = None
+            if 0 < falta <= self.adelanto_min:
+                tipo = "proxima"
+            elif falta <= -self.atraso_min:
+                tipo = "vencida"
+            clave = (r.get("id"), r["cuando"], tipo)
+            if tipo is None or clave in self._dichos:
+                continue
+            self._dichos.add(clave)
+            texto = r.get("texto", "")
+            if tipo == "proxima":
+                incidentes.append(Incidente("agenda", f"agenda:{r.get('id')}", "aviso",
+                                            f"En {max(1, round(falta))} minutos: {texto}.", "",
+                                            {"tipo": "proxima", "id": r.get("id")}))
+            else:
+                incidentes.append(Incidente("agenda", f"agenda:{r.get('id')}", "aviso",
+                                            f"Se te pasó: {texto} (era a las {c.strftime('%H:%M')}).",
+                                            "¿Lo marco como hecho o lo paso para otro momento?",
+                                            {"tipo": "vencida", "id": r.get("id")}))
+        return incidentes
