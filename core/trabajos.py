@@ -5,6 +5,7 @@ import os
 import re
 import sqlite3
 import threading
+import time
 from contextlib import closing, contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -15,9 +16,14 @@ def ahora():
 
 
 class ColaTrabajos:
-    def __init__(self, ruta, procesar, avisar, ocupado=lambda: False):
+    def __init__(self, ruta, procesar, avisar, ocupado=lambda: False, reloj=time.monotonic,
+                 pesados=("encargo",), conversacion_s=45.0):
         self.ruta = Path(ruta)
         self.procesar, self.avisar, self.ocupado = procesar, avisar, ocupado
+        # G04: mientras dura una conversación los tipos `pesados` (los que cargan un modelo) no arrancan.
+        self._reloj, self.pesados, self.conversacion_s = reloj, tuple(pesados), float(conversacion_s)
+        self._ultima_charla = None
+        self.metricas = {"retenidos": 0, "espera_s": []}      # cuántas veces se retuvo y cuánto esperó cada uno
         self._fin = threading.Event()
         self._despertar = threading.Event()
         self._hilo = None
@@ -83,11 +89,36 @@ class ColaTrabajos:
                               "WHERE id=? AND estado IN ('pendiente','en curso')",
                               (ahora(), ident)).rowcount > 0
 
+    def conversacion_activa(self):
+        return self._ultima_charla is not None and self._reloj() - self._ultima_charla < self.conversacion_s
+
+    def hay_conversacion(self):
+        """Llamar en cada turno del usuario: la conversación sigue `conversacion_s` tras el último."""
+        self._ultima_charla = self._reloj()
+
+    def fin_conversacion(self):
+        """Termina ya (p. ej. «hasta luego»): lo retenido se atiende en el siguiente paso."""
+        self._ultima_charla = None
+        self._despertar.set()
+
     def _tomar(self):
+        excluir = self.pesados if self.conversacion_activa() else ()
+        filtro = f" AND tipo NOT IN ({','.join('?' * len(excluir))})" if excluir else ""
         with self._db() as db:
-            fila = db.execute("""UPDATE trabajos SET estado='en curso', intentos=intentos+1, actualizado=?
-                WHERE id=(SELECT id FROM trabajos WHERE estado='pendiente' ORDER BY prioridad DESC, id LIMIT 1)
-                RETURNING *""", (ahora(),)).fetchone()
+            if excluir:
+                retenidos = db.execute("SELECT COUNT(*) FROM trabajos WHERE estado='pendiente' AND tipo IN (%s)"
+                                       % ",".join("?" * len(excluir)), excluir).fetchone()[0]
+                self.metricas["retenidos"] += 1 if retenidos else 0
+            fila = db.execute(f"""UPDATE trabajos SET estado='en curso', intentos=intentos+1, actualizado=?
+                WHERE id=(SELECT id FROM trabajos WHERE estado='pendiente'{filtro}
+                          ORDER BY prioridad DESC, id LIMIT 1)
+                RETURNING *""", (ahora(), *excluir)).fetchone()
+        if fila:
+            try:
+                self.metricas["espera_s"].append(
+                    (datetime.fromisoformat(fila["actualizado"]) - datetime.fromisoformat(fila["creado"])).total_seconds())
+            except (ValueError, TypeError):
+                pass
         return dict(fila) if fila else None
 
     def paso(self):

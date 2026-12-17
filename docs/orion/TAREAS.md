@@ -901,11 +901,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G04 — Pausar trabajo pesado durante una conversación
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — G01
 - Procedimiento — Simula inicio y fin de conversación. Mide carga y latencia antes y después de pausar y reanudar.
 - Aceptación — Menor competencia por recursos
-- Resultado — Pendiente.
+- Resultado — Los encargos pesados esperan mientras dura la charla; lo ligero sigue ([detalle](PROGRESO.md#g04--pausar-trabajo-pesado-durante-una-conversación))
 
 ### G05 — Registrar resultados verificables
 

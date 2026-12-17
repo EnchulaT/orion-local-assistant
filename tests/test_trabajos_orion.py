@@ -200,3 +200,42 @@ def test_g03_cancelar_durante_la_ejecucion_no_anuncia_exito(tmp_path):
     assert fila["estado"] == "cancelado" and fila["resultado"] == "Cancelado"
     assert avisos == []
     assert not cola.paso()
+
+
+def test_g04_trabajo_pesado_espera_a_que_termine_la_conversacion(tmp_path):
+    t = [0.0]
+    hechos = []
+    cola = ColaTrabajos(tmp_path / "c.db", lambda tipo, txt, d: hechos.append(tipo) or "ok", lambda x: None,
+                        reloj=lambda: t[0], conversacion_s=30)
+    cola.agregar("encargo", "revisar disco")
+    cola.agregar("nota", "guardar nota")
+    # sin conversación: el pesado (id menor) corre primero
+    antes = ColaTrabajos(tmp_path / "otra.db", lambda tipo, txt, d: hechos.append(tipo) or "ok", lambda x: None)
+    antes.agregar("encargo", "x")
+    assert antes.paso() and hechos == ["encargo"]
+    hechos.clear()
+    # inicia la conversación: solo corre lo ligero; el encargo queda retenido
+    cola.hay_conversacion()
+    assert cola.paso() and hechos == ["nota"]
+    assert not cola.paso() and hechos == ["nota"]
+    assert cola.metricas["retenidos"] >= 1
+    t[0] = 20                      # sigue hablando: se renueva la ventana
+    cola.hay_conversacion()
+    t[0] = 45
+    assert cola.conversacion_activa() and not cola.paso()
+    t[0] = 51                      # 31 s sin hablar: termina la conversación
+    assert not cola.conversacion_activa()
+    assert cola.paso() and hechos == ["nota", "encargo"]
+    assert len(cola.metricas["espera_s"]) == 2
+
+
+def test_g04_fin_explicito_libera_lo_retenido(tmp_path):
+    t = [0.0]
+    hechos = []
+    cola = ColaTrabajos(tmp_path / "c.db", lambda tipo, txt, d: hechos.append(tipo) or "ok", lambda x: None,
+                        reloj=lambda: t[0])
+    cola.agregar("encargo", "x")
+    cola.hay_conversacion()
+    assert not cola.paso()
+    cola.fin_conversacion()
+    assert cola.paso() and hechos == ["encargo"]

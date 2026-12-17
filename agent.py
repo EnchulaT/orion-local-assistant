@@ -1088,6 +1088,8 @@ class BotGUI:
                     or tools.recordatorios.es_reconocimiento(text))
 
     def chat_and_respond(self, text):
+        if getattr(self, "trabajos", None):
+            self.trabajos.hay_conversacion()              # G04: el trabajo pesado espera a que termine la charla
         if not self._conservar_contexto_agenda(text):
             self.contexto_agenda = None
         manejadores = (
