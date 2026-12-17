@@ -48,7 +48,7 @@ def _conectar(ruta):
     columnas = {f[1] for f in con.execute("PRAGMA table_info(hechos)")}
     migrada = "tipo" not in columnas
     for nombre, definicion in (("tipo", "TEXT NOT NULL DEFAULT 'personal'"), ("alcance", "TEXT NOT NULL DEFAULT 'global'"),
-                               ("sesion", "TEXT"), ("caduca", "REAL")):
+                               ("sesion", "TEXT"), ("caduca", "REAL"), ("procedencia", "TEXT")):
         if nombre not in columnas:
             con.execute(f"ALTER TABLE hechos ADD COLUMN {nombre} {definicion}")
     con.execute("CREATE VIRTUAL TABLE IF NOT EXISTS hechos_fts USING fts5(texto, content='hechos', "

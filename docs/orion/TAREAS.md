@@ -1253,11 +1253,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J02 — Añadir procedencia, fecha y vigencia de recuerdos.
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — J01
 - Procedimiento — Añade metadatos y prueba recuerdos vencidos y antiguos sin procedencia conocida.
 - Aceptación — Añade metadatos y prueba recuerdos vencidos y antiguos sin procedencia conocida.
-- Resultado — Pendiente.
+- Resultado — Cada recuerdo lleva procedencia, fecha de creación y vigencia; los antiguos sin procedencia quedan «desconocida» con confianza baja ([detalle](PROGRESO.md#j02--añadir-procedencia-fecha-y-vigencia))
 
 ### J03 — Permitir correcciones y revisión desde el tablero.
 

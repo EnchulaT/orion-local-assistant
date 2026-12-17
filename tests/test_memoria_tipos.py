@@ -69,3 +69,30 @@ def test_j01_base_anterior_se_migra_como_personal_global(tmp_path):
         con.execute("INSERT INTO hechos(texto, creado) VALUES ('mi cumpleaños es en mayo', 1.0)")
     assert ml.buscar("cumpleaños mayo", 3, ruta) == ["mi cumpleaños es en mayo"]
     assert mt.listar_tipado(ruta=ruta) == [("mi cumpleaños es en mayo", "personal")]
+
+
+def test_j02_procedencia_fecha_y_vigencia(db):
+    mt.recordar_tipado("fui al dentista", "episodica", db, ahora=T0, procedencia="voz")
+    [r] = mt.detalle(db, ahora=T0)
+    assert (r.procedencia, r.creado, r.estado, r.confianza) == ("voz", T0, "vigente", "alta")
+    assert r.caduca == T0 + 90 * 86400
+
+
+def test_j02_recuerdo_vencido_se_marca_y_se_puede_ocultar_o_renovar(db):
+    mt.recordar_tipado("fui al dentista", "episodica", db, ahora=T0, procedencia="voz")
+    despues = T0 + 100 * 86400
+    assert mt.detalle(db, ahora=despues)[0].estado == "vencido"
+    assert mt.detalle(db, ahora=despues, incluir_vencidos=False) == []
+    assert mt.renovar("fui al dentista", db, ahora=despues) and mt.detalle(db, ahora=despues)[0].estado == "vigente"
+    assert mt.renovar("no existe", db) is False
+
+
+def test_j02_recuerdo_antiguo_sin_procedencia_queda_desconocido_y_de_confianza_baja(tmp_path):
+    ruta = tmp_path / "vieja.db"
+    with sqlite3.connect(ruta) as con:
+        con.execute("CREATE TABLE hechos (id INTEGER PRIMARY KEY, texto TEXT NOT NULL UNIQUE, "
+                    "origen TEXT NOT NULL DEFAULT 'pedido', creado REAL NOT NULL)")
+        con.execute("INSERT INTO hechos(texto, creado) VALUES ('vivo en Cali', 5.0)")
+    [r] = mt.detalle(ruta, ahora=T0)
+    assert (r.procedencia, r.confianza, r.estado, r.creado, r.tipo) == ("desconocida", "baja", "vigente", 5.0, "personal")
+    assert ml.buscar("vivo Cali", 3, ruta) == ["vivo en Cali"]                 # sigue disponible

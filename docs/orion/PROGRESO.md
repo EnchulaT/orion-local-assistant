@@ -1050,3 +1050,7 @@ Nuevo `core/monitores.py` con la base común (`Incidente`, `Sostenido`: histére
 ## J01 — Separar tipos de memoria
 
 `core/memoria_tipos.py` define `TIPOS`: conversacional (propietaria la sesión, 6 h, solo su sesión), personal (usuario, sin caducidad, global), episódica (usuario, 90 días) y operativa (Orión, 7 días, nunca va al prompt). `memoria_larga.py` gana columnas tipo/alcance/sesión/caduca (las bases anteriores se migran como personal-global y se reindexan) y `buscar` filtra caducados, memoria de otra sesión y operativa. Funciones: `recordar_tipado`, `listar_tipado`, `limpiar_vencidos`, `olvidar_sesion`. Pruebas: `tests/test_memoria_tipos.py` (aislamiento A/B, caducidad, operativa fuera del prompt, migración). Revertir: quitar el módulo y las columnas son inocuas.
+
+## J02 — Añadir procedencia, fecha y vigencia
+
+Columna `procedencia` (migración automática). `memoria_tipos.detalle()` devuelve `Recuerdo(texto, tipo, origen, procedencia, creado, caduca, estado, confianza)`: estado vigente/vencido según la hora; un recuerdo previo a J02 sale con procedencia «desconocida» y confianza «baja» (no se borra ni se oculta). `renovar()` extiende la vigencia según el tipo. Pruebas: `tests/test_memoria_tipos.py` (vencido, ocultar vencidos, renovar, base antigua). Revertir: quitar `detalle`, `renovar` y el parámetro.
