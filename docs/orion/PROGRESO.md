@@ -926,3 +926,7 @@ Al probar el agente real con `monitor.mode = true` **no sonaba ninguna voz**: el
 ## H03 — Localizar aplicaciones abiertas
 
 `hyprland.ventanas()` lee `clients -j` (ignora no mapeadas, marca la enfocada) y `buscar_ventanas(nombres, lista)` identifica la app por **clase** (`org.gnome.Calculator` ≈ «calculator») y no por título, que cambia con la pestaña; el título solo se usa como palabra completa si ninguna clase coincide. Varias instancias: todas, la enfocada primero. `abrir_app` responde «X ya está abierta en el escritorio N» en vez de lanzar otra copia. Pruebas en `tests/test_hyprland.py`. Revertir: quitar las funciones y el bloque de `tools/apps.py`.
+
+## H04 — Mover y enfocar ventanas
+
+`hyprland.enfocar(dirección)` y `mover(dirección, n)` actúan sobre la dirección elegida (no sobre el nombre), vuelven a consultar y devuelven `ok`, `ya_activa`, `cerrada` (la ventana desapareció antes o durante la acción), `fallo` o `invalido`. Tools `enfocar_app` y `mover_app` (`tools/escritorios.py`), casos TE-069/070. Un mundo simulado en `tests/test_hyprland.py` reproduce el cierre concurrente. Revertir: quitar funciones, tools y casos.

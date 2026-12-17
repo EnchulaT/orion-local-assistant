@@ -167,3 +167,45 @@ def buscar_ventanas(nombres, lista):
         hallazgos = [v for v in lista
                      if any(re.search(rf"\b{re.escape(q)}\b", _plegar(v.titulo)) for q in qs if len(q) > 2)]
     return sorted(hallazgos, key=lambda v: (not v.enfocada, v.espacio or 0))
+
+
+# ---- H04: enfocar y mover ventanas --------------------------------------------------------------
+def _ventana(direccion, leer):
+    return next((v for v in ventanas(leer) if v.direccion == direccion), None)
+
+
+def enfocar(direccion, leer=_hyprctl, despachar=_despachar):
+    """Enfoca la ventana con esa dirección y comprueba que quedó activa. → (estado, mensaje); estado ∈
+    {"ok", "ya_activa", "cerrada", "fallo"}. «cerrada»: la cerraron entre elegirla y actuar."""
+    v = _ventana(direccion, leer)
+    if v is None:
+        return "cerrada", "Esa ventana ya se cerró."
+    if v.enfocada:
+        return "ya_activa", "Ya está al frente."
+    despachar("focuswindow", f"address:{direccion}")
+    despues = _ventana(direccion, leer)
+    if despues is None:
+        return "cerrada", "La ventana se cerró mientras la enfocaba."
+    return ("ok", "Listo.") if despues.enfocada else ("fallo", "No pude ponerla al frente.")
+
+
+def mover(direccion, espacio, leer=_hyprctl, despachar=_despachar):
+    """Mueve la ventana al espacio `espacio` (sin seguirla) y comprueba dónde quedó. Mismos estados que
+    `enfocar` más «invalido»."""
+    try:
+        n = int(espacio)
+    except (TypeError, ValueError):
+        return "invalido", "No entendí a qué escritorio moverla."
+    if not 1 <= n <= MAX_ESPACIO:
+        return "invalido", f"Solo tengo escritorios del 1 al {MAX_ESPACIO}."
+    v = _ventana(direccion, leer)
+    if v is None:
+        return "cerrada", "Esa ventana ya se cerró."
+    if v.espacio == n:
+        return "ya_activa", f"Ya está en el escritorio {n}."
+    despachar("movetoworkspacesilent", f"{n},address:{direccion}")
+    despues = _ventana(direccion, leer)
+    if despues is None:
+        return "cerrada", "La ventana se cerró mientras la movía."
+    return ("ok", f"Listo, la moví al escritorio {n}.") if despues.espacio == n else \
+        ("fallo", "No pude moverla.")

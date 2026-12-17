@@ -1045,11 +1045,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H04 — Mover y enfocar ventanas
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — H03
 - Procedimiento — Mueve o enfoca el ID seleccionado y verifica el resultado. Prueba cierre concurrente.
 - Aceptación — Control de aplicaciones
-- Resultado — Pendiente.
+- Resultado — Tools «enfoca X» y «mueve X al escritorio N» con verificación ([detalle](PROGRESO.md#h04--mover-y-enfocar-ventanas))
 
 ### H05 — Consultar aplicaciones multimedia activas
 

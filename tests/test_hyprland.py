@@ -113,3 +113,52 @@ def test_abrir_app_no_duplica(monkeypatch):
     monkeypatch.setattr(apps.subprocess, "Popen", lambda *a, **k: lanzado.append(a))
     r = apps.handle_abrir_app({"app": "spotify"})
     assert "ya está abierta" in r and "escritorio 2" in r and not lanzado
+
+
+class Mundo:
+    """Hyprland simulado: ventanas con espacio y foco que reaccionan a `despachar`."""
+    def __init__(self):
+        self.v = {"0xa": {"address": "0xa", "class": "spotify", "title": "S", "workspace": {"id": 2}, "mapped": True},
+                  "0xc": {"address": "0xc", "class": "google-chrome", "title": "G", "workspace": {"id": 1}, "mapped": True}}
+        self.foco = "0xc"
+
+    def leer(self, *a):
+        if a[0] == "clients":
+            return json.dumps(list(self.v.values()))
+        return json.dumps({"address": self.foco})
+
+    def despachar(self, *a):
+        if a[0] == "focuswindow" and a[1][8:] in self.v:
+            self.foco = a[1][8:]
+        if a[0] == "movetoworkspacesilent":
+            n, dire = a[1].split(",address:")
+            if dire in self.v:
+                self.v[dire]["workspace"] = {"id": int(n)}
+
+
+def test_enfocar_ok_ya_activa_y_cierre_concurrente():
+    m = Mundo()
+    assert h.enfocar("0xa", m.leer, m.despachar)[0] == "ok" and m.foco == "0xa"
+    assert h.enfocar("0xa", m.leer, m.despachar)[0] == "ya_activa"
+    assert h.enfocar("0xzz", m.leer, m.despachar)[0] == "cerrada"
+    assert h.enfocar("0xc", m.leer, lambda *a: m.v.pop("0xc"))[0] == "cerrada"      # se cierra durante la acción
+    m2 = Mundo()
+    assert h.enfocar("0xa", m2.leer, lambda *a: None)[0] == "fallo"
+
+
+def test_mover_ventana_y_verifica():
+    m = Mundo()
+    assert h.mover("0xa", 4, m.leer, m.despachar)[0] == "ok" and m.v["0xa"]["workspace"]["id"] == 4
+    assert h.mover("0xa", 4, m.leer, m.despachar)[0] == "ya_activa"
+    assert h.mover("0xa", 0, m.leer, m.despachar)[0] == "invalido"
+    assert h.mover("0xq", 2, m.leer, m.despachar)[0] == "cerrada"
+    assert h.mover("0xa", 5, m.leer, lambda *a: None)[0] == "fallo"
+    assert h.mover("0xa", 6, m.leer, lambda *a: m.v.pop("0xa"))[0] == "cerrada"
+
+
+def test_frases_enfocar_y_mover():
+    import tools
+    r = tools.match_shortcut("Mueve spotify al escritorio cuatro")
+    assert r[0] == "mover_app" and r[1] == {"app": "spotify", "escritorio": "cuatro"}
+    r = tools.match_shortcut("enfoca discord")
+    assert r[0] == "enfocar_app" and r[1]["app"] == "discord"
