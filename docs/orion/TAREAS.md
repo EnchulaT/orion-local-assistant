@@ -1309,11 +1309,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J09 — Guardar credenciales en el llavero del sistema.
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — J07
 - Procedimiento — Simula llavero cerrado y clave ausente. Comprueba que configuración, errores y registros no contengan la clave.
 - Aceptación — Simula llavero cerrado y clave ausente. Comprueba que configuración, errores y registros no contengan la clave.
-- Resultado — Pendiente.
+- Resultado — `core/llavero.py` guarda y lee claves con `secret-tool` sin exponerlas en argumentos, errores ni registros ([detalle](PROGRESO.md#j09--guardar-credenciales-en-el-llavero-del-sistema))
 
 ### J10 — Incorporar activación explícita mediante «consulta esto con DeepSeek».
 
