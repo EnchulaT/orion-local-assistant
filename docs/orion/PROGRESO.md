@@ -1038,3 +1038,7 @@ Nuevo `core/monitores.py` con la base común (`Incidente`, `Sostenido`: histére
 ## F10 — Detectar órdenes parcialmente resueltas
 
 `resumir(plan, informe, observar)` arma un resumen honesto: los pasos «hecho» se cuentan solo si `observar(paso)` no los desmiente (True/None); si el efecto real no ocurrió es una *discrepancia* (el handler dijo ok pero nada pasó) y se dice «no vi que se completara» en vez de «listo». Los fallidos, bloqueados y cancelados salen en «Faltó:» con su motivo. Textos: «Listo, hice todo…», «No pude hacer nada…», «Hice 3 de 4. Hice: … Faltó: …». Probado inyectando un fallo parcial real y un efecto no observado. Pruebas: `tests/test_planes.py`. Revertir: quitar `resumir` y `Resumen`.
+
+## F11 — Permitir cancelación y corrección de planes
+
+`planes.EjecucionPlan`: `siguiente()` ejecuta un paso (revalidando y verificando como F09), `cancelar()` deja lo hecho y marca el resto «cancelado», `corregir(plan_nuevo)` reemplaza solo los pasos PENDIENTES (ids nuevos `c1…`, dependencias remapeadas) y conserva los hechos. Un libro de efectos (herramienta + argumentos) garantiza que cada efecto previo se ejecute una sola vez: si el plan corregido repite «abrir X» ya hecho, ese paso queda «omitido». Probado: cancelar tras el primer paso (1 solo efecto), corregir repitiendo el primer paso (efectos 1/1/1), corregir un argumento, corregir un plan cancelado (rechazado) y fallo que bloquea al resto. Pruebas: `tests/test_planes.py`. Revertir: quitar la clase.

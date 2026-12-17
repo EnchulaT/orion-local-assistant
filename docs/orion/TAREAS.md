@@ -845,11 +845,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F11 — Permitir cancelación y corrección de planes
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — F09
 - Procedimiento — Cancela entre pasos y corrige los pendientes. Verifica una sola ejecución de cada efecto previo.
 - Aceptación — Sin repetir acciones completadas
-- Resultado — Pendiente.
+- Resultado — `EjecucionPlan` avanza un paso a la vez: se puede cancelar o corregir entre pasos sin repetir lo hecho ([detalle](PROGRESO.md#f11--permitir-cancelación-y-corrección-de-planes))
 
 ### F12 — Generar conjunto de entrenamiento actualizado
 

@@ -159,3 +159,51 @@ def test_f10_todo_bien_nada_y_efectos_no_observables():
     plan = plan_cuatro()
     r = resumir(plan, ejecutar_plan(plan, lambda n, a: "SEARCH_ERROR", ESQ))
     assert r.texto == "No pude hacer nada de lo que pediste." and not r.parcial
+
+
+from core.planes import EjecucionPlan
+
+
+def test_f11_cancelar_entre_pasos_conserva_lo_hecho_y_no_ejecuta_mas():
+    hechos = []
+    plan = plan_lineal(("p1", "a", []), ("p2", "b", ["p1"]), ("p3", "c", ["p2"]))
+    ej = EjecucionPlan(plan, lambda n, a: hechos.append(n) or "ok", ESQ)
+    assert ej.siguiente().id == "p1"
+    ej.cancelar()
+    assert ej.siguiente() is None
+    assert hechos == ["a"] and [p.estado for p in plan.pasos] == ["hecho", "cancelado", "cancelado"]
+    assert sum(ej.efectos.values()) == 1
+
+
+def test_f11_corregir_pendientes_no_repite_los_efectos_ya_hechos():
+    hechos = []
+    ej = EjecucionPlan(plan_lineal(("p1", "a", []), ("p2", "b", ["p1"]), ("p3", "c", ["p2"])),
+                       lambda n, a: hechos.append(n) or "ok", ESQ)
+    ej.siguiente()                                                    # hizo «a»
+    nuevo = plan_lineal(("p1", "a", []), ("p2", "d", ["p1"]))        # el usuario corrige: repite «a», cambia lo demás
+    ej.corregir(nuevo)
+    ej.correr()
+    assert hechos == ["a", "d"]                                       # «a» una sola vez; b y c ya no corren
+    assert all(v == 1 for v in ej.efectos.values())
+    estados = {p.id: p.estado for p in ej.plan.pasos}
+    assert estados["p1"] == "hecho" and estados["c1"] == "omitido" and estados["c2"] == "hecho"
+    assert not any(p.herramienta in ("b", "c") and p.estado == "hecho" for p in ej.plan.pasos)
+
+
+def test_f11_corregir_un_argumento_ejecuta_la_version_nueva_una_vez():
+    hechos = []
+    p1 = Paso("p1", "a", {"tarea": "viejo"}, "a")
+    ej = EjecucionPlan(Plan([p1, Paso("p2", "b", {"tarea": "x"}, "b", depende_de=["p1"])]),
+                       lambda n, a: hechos.append((n, a.get("tarea"))) or "ok", ESQ)
+    ej.siguiente()
+    ej.corregir(Plan([Paso("n1", "b", {"tarea": "corregido"}, "b")]))
+    ej.correr()
+    assert hechos == [("a", "viejo"), ("b", "corregido")]
+
+
+def test_f11_corregir_un_plan_cancelado_se_rechaza_y_el_fallo_bloquea_al_resto():
+    ej = EjecucionPlan(plan_lineal(("p1", "a", []), ("p2", "b", ["p1"])), lambda n, a: "SEARCH_ERROR", ESQ)
+    assert ej.correr() == {"p1": "fallo", "p2": "bloqueado"}
+    ej.cancelar()
+    with pytest.raises(PlanInvalido):
+        ej.corregir(plan_lineal(("x", "c", [])))

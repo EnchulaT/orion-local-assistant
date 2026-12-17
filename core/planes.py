@@ -246,3 +246,90 @@ def resumir(plan, informe, observar=None):
         falta = [_nombre(p) for p, _ in faltaron] + [_nombre(p) + " (no vi que se completara)" for p in discrepancias]
         texto += " Faltó: " + ", ".join(falta) + "."
     return Resumen(hechos, faltaron, discrepancias, texto)
+
+
+# ---- F11: cancelar y corregir un plan en marcha ----------------------------------------------------------------------------
+import json as _json
+
+
+def _huella(paso):
+    return (paso.herramienta, _json.dumps(paso.args, sort_keys=True, ensure_ascii=False))
+
+
+class EjecucionPlan:
+    """Un plan que avanza un paso a la vez, para poder cancelarlo o corregirlo ENTRE pasos. Lleva un libro de
+    efectos: lo que ya se hizo (herramienta + argumentos) no se vuelve a hacer aunque el plan corregido lo
+    repita."""
+    def __init__(self, plan, ejecutar, esquemas, nombre_canonico=lambda n: (n or "").lower().strip(),
+                 autorizaciones=None, verificar=_exito_por_defecto):
+        self.plan = plan.validar()
+        self._args = (ejecutar, esquemas, nombre_canonico, autorizaciones, verificar)
+        self.efectos = {}                          # huella → veces que se ejecutó
+        self._cancelado = False
+
+    def _pendientes(self):
+        return [p for p in self.plan.orden() if p.estado == "pendiente"]
+
+    @property
+    def terminado(self):
+        return not self._pendientes()
+
+    def siguiente(self):
+        """Ejecuta el próximo paso listo (o bloquea a los que ya no pueden correr). → el Paso ejecutado o None."""
+        if self._cancelado:
+            return None
+        ejecutar, esquemas, canon, aut, verificar = self._args
+        for paso in self._pendientes():
+            if _huella(paso) in self.efectos:                         # ya se hizo antes: no se repite
+                paso.estado, paso.resultado = "omitido", "ya estaba hecho"
+                continue
+            if any(self.plan.por_id(d).estado not in ("hecho", "omitido") for d in paso.depende_de):
+                if any(self.plan.por_id(d).estado in ("fallo", "bloqueado", "cancelado") for d in paso.depende_de):
+                    paso.estado = "bloqueado"
+                continue
+            suelto = Paso(paso.id, paso.herramienta, paso.args, paso.texto)         # sus dependencias ya se comprobaron
+            informe = ejecutar_plan(Plan([suelto]), self._contar(ejecutar), esquemas, canon, aut, verificar)
+            paso.estado, paso.resultado = suelto.estado, suelto.resultado
+            return paso if informe.ejecutados or paso.estado != "pendiente" else None
+        return None
+
+    def _contar(self, ejecutar):
+        def con_libro(nombre, args):
+            paso_huella = (nombre, _json.dumps(args, sort_keys=True, ensure_ascii=False))
+            self.efectos[paso_huella] = self.efectos.get(paso_huella, 0) + 1
+            return ejecutar(nombre, args)
+        return con_libro
+
+    def cancelar(self):
+        """Los pasos que no han corrido pasan a «cancelado»; lo ya hecho se conserva."""
+        self._cancelado = True
+        for p in self.plan.pasos:
+            if p.estado in ("pendiente", "bloqueado"):
+                p.estado = "cancelado"
+
+    def corregir(self, nuevos):
+        """Reemplaza los pasos PENDIENTES por los de `nuevos` (un Plan). Los hechos se conservan y los pasos
+        nuevos idénticos a algo ya hecho se omiten. Los ids nuevos continúan la numeración."""
+        if self._cancelado:
+            raise PlanInvalido("el plan fue cancelado")
+        conservados = [p for p in self.plan.pasos if p.estado != "pendiente"]
+        hechos_ids = {p.id for p in conservados if p.estado in ("hecho", "omitido")}
+        usados = {p.id for p in conservados}
+        renombre, siguiente = {}, 1
+        for p in nuevos.pasos:
+            while f"c{siguiente}" in usados:
+                siguiente += 1
+            renombre[p.id] = f"c{siguiente}"
+            usados.add(renombre[p.id])
+        agregados = []
+        for p in nuevos.pasos:
+            agregados.append(Paso(renombre[p.id], p.herramienta, dict(p.args), p.texto,
+                                  depende_de=[renombre.get(d, d) for d in p.depende_de if d in renombre] + sorted(hechos_ids & set(p.depende_de)),
+                                  estado="pendiente"))
+        self.plan = Plan(conservados + agregados, self.plan.sin_resolver).validar()
+        return self.plan
+
+    def correr(self):
+        while self.siguiente() is not None:
+            pass
+        return {p.id: p.estado for p in self.plan.pasos}
