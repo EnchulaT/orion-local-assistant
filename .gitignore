@@ -96,3 +96,24 @@ fallos.db*
 preferencias.db*
 deepseek_uso.json*
 sincronizacion.db*
+
+# --- Configuración de otras herramientas de IA/editores (locales, pueden llevar rutas o claves) ---
+.claude/
+.codebuddy/
+.gemini/
+.kiro/
+.qoder/
+.vscode/
+.github/
+.mcp.json
+opencode.jsonc
+AGENTS.md
+GEMINI.md
+CODEBUDDY.md
+QODER.md
+.cursorrules
+.windsurfrules
+
+# --- Datos personales y entrenamiento del router (voz y frases reales, venv de Kaggle) ---
+router_bmo/
+tests/datos/*.wav
