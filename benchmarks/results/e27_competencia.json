@@ -1,0 +1,65 @@
+{
+ "sola": {
+  "stt": {
+   "n": 31,
+   "p50": 0.619,
+   "p95": 0.905,
+   "fallos": 0,
+   "perdidas": 0
+  },
+  "tts": {
+   "n": 35,
+   "p50": 0.531,
+   "p95": 0.875,
+   "fallos": 0,
+   "perdidas": 0
+  },
+  "chat": {
+   "n": 11,
+   "p50": 1.782,
+   "p95": 2.541,
+   "fallos": 0,
+   "perdidas": 0
+  },
+  "trabajador": {
+   "n": 3,
+   "p50": 9.463,
+   "p95": 9.616,
+   "fallos": 0,
+   "perdidas": 0
+  }
+ },
+ "junto": {
+  "stt": {
+   "n": 31,
+   "p50": 1.289,
+   "p95": 5.381,
+   "fallos": 0,
+   "perdidas": 6
+  },
+  "tts": {
+   "n": 20,
+   "p50": 2.567,
+   "p95": 5.854,
+   "fallos": 0,
+   "perdidas": 18
+  },
+  "chat": {
+   "n": 5,
+   "p50": 10.709,
+   "p95": 25.96,
+   "fallos": 0,
+   "perdidas": 5
+  },
+  "trabajador": {
+   "n": 1,
+   "p50": 74.671,
+   "p95": 74.671,
+   "fallos": 0,
+   "perdidas": 1
+  }
+ },
+ "pico_ram_gb": 2.23,
+ "segundos": 60,
+ "fecha": "2026-12-17 08:41"
+}

@@ -749,11 +749,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E27 — Competencia entre STT, TTS, conversación y trabajador
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E18
 - Procedimiento — Solapa transcripción, síntesis, chat y encargo. Mide pérdidas, p95 y pico conjunto.
 - Aceptación — Solapa transcripción, síntesis, chat y encargo. Mide pérdidas, p95 y pico conjunto.
-- Resultado — Pendiente.
+- Resultado — Con las cuatro funciones a la vez todas se vuelven de 2 a 8 veces más lentas y hay pérdidas; pico de RAM 2,23 GB ([detalle](PROGRESO.md#e27--competencia-entre-stt-tts-conversación-y-trabajador))
 
 ### E28 — Selección automática de configuración por función
 
