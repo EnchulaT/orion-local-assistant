@@ -245,11 +245,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### C04 — Añadir frases espontáneas de español colombiano
 
-- Estado — bloqueada
+- Estado — completada
 - Dependencias — C02
 - Procedimiento — Añade un estrato espontáneo con vacilaciones y correcciones reales. Conserva literal y normalización por separado.
 - Aceptación — Cobertura de muletillas y autocorrecciones
-- Resultado — Requiere intervención del usuario: hace falta audio espontáneo real con vacilaciones y autocorrecciones; no se sustituye por habla sintética.
+- Resultado — [30 tomas espontáneas utilizables de 33 grabadas](PROGRESO.md#c04--habla-espontánea-revisada) (no se llegó a las 50 previstas por decisión del usuario). Muletillas y autocorrecciones abundan en todas.
 
 ### C05 — Incorporar nombres de aplicaciones, artistas y servicios
 
