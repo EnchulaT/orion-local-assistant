@@ -18,7 +18,9 @@ _MAX_BYTES = 1_500_000      # páginas gigantes: no vale la pena
 def extraer(url, timeout=1.5):
     """Texto principal de `url` (o "" si no se pudo: tiempo, PDF, página vacía...)."""
     import trafilatura
+    from core import red
     try:
+        red.exigir()
         r = requests.get(url, headers=AGENTE, timeout=timeout, stream=True)
         if r.status_code != 200 or "html" not in r.headers.get("Content-Type", ""):
             return ""

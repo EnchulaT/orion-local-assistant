@@ -27,6 +27,7 @@ import inspect
 import re
 import traceback
 
+from core import fallos
 from tools.registry import register_tool
 
 # Resultados con formato especial que agent.py ya sabe manejar: no se envuelven.
@@ -154,6 +155,7 @@ def tool(descripcion, frases=None, parametros=None, nombre=None, aliases=None, c
                 return _wrap_result(func(**kwargs))
             except Exception as e:
                 print(f"[TOOLS] Error en '{tool_name}': {e}", flush=True)
+                fallos.registrar_seguro(f"tool.{tool_name}", e)
                 traceback.print_exc()
                 return "SAY::Algo falló al hacer eso."
 

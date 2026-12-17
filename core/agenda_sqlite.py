@@ -95,8 +95,31 @@ class AlmacenSQLite(Almacen):
             self._anotar(con, nuevo["id"], "creado", None, datos)
         return Recordatorio(nuevo)
 
+    def agregar_siguiente(self, r, ahora=None):
+        """R06: una sola transacción (BEGIN IMMEDIATE) comprueba y añade; sirve entre hilos y procesos."""
+        serie, cuando = r.get("serie"), r.cuando.isoformat(timespec="minutes")
+        nuevo = registro_nuevo(r, ahora)
+        with self._transaccion() as con:
+            for (d,) in con.execute("SELECT datos FROM recordatorios"):
+                x = json.loads(d)
+                if (x.get("serie") or x["id"]) == serie and x.get("cuando") == cuando:
+                    return None
+            datos = _texto(nuevo)
+            con.execute("INSERT INTO recordatorios (id, datos) VALUES (?, ?)", (nuevo["id"], datos))
+            self._anotar(con, nuevo["id"], "creado", None, datos)
+        return Recordatorio(nuevo)
+
+    # R05: lo que el usuario puede editar. Cada edición sube `rev`; un recibo de voz de una versión anterior
+    # (el aviso que sonaba cuando se editó) ya no marca nada.
+    EDITABLES = frozenset({"texto", "cuando", "app", "al_volver", "al_hablar", "repite"})
+
     def marcar(self, ident, motivo=None, **campos):
-        self._cambiar(ident, motivo or "marcado: " + ", ".join(sorted(campos)), lambda r: r.update(campos) or True)
+        def cambio(r):
+            r.update(campos)
+            if self.EDITABLES & campos.keys():
+                r["rev"] = int(r.get("rev") or 0) + 1
+            return True
+        self._cambiar(ident, motivo or "marcado: " + ", ".join(sorted(campos)), cambio)
 
     def resumir(self, ident, anterior, nota):
         def cambio(r):

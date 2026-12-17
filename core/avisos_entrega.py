@@ -12,9 +12,13 @@ class Aviso(str):
 
 
 def recibo(al_sonar, ok):
-    """Llama al recibo sin que un fallo suyo tumbe el hilo de audio."""
+    """Llama al recibo sin que un fallo suyo tumbe el hilo de audio. `ok`: True (sonó completo), False (no se
+    pudo decir) o «cortado» (la usuaria lo calló a mitad). Un recibo que no declara `distingue_cortes` recibe True
+    en un corte, como antes (D12: la usuaria estaba ahí y lo calló)."""
     if al_sonar is None:
         return
+    if ok == "cortado" and not getattr(al_sonar, "distingue_cortes", False):
+        ok = True
     try:
         al_sonar(ok)
     except Exception as e:

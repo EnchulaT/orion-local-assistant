@@ -3,12 +3,13 @@ import pytest
 from core import revision_codigo as rc
 from core.aislamiento import Informe
 
-OK = Informe([{"ok": True, "valor": "1"}])
-MAL = Informe([{"ok": False, "error": "ValueError"}])
+CODIGO = "def f():\n    return 1\n"
+OK = Informe([{"ok": True, "valor": "1"}], aislado=True, huella=rc.huella(CODIGO))
+MAL = Informe([{"ok": False, "error": "ValueError"}], aislado=True, huella=rc.huella(CODIGO))
 DEST = "tools/mis_tools/nueva.py"
 
 
-def cambio(informe=OK, codigo="def f():\n    return 1\n", destino=DEST):
+def cambio(informe=OK, codigo=CODIGO, destino=DEST):
     return rc.proponer(destino, codigo, "añade f", informe, ["lee un archivo"])
 
 
@@ -72,3 +73,35 @@ def test_j21_solo_se_incorpora_dentro_de_mis_tools(tmp_path, destino):
     c = rc.aprobar(cambio(destino=destino))
     with pytest.raises(rc.NoIncorporable, match="destino"):
         rc.incorporar(c, tmp_path)
+
+
+def test_r01_un_informe_sin_aislamiento_real_no_permite_incorporar(tmp_path):
+    sin = Informe([{"ok": True, "valor": "1"}], abortado="sin_aislamiento", aislado=False, huella=rc.huella(CODIGO))
+    c = rc.aprobar(cambio(sin))
+    assert "aislamiento" in c.pruebas_detalle
+    with pytest.raises(rc.NoIncorporable, match="pruebas"):
+        rc.incorporar(c, tmp_path)
+    forjado = Informe([{"ok": True, "valor": "1"}], aislado=False, huella=rc.huella(CODIGO))
+    with pytest.raises(rc.NoIncorporable, match="pruebas"):
+        rc.incorporar(rc.aprobar(cambio(forjado)), tmp_path)
+
+
+def test_r01_pruebas_de_otro_codigo_no_valen_para_este(tmp_path):
+    c = rc.aprobar(cambio(OK, codigo="def f():\n    import os\n    return os.getcwd()\n"))
+    assert not c.pruebas_ok and "OTRO código" in c.pruebas_detalle
+    with pytest.raises(rc.NoIncorporable, match="pruebas"):
+        rc.incorporar(c, tmp_path)
+
+
+def test_r01_pruebas_reales_en_sandbox_permiten_incorporar_lo_mismo_que_se_probo(tmp_path):
+    from core.aislamiento import probar
+    f = tmp_path / "h.py"
+    f.write_text(CODIGO)
+    inf = probar(f, [{"funcion": "f"}])
+    assert inf.todo_ok
+    c = rc.aprobar(rc.proponer(DEST, CODIGO, "f", inf))
+    rc.incorporar(c, tmp_path / "proy")
+    assert (tmp_path / "proy" / DEST).read_text() == CODIGO
+    c2 = rc.aprobar(rc.proponer(DEST, CODIGO + "# distinto\n", "f", inf))      # informe del código anterior
+    with pytest.raises(rc.NoIncorporable, match="pruebas"):
+        rc.incorporar(c2, tmp_path / "proy")

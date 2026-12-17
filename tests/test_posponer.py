@@ -46,6 +46,8 @@ def test_con_dos_candidatos_pide_aclarar_y_conserva_ambos(tmp_path):
     m.crear("recuérdame pagar el agua en 1 hora")
     m.suspender(2)
     m.vigilante().revisar()
+    for d in m.dichos:
+        d.al_sonar(True)
     out = rec.handle_posponer({"texto": "avísame otra vez en diez minutos"}, _ctx(m), ahora=m.ahora)
     assert "cuál" in out.lower() and "Juan" in out and "agua" in out
     assert len(m.almacen.activos()) == 2 and all(not r.hecho for r in m.almacen.activos())

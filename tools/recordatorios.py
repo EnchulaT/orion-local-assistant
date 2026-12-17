@@ -15,6 +15,7 @@ import re
 import subprocess
 import threading
 
+from core import fallos
 from core.presencia import Presencia
 from core.agenda_sqlite import abrir_almacen
 from core.avisos_entrega import Aviso
@@ -596,6 +597,7 @@ class Vigilante:
                 self.revisar()
             except Exception as e:       # un fallo aquí no debe tumbar a BMO
                 print(f"[RECORDATORIOS] Error revisando: {e}", flush=True)
+                fallos.registrar_seguro("recordatorios.vigilante", e)
             self._parar.wait(self.cada_s)
 
     def usuario_hablo(self):
@@ -614,13 +616,27 @@ class Vigilante:
         e = (r.entregas or {}).get(canal) or {}
         return e.get("estado") if e.get("ocurrencia") == (r.cuando or "") else None
 
-    def _anotar(self, ident, ocurrencia, canal, estado, **campos):
+    def _anotar(self, ident, ocurrencia, canal, estado, rev=None, **campos):
+        """`rev`: la versión que se avisó. Si el recordatorio se editó, aplazó o reprogramó desde entonces, un
+        recibo viejo no lo toca (R05)."""
         with self._candado:
             r = next((x for x in self.almacen.activos() if x.id == ident), None)
             if r is None or (r.cuando or "") != ocurrencia:     # ya completado o reprogramado
                 return
+            if rev is not None and int(r.rev or 0) != rev:      # editado después de avisar
+                return
             entregas = {**(r.entregas or {}), canal: {"ocurrencia": ocurrencia, "estado": estado}}
             self.almacen.marcar(ident, motivo=f"{canal} {estado}", entregas=entregas, **campos)
+
+    def _vigente(self, ident, ocurrencia, rev):
+        r = next((x for x in self.almacen.activos() if x.id == ident), None)
+        return r is not None and (r.cuando or "") == ocurrencia and int(r.rev or 0) == rev
+
+    def _marcar_evento(self, r, canal):
+        """R05: «volviste» / «abriste la app» es un EVENTO que ocurre una vez: se guarda en el recordatorio (y en
+        disco) hasta que pueda comunicarse, para no perderlo por un vídeo, el silencio, un fallo de voz o un reinicio."""
+        if self._entrega(r, canal) != "pendiente":
+            self._anotar(r.id, r.cuando or "", canal, "pendiente")
 
     def _volando(self, r):
         """¿Se mandó hace poco a la voz y aún no hay recibo? Entonces no se repite."""
@@ -641,11 +657,11 @@ class Vigilante:
         retraso = describir_retraso(c, ahora) if c and ahora else ""
         if retraso:
             entrada = f"Oye, {retraso} te tocaba"
-        ident, ocurrencia = r.id, r.cuando or ""
-        _estado["ultimos"] = [ident]
+        ident, ocurrencia, rev = r.id, r.cuando or "", int(r.rev or 0)
         self._ver(r)
         print(f"[RECORDATORIOS] Aviso: {que}", flush=True)
         if not self.confirma:
+            _estado["ultimos"] = [ident]
             self.avisar(f"{entrada}: {que}.")
             self._anotar(ident, ocurrencia, "voz", "entregado", avisado=True)
             return
@@ -654,7 +670,10 @@ class Vigilante:
 
         def al_sonar(ok):          # con ok=False queda en vuelo: se reintenta a los REINTENTO_S
             if ok:
-                self._anotar(ident, ocurrencia, "voz", "entregado", avisado=True)
+                # R05: «ya lo hice» / «pospón eso» solo se refieren a lo que de verdad llegó a sonar
+                if self._vigente(ident, ocurrencia, rev):
+                    _estado["ultimos"] = [ident]
+                self._anotar(ident, ocurrencia, "voz", "entregado", rev=rev, avisado=True)
                 self._en_vuelo.pop((ident, ocurrencia), None)
         self.avisar(Aviso(f"{entrada}: {que}.", al_sonar))
 
@@ -665,13 +684,10 @@ class Vigilante:
         if not r.repite or not c:
             return
         nuevo = siguiente_ocurrencia(c, r.repite, ahora).isoformat(timespec="minutes")
-        with self._candado:
-            serie = r.serie or r.id
-            if any((x.serie or x.id) == serie and x.cuando == nuevo
-                   for x in [*self.almacen.activos(), *self.almacen.historicos()]):
-                return
-            self.almacen.agregar(Recordatorio(texto=r.texto, cuando=dt.datetime.fromisoformat(nuevo), app=None,
-                                              al_volver=None, al_hablar=None, repite=r.repite, serie=serie), ahora)
+        serie = r.serie or r.id
+        # una sola operación del almacén (comprobar + añadir): dos revisiones a la vez no duplican la siguiente
+        self.almacen.agregar_siguiente(Recordatorio(texto=r.texto, cuando=dt.datetime.fromisoformat(nuevo), app=None,
+                                                    al_volver=None, al_hablar=None, repite=r.repite, serie=serie), ahora)
 
     def _decir_grupo(self, items, incierto, ahora):
         """Varios vencidos a la vez (suspensión, reinicio, ausencia): un solo aviso con todos.
@@ -680,11 +696,12 @@ class Vigilante:
         que = _y([_sin_punto(a_segunda_persona(r.texto)) for r in items])
         entrada = ("No sé si alcanzaste a oírme. Te recuerdo" if incierto
                    else f"Oye, se vencieron {len(items)} recordatorios")
-        _estado["ultimos"] = [r.id for r in items]
+        revs = {(r.id, r.cuando or ""): int(r.rev or 0) for r in items}
         print(f"[RECORDATORIOS] Aviso agrupado: {que}", flush=True)
         for r in items:
             self._ver(r)
         if not self.confirma:
+            _estado["ultimos"] = [r.id for r in items]
             self.avisar(f"{entrada}: {que}.")
             for ident, oc in claves:
                 self._anotar(ident, oc, "voz", "entregado", avisado=True)
@@ -695,8 +712,9 @@ class Vigilante:
 
         def al_sonar(ok):
             if ok:
+                _estado["ultimos"] = [i for i, oc in claves if self._vigente(i, oc, revs[(i, oc)])]
                 for ident, oc in claves:
-                    self._anotar(ident, oc, "voz", "entregado", avisado=True)
+                    self._anotar(ident, oc, "voz", "entregado", rev=revs[(ident, oc)], avisado=True)
                     self._en_vuelo.pop((ident, oc), None)
         self.avisar(Aviso(f"{entrada}: {que}.", al_sonar))
 
@@ -711,8 +729,10 @@ class Vigilante:
             if r.app and not r.avisado:
                 abierta = plegar(r.app) in clase_ or plegar(r.app) in titulo_
                 if abierta and self._app_vista.get(r.id) is False:
-                    self._app_abierta.add(r.id)
+                    self._marcar_evento(r, "app")
                 self._app_vista[r.id] = abierta
+            if volvio and r.al_volver and not r.avisado:
+                self._marcar_evento(r, "regreso")
         for r in self.almacen.activos():          # en pantalla se ve a la hora, estés o no
             c = cuando_de(r)
             if c and c <= ahora and not r.avisado:
@@ -730,6 +750,7 @@ class Vigilante:
         clase, titulo = (plegar(x) for x in self.presencia.ventana)
         vencidos, inciertos = [], False
         for r in self.almacen.activos():
+            r = next((x for x in self.almacen.activos() if x.id == r.id), r)       # con los eventos recién anotados
             c = cuando_de(r)
             if r.avisado or self._volando(r):
                 continue
@@ -739,10 +760,9 @@ class Vigilante:
                 inciertos = True
             elif c and c <= ahora:
                 vencidos.append(r)
-            elif r.al_volver and volvio:
+            elif r.al_volver and self._entrega(r, "regreso") == "pendiente":
                 self._decir(r, "Ya volviste. Te recuerdo")
-            elif r.app and r.id in self._app_abierta:
-                self._app_abierta.discard(r.id)
+            elif r.app and self._entrega(r, "app") == "pendiente":
                 self._decir(r, f"Abriste {r.app}. Te recuerdo")
         if len(vencidos) == 1:
             self._decir(vencidos[0], "No sé si alcanzaste a oírme. Te recuerdo" if inciertos else "Oye, te recuerdo",
@@ -777,7 +797,10 @@ def iniciar(context):
         print("[RECORDATORIOS] Sin hyprctl: asumo que siempre estás frente al computador.", flush=True)
     decir = reformulador(context)
     from core.multimedia import voz_disponible_de        # D4/H06: no hablar encima de un vídeo
-    voz_ok = getattr(context, "voz_disponible", None) or voz_disponible_de(presencia)
+    from core import silencio
+    base_ok = getattr(context, "voz_disponible", None) or voz_disponible_de(presencia)
+    modo_silencio = silencio.de(context)                  # D4: modo silencio explícito; la pantalla sigue a la hora
+    voz_ok = lambda: base_ok() and not modo_silencio.activo()
     context.voz_disponible = voz_ok                        # la cola de trabajos (G08) usa la misma señal
     def avisar(texto):
         dicho = decir(texto)

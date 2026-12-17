@@ -162,3 +162,53 @@ def test_j17_sin_contenido_personal_ni_credenciales_en_lo_que_se_cachea():
         texto = remoto.PAGINA.with_name(nombre).read_text(errors="ignore").lower()
         assert not re.search(r"\b(?:password|contrase|api[_-]?key|bearer)\b", texto)
         assert not re.search(r"(?:\d{1,3}\.){3}\d{1,3}", texto.replace("viewbox", ""))
+
+
+# ---- J18: sincronización desde el celular ----------------------------------------------------------------------------
+def test_sincronizar_por_https_sin_duplicar_el_efecto_al_reenviar(tmp_path, monkeypatch):
+    from core import sincronizacion
+    monkeypatch.setattr(remoto, "CARPETA_CERT", tmp_path)
+    monkeypatch.setattr(tailscale, "equipo", lambda: ("127.0.0.1", 1, ""))
+    monkeypatch.setattr(tailscale, "es_par", lambda ip, usuario, lista: ip == "127.0.0.1")
+    efectos = []
+    s = remoto.Servidor(0, lambda t: "ok", lambda w: "", lambda t: None)
+    s.sincronizacion = sincronizacion.Servidor(str(tmp_path / "sync.db"), efectos.append)
+    s.iniciar()
+    try:
+        ctx = ssl.create_default_context(cafile=str(tmp_path / "cert-127.0.0.1.pem"))
+
+        def enviar(cuerpo, tipo="application/json", extra=None):
+            req = urllib.request.Request(s.url + "/sincronizar", data=json.dumps(cuerpo).encode(),
+                                         headers={"Content-Type": tipo, **(extra or {})})
+            return json.loads(urllib.request.urlopen(req, context=ctx, timeout=5).read())
+        op = {"op_id": "o1", "accion": "crear", "id": "p1", "tipo": "pendiente", "datos": {"texto": "comprar pan"}}
+        a = enviar({"operaciones": [op], "desde": 0})
+        b = enviar({"operaciones": [op], "desde": 0})               # la respuesta se perdió: reenvío
+        assert a["resultados"][0]["estado"] == "ok" and b["resultados"][0].get("repetida")
+        assert len(efectos) == 1 and a["cambios"][0]["id"] == "p1"
+        conflicto = enviar({"operaciones": [{"op_id": "o2", "accion": "cambiar", "id": "p1", "base": 99,
+                                             "datos": {"texto": "x"}}], "desde": 0})
+        assert conflicto["resultados"][0]["estado"] == "conflicto"
+        for cuerpo, headers, codigo in [({"operaciones": "no"}, {}, 400), ({"operaciones": [{"accion": "crear"}]}, {}, 400),
+                                        ({"operaciones": [{"op_id": "x", "accion": "formatear"}]}, {}, 400),
+                                        ({"operaciones": [op] * 51}, {}, 400), ({"operaciones": []}, {"Origin": "https://otra.example"}, 403)]:
+            with pytest.raises(urllib.error.HTTPError) as fallo:
+                enviar(cuerpo, extra=headers)
+            assert fallo.value.code == codigo
+        with pytest.raises(urllib.error.HTTPError) as fallo:
+            enviar({"operaciones": []}, tipo="text/plain")
+        assert fallo.value.code == 415
+    finally:
+        s.detener()
+
+
+def test_sin_sincronizador_el_endpoint_no_existe(tmp_path, monkeypatch):
+    s, ctx = _servidor(tmp_path, monkeypatch)
+    try:
+        req = urllib.request.Request(s.url + "/sincronizar", data=b'{"operaciones": []}',
+                                     headers={"Content-Type": "application/json"})
+        with pytest.raises(urllib.error.HTTPError) as fallo:
+            urllib.request.urlopen(req, context=ctx, timeout=5)
+        assert fallo.value.code == 404
+    finally:
+        s.detener()

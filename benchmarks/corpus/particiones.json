@@ -301,6 +301,906 @@
       "sesion": "mtime-20261203T062537",
       "huella": "sha256:8ca9ac2e5ea596fc73cb90324615a051d8302509586709039871c978680dd834",
       "particion": "entrenamiento"
+    },
+    {
+      "archivo": "051_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:d4711de8676a4c2a360d152c88f716582e2b21e94b37001adb0dd3fe38d9bf10",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "052_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:a54e0ea11360a14aa5a32e2d012c099bcb3fc5239853d78c1266ac99d8e262ce",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "053_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:4b5ae04a9049955486f6322bc0269bf6a614fbac33cc5caec8109ccc9749ff35",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "054_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:a85b6d3e5844f512db3e8f3f339a67adfa0569bb8edbb3dfe965907e8b769b09",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "055_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:879e0abdb88abc1f3f3c44e8fef3bffdaa89d55fa66b3342008c30fdfcd01d07",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "056_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:8acc503b368c494d40bb871e7f24745607662545edd140ea6ccff44075f1994a",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "057_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:b43d72a0f1d4a0873d353400548f25d088be124c1716ad21070b846fc09ad0bd",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "058_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:384dac92ee18c4a00aa7c3d00208be4d38b33a30153945ee6579736ccd511acb",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "059_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:9fe0d14c128060ec25eda40b2583a2aac3f85d545beacaa4a66b453f0c51c4d5",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "060_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:09bf415fd4c8f6a11ace9d7692b2437619c96c18f4c15b63a456b0ee732cc2f2",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "061_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:53e26de86f1824b85668df243e37706d99b5b51484c427e7d69f0fb669230b2a",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "062_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:d62726a50e86acf3f5c7ce7ea51127c0da70046b671a7d3fd073a34ac0d6a725",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "063_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:d2bd60510a8fdbcf140d4b2d75d8fe0ba27f877803d7d4a77401b8b00597a81c",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "064_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:953df31c85c08f78ddf996ee82efbc0e01b705032762066574965cc9dffbd74a",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "065_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:f6f33ab03512bc10812ec225ba624419006adaad79b80dedd98babdced262c11",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "066_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:982c28c897478ebcc67ee6e3cdac59d8ef1e186f580583763e43e32bbe6bfeca",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "067_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:7ff39dc00c10e14eb2ca44a4ef65585e62bf4dc4a59514f38865d5809a5a5e8a",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "068_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:bae40193da182e2e1ce08135431de63ca7499774a64772446c043fd2281c4678",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "069_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:829b4d7c242430f69c53ab58969a0f2a6e5dc6d43a28caec6cc0c60175871491",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "070_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:87c67477f1b2781728cd3401e590d3901af7a2b625fd1f00799a38c6f5037cf1",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "071_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:09b825287b28361f131ed9fe1e9a3a525fce6fce38f84e71830d8a06d75ab068",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "072_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:2913af34655a7c97316a176e44ed26d67d2608b7123dd5affe98a77402ece6ca",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "073_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:972e8ba68bfb6f0ae42058ab650216284e65f73137259ad5b50c2ba209d7826f",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "074_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:f5b71e1eaf53365bdc3df01f3cfad2cebcf4626255992c85c2108483770475ba",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "075_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:f6b1b782e68907d4b89dc9db370c86c3a7b4f1bd6611c60edbe6d608b7d431ab",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "076_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:7e21c3c39a48a4e36d27b213ea8123bd8c94ccdbe7173d795dcd97c9d2cfc46d",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "077_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:67cf5b65cc93bd0c553a12612e31d37b6e4b18c08149e079946c54c2e125d08b",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "078_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:96de0c909bb15fee197c63d00bd2c0358ab68b9cc3543bc89abc4d8b67fba897",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "079_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:f86267a942d3f312c4529ad51d48708c703df1767000f1cdd919649b01edf943",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "080_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:ed0da38ed0b6de95617babeff6d7f79efcfdfaecccdd51c310f66e0b29e476c7",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "081_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:65d9d198a404e09479040b96a1b558c816bf1bc40cb7fe78bf316346814ff3fd",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "082_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:780ffdc352f2cf466c4eeae4dcce4deafbd3416716c55bcfa1cc0ba1ae190545",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "083_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:1ecebaba0b691d0c9751ed3465f8d18808e89588b4545b0b9c085934960414a5",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "084_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:fbc6283965f4e03affa7cd2f449c57cfa5efa2ef8dd4fdcdc4e177ac78904033",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "085_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:847c24ee50261367601f9b9c6254cc7899a2a53ae2803e1d921bd77134690610",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "086_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:9dfcdca222b435e478e06446868fa791701aeccd817064ca18e619e845e9bdf5",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "087_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:9f26edfb944af4199694e822e87ddaccebba9faf286f27eef850e436af3c96d4",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "088_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:caa9493d840f8483bd0081c46be872ae9c810b332caded491eb09c0a4c534859",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "089_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:597b6965a6e3f271ed9be2fbbcd92137c0c8f6492d2006589ef9c8eb46e448c0",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "090_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:62fcc6095755720fec06bfc0ddc6c9bbdf372ea223990e01a38756e03ae58f09",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "091_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:dd1a58e030e1825c5e4fcf14ced5b49734571c2bc59a9d35ec377493138a3339",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "092_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:b6b4ea0b78fd3ef280e8009b73a27c1d2111cb18524b32c33abae23cfaea4591",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "093_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:277cdad86d66885860115d2d65817cbc46c545fb80293661e03b15e6993fc31d",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "094_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:493eee3b90f8f780f6760a6e48dbb3a69396f6ca624ed91e039d9b98b20486ab",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "095_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:908a68da948cbe0a87ffd5f1b1ef8382df8b67d1b081961b50efde2cf0fadaad",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "096_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:d7bdb202f3f0649a1732fb8a348e1edeba8027e52a0d6aabfafe85914a7c56c7",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "097_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:37d853740853fc25cae91d221de2af8eb3794d017d802e09a37668c513f533de",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "098_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:b1c338a435eaeefad9ace9a307847d36bd239ab2c9e634029df74e3e30b6103f",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "099_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:8e6ab002b323c24f0e2ac2844c9254b190f2bf634a98452777cad8e72573b965",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "100_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:296aa59bdbde96446bf5c0e1210e83d46cbce6c726ab2388db038449f7d0cd8b",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "101_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:94ee823a3b9b86da3c1775133ac71a5e868ba9ea25bfbed30d17e3f5e9d9a3a7",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "102_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:0a1256a37aca8fcfb570ef87a13ef3df48144dbbb1ded54825dde49daa8f1ec5",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "103_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:c813c6b57d7a6d1986552e5a3690a0b3d4c970557503fe8789839320a75553bc",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "104_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:54278f69f566f30efcad133b10e8410b8e1049db4e98636ff06de69742732da1",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "105_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:f948769f293b8ba4d6c9c33b66ff12d355079997807a833f6e66ea535904ad6b",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "106_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:c5048b6da48e632f92183f2ed5cd22e841f6b52a1cf56d5e659811b33c492cd5",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "107_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:80efdcfb6ef436b659ff6c938f0fbf6f663fc231b439967bf4fdd77e72650df4",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "108_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:da19ae3325d91f6d45a0d6a87bbba57f03baf0be525c8275dfb98a3dccd34922",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "109_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:6bddb622d7ce9a909e420f05258c03522bb4396ee96c9610086962ea4144f9fe",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "110_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:a4551941ade459914c445dd0dbe2ac486c003ffd45721ed044981df098907cc5",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "111_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:01aa88c100cc530f57d6035a3dcef7a12df265bc8fdc895a1d511605cef3c431",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "112_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:73de1262c753d9b27e9129f0a230ccdb40aa4c51c068c8e41bc519ac7c9de7ec",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "113_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:2608123bfc12d5a2581e25fa63a2ff6aa92d0478c2e2da3e4f29c8dabcc8345a",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "114_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:af913d99bb207588103069188fc933409835ad40dcd471929fde4dca924752bf",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "115_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:eba18b72d3033ad30591a047f9edb7889b1cd6b4dcc9e82f2d18f2cf47be9e51",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "116_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:73f919eb478b4e34a750d32ed462529b6d6fbdd181b9e5e746289dd724192240",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "117_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:918bc7bc22ac01ca5a17d1b9cbce47fb5b82345c458ad80fe8c5cf6969214bed",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "118_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:14aa838dee3b5a9e1ed73e6130e1b6deab4549db305b7c0c46db95706cce560e",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "119_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:d6d5856f2ad5ee4b84f9e4b2b3a9f118632c64674286d530c9b322f3a5c72f13",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "120_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:5f5db27caca3350fb30c6048f99bf4a8d0a660030fd092be11deb4f26a5a354c",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "121_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:f0320e8d37cc0bdae58235a3527b645ee9147e937ac9a61c7a5eddb65862797d",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "122_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:2226d4dee0b42dc01f9160d1cf6d4911c21c1525aea40159a3a19d09e30a8fbc",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "123_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:5f16eee1b195085419c6bcf841e182f0bead457b50ad6d2c66d9f03f92d0cda1",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "124_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:f55b52e27733e8ea3c9904c606eda08a2d65e2217409880f2e30f4de6c58b837",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "125_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:a0ad3a0b097491d68709c989618e28ce4b14bd066cc0fab058e1731543d577b5",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "126_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:a7a0da703accab3f5eb9a2edf9c0319276369b88c480b08a20e8fc2d2bf78b40",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "127_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:a7c2be9be20ea317ebfbf21426a3497590e55b0d4dfc6db28afeacd57d58f480",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "128_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:66d01f0a45b482df0927d264a111da51b1e33fab5bb606d61d0174167b5f612f",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "129_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:65bcc3776140d4ed62bb991475c93752641dd9d07b624f0ad49aae6dcc83d71e",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "130_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:ac7dd9d6363c76cabefc18eec0319b276928b8d093cb7375e9317a98dcdc5c54",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "131_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:479a118116d466d883bff1d3833cc931623de2ae55be5419104b6167c3667214",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "132_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:9cfb6e80734db62c2ce355fc43ac3249f45523cfe389a73811f221e4686944cd",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "133_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:1b23431b8fb4928be75c1ad7e0527feb1266d95342cc13d689c66e31a0a54f0d",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "134_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:350db472361d428fd7118a77fffeae9262486cfa9d75b83789c761ea1919a924",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "135_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:c46ef38a563ca9f4cf4ce6ab9ef4e182d394f678994d688b0f494f08ba0a7d08",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "136_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:e9a8c1d76021d3fa6af3e60ecd14e788c929b68a9de80d4bf4dd7e7887e1ab9c",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "137_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:50c78b819fb004aea7f696e4e1f4e2d2d77b5e1c8ef97abfc50e184bb76b9083",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "138_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:cc158d8362f1a4bb09048491ec5e31965206cd8b3493f8716da89e838ba13181",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "139_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:2330f6a960012e1fb21c98874f2369582b74ea25ff85e00c0f2a1c84cbc64c42",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "140_comando.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:b41d10679e022c9ebc5eb43540e79ba41c23f207b74eb1c8f2d9ef77dcc0b31d",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "141_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:612d1189e21e24c814c8ebb807b8927e5ad3624c5057a1d974d6bacbc51055e0",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "142_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:2107122452109a9e4f8d727e51c5703213706ef8334ad0e55c2601994b0b2113",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "143_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:52e1fd68006dc634820c0fde5cdd324fe16b87799b8d76cc1e49a827c7042c2e",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "144_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:edccae25358b6cca5e3286176784bef44cfa24a2c0bfb83c91eac6d58177acb5",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "145_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:940f4828551e95b5e1da10e654a336b0de00ee8ad7fc7fb929fe3d9dfcd32850",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "146_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:ce0a3f1565bcbc557da589bf7e8b52ee384a2a6714565f5f60ea6da2e03dc516",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "147_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:133e492f3fb410c479001b174704706870fcc4a93e0f609ce941b5a94c4940cb",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "148_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:dde258c0a4ce1c0fad6ae3e129ec9a7e908b23bebb288c8b920c5000da97ac09",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "149_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:129e91cee4a56eb93a0fd9c3196227ab347b50aa5ca3d759649c2f715583bdc7",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "150_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:b61d38b20d0be5057aa3586a573499bc36340f77f4886cfa4170c9f59ac218bf",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "151_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:b024c7eed57d055976ad6f717ecd146ddc9119fe3995587f728aaf8e99d87f09",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "152_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:e7d5fb32f3cf4fdacc7ca90d8083ee8319111d3b5edb56d716050210c73db331",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "153_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:7de7fe6c93af877ac748b7393fbf3c9d2054ccd0562a5d278c05006a784268a1",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "154_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:a1842cefd3df95b8d1103295efadb2c419398c5f856e0eee366bb16833615550",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "155_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:d493a1e2d90e99287fa628ee744bc4be79894425a6359960ea172215dcda669b",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "156_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:4154e80c1ad0896f07611a0cd0bbf75f2cb47d3e5431af6301b3cf8196bd88d0",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "157_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:5c9c915977b26ba5e7b8be800577a790c3dbef7a9c66cb71c73274fe6ea8d56d",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "158_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:e9a50492fd5a36f2b026a0a54ca3c23c5640ff8018c3bd6cdd739091f23b17e4",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "159_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:7cde4a7cae08ff1a007e38d077f29146ba05057ba941495e087ecb40c89bfd45",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "160_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:581e5e4b875ecd65b4fb551a6853c36dccabb4bfae2f3158f77e7e5008ccf061",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "161_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:e08e99baf5a6d3a4ef006de7d14eadb6cd52f1a75e554b8eabf27d271b9ead35",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "162_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:b5a9fd8bab7d8e890ccc620bafbe4a4109b074af19244dc95cd3b2f7d9f43618",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "163_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:567ce27e9b936f96ec971ea14e80f3e857512c15e7fbad6d3cec4a51fe209dec",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "164_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:e0f53249632f71b771d203172b1bf01820bd9d9d82a5a67122a12a2e012ed47c",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "165_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:4a7877b011f1bd204ceaf1ae7a2fb0abef534d5c78c09513479d893d68dbf6b7",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "166_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:2e06043c41c60b7e8944acb62d4a9ff61b3471647808cedfbfbec7c5647f8cf9",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "167_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:613a808b05b041903d9dbf902c722897b56dfb9543f83681bc98b9e3e39efccd",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "168_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:a7685dba4547d99d475f31a6004e2b7fe2bbfc59d1fafc604a69e7e0ee16c964",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "169_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:039a0c48d8ef9d429a375d9f14aef077439e04d89230244a88ffe99381836039",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "170_pregunta.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:2cfccaf48b8ee007be6fb373d8b7d40f627e14a6199006d550f799791b24ca42",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "171_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:95e0904263390697a07ad88c687224e2b54b047b9b440f5b0c84255680bb0f85",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "172_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:2cbd5f168ec00e9189363d5a91987cfc3ad981323496e1c11abcb51efbe15cd0",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "173_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:5056f9dadb272efe197b12e9ed92b33d52024fb607bd31fbc0d0f23cbe0b4f61",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "174_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:dc8178126e2335cb87abd04b6dd311d5075b44fdd926a28a5c84f1ed6a844be1",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "175_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:0d3a98f49a904a3db7bb1210bc2e40a58a69377cbef97f556156386635430b82",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "176_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:d2eb891c1f84cacb1e5783040bb3219ac410e73c3610444d6076634d02ec51aa",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "177_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:fabb629a9b9be6893ee2c0745bdcaf58334dcfe54fdc0173b66db09640520e55",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "178_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:bc210405c418197a85bac2eac7689fe98e56d3c1f9cd0da933f40b899f4bff3e",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "179_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:23db25254d6d1e0befb4e9de800dca5083cd40b8a5efe39e79cb76acadb3157f",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "180_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:ddf8c89c0bc3421ec50dccc7c5048d87f7e5a90447baccc163dc9b4d5e4896bf",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "181_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:196ff1d6368bc530f29a97376f7b906105fe0c41565483295f28336fc1cd55e0",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "182_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:f78f1b344141e31956f688278dee3c9353765e30afab97da12152ee40d89bdc7",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "183_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:552fecab0122b6e414798463118bc87347defb3ff58ca29fc67e84d995f35c48",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "184_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:d2ad6984e8cbcd91b3bbff2eacd75d8f39aa4d9a327dff049149d4c62c259870",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "185_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:ed4cf76c68f948c4daa9fbe02a67771fe28f0f09fdf143a8b0fe8506e76df628",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "186_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:cd736e3ea704aaec1c63fa5a72e86c54e4c02b55f15ea3908d82378d9d1ac5e5",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "187_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:ba15a3e215672dbf676d3b554527760e5d7ed8197892ab436eb21287976190bf",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "188_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:be17641bf24e96399c839f531e2a665f8d6b50f67d695945e5f9d0580fef78b9",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "189_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:7e6f04ade9e709afc83e7551e83b0a3be5161da64c8195b37e14f67093ca2bce",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "190_pausa.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:a587bec7d22428aef02e7dc20780ab745a6048e0ee4241ffe5e29db830a92c34",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "191_tv.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:323c526faba895b63262d33b962dbaf31d369b03a19e3ebf02cd8a07dcb98385",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "192_tv.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:c7d40702fec98f99ced879ed243d8314e9557fda40f44fd01b970b48e7df4ccf",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "193_tv.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:862901874efbb8aa1ff9e25a6bf809bc98d09d581da50167255c0a0dafcde70f",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "194_tv.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:eceb3842f42f68f048fd762744ed4a097a136d60d37490a15aebda232a623f3c",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "195_tv.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:530fd8eeb221e4ec79fb8d47a651dc6f966d0c4cf357dad5eb0ffa8dc25c068f",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "196_tv.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:19c510269a86bc04227d389848cf4654959054c3b75092baf65651d5f957348d",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "197_tv.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:efa77ea398dd033714d9fffd23e317d236d6b300f64a77d938b2985e9e5d94e1",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "198_tv.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:0f32547bfecfdef190f8db4d2deb81f3dcb51e5b4de31e6bef6519b5c3a4ef24",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "199_tv.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:8dd6a0a65a46cd0e329f6fc6c882af03c0b8bd6de0845e8418c1f0b7723e3ff5",
+      "particion": "validacion"
+    },
+    {
+      "archivo": "200_tv.wav",
+      "sesion": "20261216T141036",
+      "huella": "sha256:52e7145484428bb582649efe1514f8f05544a3be3976cf72c193377fffbe0279",
+      "particion": "validacion"
     }
   ]
 }

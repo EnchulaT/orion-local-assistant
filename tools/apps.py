@@ -102,6 +102,9 @@ def handle_abrir_app(args=None, context=None):
     plano = _plegar(pedido)
     if plano in SITIOS:
         import webbrowser
+        from core import red
+        if not red.hay_internet():
+            return "SAY::" + red.MENSAJE
         webbrowser.open(SITIOS[plano])
         return f"SAY::Listo, abrí {pedido} en el navegador."
     app = buscar(ALIAS.get(plano, pedido), _apps())

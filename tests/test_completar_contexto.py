@@ -17,6 +17,8 @@ def _avisado(tmp_path, *textos):
         m.crear(t)
     m.suspender(5)
     m.vigilante().revisar()
+    for d in m.dichos:               # R05: «eso» solo existe si el aviso llegó a sonar
+        d.al_sonar(True)
     return m
 
 

@@ -60,3 +60,23 @@ def test_j07_capacidades_separadas_registro_reemplaza_y_error_claro():
     assert r.invocar("llm").valor == 2
     with pytest.raises(SinProveedor, match="ninguno registrado"):
         r.invocar("stt")
+
+
+def test_j07_el_agente_no_tiene_ningun_proveedor_remoto_de_modelos():
+    """R12: hoy ningún camino del agente llega a un servicio remoto de modelos (DeepSeek y similares solo bajo
+    petición explícita, J08–J13). Si alguien lo añade, este guardia obliga a pasarlo por `Registro` y a documentarlo.
+    R21: DeepSeek ya existe, pero SOLO en `core/deepseek.py` (proveedor remoto de `Registro`, apagado por defecto)."""
+    import re
+    from pathlib import Path
+    raiz = Path(__file__).resolve().parents[1]
+    patron = re.compile(r"api\.deepseek|api\.openai|api\.anthropic|generativelanguage\.googleapis|api\.mistral|openrouter\.ai|api\.groq", re.I)
+    permitido = raiz / "core" / "deepseek.py"
+    for carpeta in ("agent.py", "core", "llm", "audio", "tools", "remoto", "ui", "gui", "cara"):
+        ruta = raiz / carpeta
+        for f in ([ruta] if ruta.is_file() else ruta.rglob("*.py") if ruta.exists() else []):
+            if f == permitido:
+                continue
+            assert not patron.search(f.read_text(encoding="utf-8", errors="ignore")), f
+    from core import deepseek
+    assert deepseek.DeepSeek.local is False and deepseek.DeepSeek.capacidad == deepseek.CAPACIDAD
+    assert deepseek.crear(dict(__import__("core.config", fromlist=["x"]).DEFAULT_CONFIG)).registro.candidatos(deepseek.CAPACIDAD) == []

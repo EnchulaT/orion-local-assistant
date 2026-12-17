@@ -41,7 +41,7 @@ def causa(componente, tipo, mensaje):
 
 
 def _con(ruta):
-    con = sqlite3.connect(str(ruta), timeout=5)
+    con = sqlite3.connect(str(ruta or ARCHIVO), timeout=5)
     con.execute("CREATE TABLE IF NOT EXISTS fallos (id INTEGER PRIMARY KEY, causa TEXT NOT NULL, componente TEXT NOT NULL, "
                 "tipo TEXT NOT NULL, mensaje TEXT NOT NULL, cuando REAL NOT NULL)")
     con.execute("CREATE TABLE IF NOT EXISTS propuestas (causa TEXT PRIMARY KEY, componente TEXT NOT NULL, titulo TEXT NOT NULL, "
@@ -50,7 +50,7 @@ def _con(ruta):
     return con
 
 
-def registrar(componente, error, ruta=ARCHIVO, ahora=None):
+def registrar(componente, error, ruta=None, ahora=None):
     """Guarda un fallo (excepción o texto). → el id de causa."""
     tipo = type(error).__name__ if isinstance(error, BaseException) else "Error"
     mensaje = depurar(error)
@@ -59,6 +59,18 @@ def registrar(componente, error, ruta=ARCHIVO, ahora=None):
         con.execute("INSERT INTO fallos(causa, componente, tipo, mensaje, cuando) VALUES (?, ?, ?, ?, ?)",
                     (c, componente, tipo, mensaje, time.time() if ahora is None else ahora))
     return c
+
+
+ACTIVO = True          # lo apaga la clave `fallos_registro` (agent.preparar)
+
+
+def registrar_seguro(componente, error, ruta=None):
+    """`registrar` para los `except` del agente: nunca lanza (llevar la cuenta no puede causar otro fallo) y no
+    hace nada con el registro apagado. Solo guarda texto depurado; nada sale de la máquina."""
+    try:
+        return registrar(componente, error, ruta) if ACTIVO else None
+    except Exception:
+        return None
 
 
 @dataclass(frozen=True)
@@ -71,7 +83,7 @@ class Propuesta:
     estado: str
 
 
-def propuestas(ruta=ARCHIVO, min_veces=3, ahora=None):
+def propuestas(ruta=None, min_veces=3, ahora=None):
     """Crea las propuestas que falten (causas con `min_veces` o más fallos) y devuelve TODAS, más repetidas primero.
     Las ya existentes solo actualizan su contador: no se reabren ni se duplican."""
     ahora = time.time() if ahora is None else ahora
@@ -92,7 +104,7 @@ def propuestas(ruta=ARCHIVO, min_veces=3, ahora=None):
     return [Propuesta(*f) for f in filas]
 
 
-def resolver(causa_id, estado, ruta=ARCHIVO, ahora=None):
+def resolver(causa_id, estado, ruta=None, ahora=None):
     """El usuario revisa una propuesta: aprobada, rechazada o hecha. Es el único cambio de estado posible."""
     if estado not in ESTADOS[1:]:
         raise ValueError(f"estado no permitido: {estado}")

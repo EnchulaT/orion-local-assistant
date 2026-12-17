@@ -12,10 +12,12 @@ WEB = frozenset({"search_web", "deep_research", "clima", "buscar_youtube_tv"})
 SISTEMA = frozenset({"system_shutdown", "system_reboot", "system_suspend", "reiniciar_jellyfin"})
 REVERSIBLES = frozenset({
     "abrir_app", "abrir_spotify", "abrir_univalle", "abrir_roblox", "abrir_whatsapp",
-    "activar_charla", "mostrar_culebrita", "esconder_culebrita", "set_timer", "crear_recordatorio",
+    "activar_charla", "activar_silencio", "terminar_silencio", "confirmar_rutina", "rechazar_rutina", "mis_rutinas", "mostrar_culebrita", "esconder_culebrita", "set_timer", "crear_recordatorio",
     "recordar", "tv_apagar", "tv_encender", "tv_subir_volumen", "tv_bajar_volumen",
     "tv_fijar_volumen", "tv_abrir_app", "tv_control", "open_youtube", "spotify_musica", "spotify_control",
-    "youtube_tv", "reproducir_youtube", "encargar", "consultar_correo", "consultar_calendario",
+    "youtube_tv", "reproducir_youtube", "encargar", "cancelar_encargo", "descartar_encargo", "consultar_correo", "consultar_calendario",
+    # R05: reversibles (el recordatorio queda en el histórico); sin esto pedirían pantalla cada vez
+    "completar_contexto", "posponer_recordatorio", "reprogramar_recordatorio", "completar_recordatorio",
 })
 TITULOS = {
     "system_shutdown": "Apagar el computador",
@@ -82,6 +84,17 @@ class Permisos:
             print(f"[VOZ] Verificación no disponible ({type(e).__name__}).", flush=True)
         return self.verificada
 
+    def autorizar(self, nombre, args, esquemas, nombre_canonico):
+        """R08: la ÚNICA puerta antes de un efecto. Valida herramienta y argumentos (esquema y alcance) contra el
+        catálogo del turno y decide el permiso según origen, voz, internet y gravedad. Nada se ejecuta aquí.
+        → (permiso, Validacion). `permiso` = voz | pantalla | consulta | lectura | denegado | sin internet |
+        inválida; solo cambia `args` por los ya normalizados (`validacion.args`)."""
+        from core.validacion import validar_llamada
+        v = validar_llamada(nombre, args, esquemas, nombre_canonico, None, requieren=())
+        if not v.ok:
+            return "inválida", v
+        return self.decidir(v.nombre, v.args), v
+
     def decidir(self, nombre, args):
         if not self.config.get("internet", True):
             if nombre in WEB | {"youtube_tv", "reproducir_youtube", "open_youtube", "consultar_correo",
@@ -108,3 +121,15 @@ class Permisos:
         if nombre not in SISTEMA:
             return "denegado"
         return "voz confirmada" if self.verificar() else self.pedir(nombre, {})
+
+
+class PuertaPermisos:
+    """R10: lo que `core.planes.ejecutar_plan` pregunta antes de cada paso («¿hay autorización vigente?») se
+    contesta con el único control del agente. Un plan NO concede nada por su cuenta: la decisión (voz, pantalla,
+    confirmación de apagar…) se toma AL ACTUAR, paso por paso, en `BotGUI.execute_action_and_get_result`
+    (`Permisos.autorizar`); lo que se pidió hace un minuto no autoriza lo de ahora."""
+    def estado(self, nombre):
+        return "vigente"
+
+    def consumir(self, nombre):
+        return True

@@ -181,8 +181,9 @@ def ejecutar(nombre, argumentos):
         return f"Falló {nombre}: {e}"
 
 
-def trabajar(tarea, chat, max_pasos=MAX_PASOS, registro=print):
-    """Resuelve `tarea` con `chat(messages, tools) -> {"content", "tool_calls"}`. Devuelve el texto final."""
+def trabajar(tarea, chat, max_pasos=MAX_PASOS, registro=print, pausa=None):
+    """Resuelve `tarea` con `chat(messages, tools) -> {"content", "tool_calls"}`. Devuelve el texto final.
+    `pausa()` (R07) se llama antes de cada herramienta: puede bloquear mientras entra la voz."""
     mensajes = [{"role": "system", "content": PROMPT_TRABAJADOR}, {"role": "user", "content": tarea}]
     tools = esquemas()
     for _ in range(max_pasos):
@@ -192,6 +193,8 @@ def trabajar(tarea, chat, max_pasos=MAX_PASOS, registro=print):
             return (msg.get("content") or "").strip()
         mensajes.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": llamadas})
         for llamada in llamadas:
+            if pausa:
+                pausa()
             f = llamada.get("function") or {}
             resultado = ejecutar(f.get("name", ""), f.get("arguments"))
             registro(f"[ENCARGO] {f.get('name')}({f.get('arguments')}) -> {resultado[:120]!r}")

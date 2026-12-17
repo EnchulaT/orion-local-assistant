@@ -81,6 +81,7 @@ class Servidor:
         self.puerto = int(puerto)
         self.atender, self.transcribir, self.sintetizar = atender, transcribir, sintetizar
         self.httpd = None
+        self.sincronizacion = None     # J18: core.sincronizacion.Servidor (lo pone el agente); None = sin sincronizar
 
     def responder(self, oido, voz=True):
         respuesta = self.atender(oido) if oido else ""
@@ -145,10 +146,29 @@ class Servidor:
                 else:
                     self._enviar(404, {"error": "no existe"})
 
+            def _sincronizar(self, datos):
+                """J18: operaciones del celular (por id y versión) → resultados y lo nuevo desde `desde`. El efecto de
+                crear (un recordatorio, un encargo) ocurre una sola vez en el portátil, aunque la operación se reenvíe."""
+                sync = servidor.sincronizacion
+                if sync is None:
+                    return self._enviar(404, {"error": "sin sincronización"})
+                try:
+                    peticion = json.loads(datos)
+                except (ValueError, RecursionError):
+                    return self._enviar(400, {"error": "JSON inválido"})
+                ops = peticion.get("operaciones") if isinstance(peticion, dict) else None
+                desde = peticion.get("desde", 0) if isinstance(peticion, dict) else 0
+                if (not isinstance(ops, list) or len(ops) > 50 or not isinstance(desde, int)
+                        or not all(isinstance(o, dict) and isinstance(o.get("op_id"), str) and 0 < len(o["op_id"]) <= 64
+                                   and o.get("accion") in ("crear", "cambiar", "borrar") for o in ops)):
+                    return self._enviar(400, {"error": "operaciones inválidas"})
+                resultados = sync.aplicar(ops)
+                return self._enviar(200, {"resultados": resultados, "cambios": sync.cambios_desde(desde)})
+
             def do_POST(self):
                 if not self._permitido():
                     return
-                formatos = {"/texto": {"application/json"},
+                formatos = {"/texto": {"application/json"}, "/sincronizar": {"application/json"},
                             "/audio": {"audio/webm", "audio/ogg", "audio/mp4", "application/octet-stream", "audio/wav"}}
                 if self.path not in formatos:
                     return self._enviar(404, {"error": "no existe"})
@@ -158,7 +178,7 @@ class Servidor:
                     n = int(self.headers.get("Content-Length") or 0)
                 except ValueError:
                     n = 0
-                limite = 16384 if self.path == "/texto" else MAX_BYTES
+                limite = 16384 if self.path == "/texto" else 65536 if self.path == "/sincronizar" else MAX_BYTES
                 if n <= 0 or n > limite or self.headers.get("Transfer-Encoding"):
                     return self._enviar(400, {"error": "tamaño no admitido"})
                 if not servidor._en_curso.acquire(blocking=False):
@@ -167,6 +187,8 @@ class Servidor:
                     datos = self.rfile.read(n)
                     if len(datos) != n:
                         return self._enviar(400, {"error": "solicitud incompleta"})
+                    if self.path == "/sincronizar":
+                        return self._sincronizar(datos)
                     if self.path == "/texto":
                         try:
                             peticion = json.loads(datos)

@@ -34,6 +34,9 @@ def primer_video(consulta):
               "abre youtube y reproduce {consulta}", "abre youtube y pon {consulta} en youtube",
               "pon en youtube {consulta}", "reproduce en youtube {consulta}"])
 def reproducir_youtube(consulta: str):
+    from core import red
+    if not red.hay_internet():
+        return red.MENSAJE
     video = primer_video(consulta)
     if not video:
         return "No pude encontrar el video ahora. Revisa la conexión a YouTube."

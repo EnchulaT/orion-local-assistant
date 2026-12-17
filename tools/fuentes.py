@@ -27,6 +27,8 @@ _TIEMPO = {0: "despejado", 1: "casi despejado", 2: "parcialmente nublado", 3: "n
 
 
 def _get(url, timeout=5, **kw):
+    from core import red
+    red.exigir()
     r = requests.get(url, headers=AGENTE, timeout=timeout, **kw)
     r.raise_for_status()
     return r

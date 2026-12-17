@@ -28,7 +28,7 @@ class Cambio:
     destino: str                       # ruta relativa a la raíz del proyecto
     codigo: str
     resumen: str
-    pruebas_ok: bool                   # ¿pasó la prueba aislada de J20?
+    pruebas_ok: bool                   # ¿pasó la prueba aislada de J20 SOBRE ESTE código (misma huella)?
     pruebas_detalle: str = ""
     riesgos: list = field(default_factory=list)
     reversion: str = ""
@@ -36,14 +36,23 @@ class Cambio:
     aprobado_huella: str = ""
     motivo: str = ""
     copia: str = ""
+    huella_probada: str = ""          # huella del código que pasó J20
 
 
 def proponer(destino, codigo, resumen, informe=None, riesgos=(), reversion=""):
     """`informe`: el `Informe` de `aislamiento.probar` (o None si no se probó, lo que impide incorporar)."""
-    ok = bool(informe is not None and informe.todo_ok)
-    detalle = "sin pruebas" if informe is None else ("todas pasaron" if ok else f"fallaron o se abortaron ({informe.abortado or 'errores'})")
+    ok = bool(informe is not None and informe.todo_ok and informe.huella == huella(codigo))
+    if informe is None:
+        detalle = "sin pruebas"
+    elif informe.huella != huella(codigo):
+        detalle = "las pruebas son de OTRO código (la huella no coincide)"
+    elif not informe.aislado:
+        detalle = f"sin aislamiento válido ({informe.abortado or 'no se ejecutó en el sandbox'})"
+    else:
+        detalle = "todas pasaron" if ok else f"fallaron o se abortaron ({informe.abortado or 'errores'})"
     return Cambio(destino, codigo, resumen, ok, detalle, list(riesgos),
-                  reversion or f"restaurar la copia anterior de {destino} (o borrarlo si era nuevo)")
+                  reversion or f"restaurar la copia anterior de {destino} (o borrarlo si era nuevo)",
+                  huella_probada=huella(codigo) if ok else "")
 
 
 def presentar(c):
@@ -76,7 +85,7 @@ def incorporar(c, raiz, ahora=None):
     if c.aprobado_huella != huella(c.codigo):
         c.estado = "pendiente"
         raise NoIncorporable("el código cambió después de aprobarlo; hay que revisarlo otra vez")
-    if not c.pruebas_ok:
+    if not c.pruebas_ok or c.huella_probada != huella(c.codigo):
         raise NoIncorporable("las pruebas en aislamiento no pasaron")
     destino = (raiz / c.destino).resolve()
     if not any(str(destino).startswith(str((raiz / d).resolve()) + "/") for d in DESTINOS_PERMITIDOS) or destino.suffix != ".py":

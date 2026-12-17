@@ -20,10 +20,11 @@ _PRONOMBRE_SUELTO = re.compile(
 _CON_PRONOMBRE = re.compile(r"\b(?:\w+(?:selo|sela|melo|mela|telo|tela)|(?:pon|abre|cambia|cierra|apaga|enciende|prende|"
                             r"sube|baja|manda|envia|borra|quita|revisa|haz|hazlo|ponlo|cambialo|abrelo|cierralo|apagalo|"
                             r"prendelo|borralo|quitalo|revisalo|mandalo|enviala|ponla)(?:lo|la|los|las)?)\s+"
-                            r"(?:(?:me|te|se)\s+)?(?:eso|esto|aquello|lo|la|los|las|lo\s+de\s+\w+(?:\s+\w+)*)\b")
+                            # «prende la tele»: «la» es artículo si le sigue un sustantivo; solo es pronombre al final
+                            r"(?:(?:me|te|se)\s+)?(?:eso|esto|aquello|(?:lo|la|los|las)(?!\s+\w)|lo\s+de\s+\w+(?:\s+\w+)*)\b")
 _CITA = re.compile(r"[«“\"].+?[»”\"]")
 _PIDE_CON_PRONOMBRE = re.compile(r"^(?:me\s+lo\s+(?:pones|pone|abres|abre|cambias|mandas|haces)|lo\s+(?:abro|pongo|cambio|mando|hago|apago)|"
-                                 r"hazlo|hazla|cambialo|cambiala|ponlo|ponla|abrelo|abrela|pon eso|haz eso|revisa lo\b.*)\b")
+                                 r"hazlo|hazla|cambialo|cambiala|ponlo|ponla|abrelo|abrela|cierralo|cierrala|apagalo|prendelo|borralo|quitalo|pon eso|haz eso|revisa lo\b.*)\b")
 _VAGO = re.compile(r"\b(?:lo del otro dia|lo de ayer|lo de antes|lo de siempre|lo que te dije|eso de|lo anterior|lo mismo)\b")
 _FALTAN = (
     ("¿Por cuánto tiempo?", re.compile(r"^(?:ponme\s+|pon\s+|crea\s+|activa\s+)?(?:un\s+)?(?:temporizador|cronometro|alarma)\W*$")),

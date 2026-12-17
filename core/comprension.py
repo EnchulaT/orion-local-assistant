@@ -89,6 +89,9 @@ def clasificar(texto):
         return "consulta", "pregunta por un estado en curso («¿sigue lloviendo?»)"
     if _YA_HECHO.match(_VOCATIVO.sub("", original)):
         return "orden", "da por hecho un pendiente (cambia su estado)"
+    if re.match(r"^(?:no\s+me\s+(?:hables|molestes|interrumpas|avises)\b|ya\s+(?:me\s+)?puedes\s+(?:hablar|avisarme)\b"
+                r"|(?:confirma|confirmar|rechaza|rechazar)\s+(?:la|esa)\s+rutina\b|esa\s+rutina\s+no\b)", t):
+        return "orden", "orden de sesión (silencio, rutinas)"
     if _ORDEN_RE.match(t):
         if re.match(r"^(?:busca|buscame|investiga|averigua|consulta|revisa|mira|fijate|lee|leeme|traduce|traduceme|calcula|"
                     r"calculame|convierte|define|dime|decime|cuentame|explicame|ensename|muestrame|dame|informame)\b", t):
@@ -331,10 +334,14 @@ def polaridad(clausula):
     if "<cita>" in t or "cita" == t.strip():
         return "mencion"
     t = _limpiar(t)
+    if re.match(r"^(?:dime\s+)?que\s+(?:dice|hay\s+escrito)\s+(?:en\s+)?(?:la|mi|esta)\s+pantalla\b", t):
+        return "afirmada"                                 # «¿qué dice la pantalla?» es la orden de leerla (J15), no una cita
     if _MENCION_INICIO.match(t):
         return "mencion"
-    if re.match(r"^ya no quiero (?!que\b)", t):          # «ya no quiero charlar»: es el pedido de parar, no una negación
-        return "afirmada"
+    if re.match(r"^(?:(?:por favor|porfa|entonces|pues|bueno|y)\s+)*ya no quiero (?!que\b)", _VOCATIVO.sub("", plegar(clausula))):
+        return "afirmada"                                 # «ya no quiero charlar»: es el pedido de parar, no una negación
+    if re.match(r"^no\s+me\s+(?:hables|molestes|interrumpas|avises)\b", t):
+        return "afirmada"                                 # «no me hables por una hora»: es la orden de silencio (D4)
     m = re.match(r"^(?:no|nunca|jamas|tampoco|ya no|mejor no|evita|deja de)\b", t)
     if m:
         return "negada"
@@ -343,6 +350,11 @@ def polaridad(clausula):
                       r"reinicies|suspendas|elimines|quites|subas|bajes|cambies|toques|reproduzcas|silencies)\b", t):
         return "negada"
     return "afirmada"
+
+
+def hay_cita(texto):
+    """¿Hay un fragmento entre comillas? Lo citado nunca es una orden para el asistente."""
+    return bool(_ENTRE_COMILLAS.search(texto or ""))
 
 
 def acciones_permitidas(texto):

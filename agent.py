@@ -6,6 +6,7 @@
 import faulthandler
 faulthandler.enable()  # si el proceso muere por una señal (segfault), deja la traza de cada hilo en el log
 import atexit
+import datetime as dt
 import math
 import os
 import re
@@ -22,6 +23,7 @@ import sounddevice as sd
 warnings.filterwarnings("ignore", category=RuntimeWarning, module="ddgs")
 
 import tools
+import tools.rutinas as rutinas
 from tools.web_search import dijo_no_encontre, extract_deep_research_query, extract_youtube_query, titulares
 from audio.transcripcion import Transcriptor
 from core.corpus_turnos import guardar_turno
@@ -40,8 +42,9 @@ from core.estilo import FiltroFrases
 from audio.frases_cache import FRASES_BUSQUEDA, FRASES_PUENTE
 import audio.fast_recorder as recorder
 import audio.fast_tts as fast_tts
-from core import bitacora, memoria_auto, memoria_larga, transcripciones
-from core.permisos import Permisos, SISTEMA
+from core import recordatorios as recordatorios_fechas
+from core import aclaracion, bitacora, comprension, deepseek, fallos, llavero, memoria_auto, sincronizacion, memoria_larga, planes, transcripciones
+from core.permisos import Permisos, PuertaPermisos, SISTEMA
 from core.config import aplicar_aec, load_config
 
 from core.alucinaciones import es_basura
@@ -76,6 +79,8 @@ thinking_sounds_dir = "sounds/thinking_sounds"
 # Leer config.json no tiene efectos. Lo demás (avisos que consultan a Ollama, el micrófono, los tools
 # del usuario y el system prompt) lo hace preparar() al arrancar, no al importar este módulo.
 CURRENT_CONFIG = load_config()
+from core import red
+red.vincular(CURRENT_CONFIG)      # el interruptor de internet de los módulos de red lee ESTE diccionario
 TEXT_MODEL = CURRENT_CONFIG["text_model"]
 # Resúmenes de búsqueda: otro GGUF en su propio llama-server (llm/llamacpp.servidor_resumen), o el de siempre.
 RESUMEN_MODEL = CURRENT_CONFIG["resumen_modelo"] or TEXT_MODEL
@@ -102,10 +107,30 @@ def avisar_si_no_hay_tools(model_name):
         print("=" * 70, flush=True)
 
 
+def avisar_claves_en_config(config):
+    """J09: una credencial escrita en la configuración se avisa al arrancar (solo la RUTA, nunca el valor):
+    debe vivir en el llavero y la configuración llevar `llavero:servicio`. → las rutas sospechosas."""
+    rutas = llavero.sin_claves_en_config(config)
+    for ruta in rutas:
+        print(f"[SEGURIDAD] «{ruta}» parece una credencial en la configuración; guárdala en el llavero "
+              f"(`llavero:servicio`).", flush=True)
+    return rutas
+
+
 def preparar():
     """Arranque: cancelación de eco, avisos de modelos, micrófono, tools y system prompt."""
     global INPUT_DEVICE_NAME, TOOLS, TOOL_FEW_SHOT, SYSTEM_PROMPT
     aplicar_aec(CURRENT_CONFIG)   # antes de abrir cualquier stream de audio
+    fallos.ACTIVO = bool(CURRENT_CONFIG["fallos_registro"])
+    avisar_claves_en_config(CURRENT_CONFIG)
+    try:                                              # J05: sin el modelo de embeddings o si falla, la memoria sigue con FTS5
+        from core import memoria_semantica
+        indice = memoria_semantica.crear(CURRENT_CONFIG)
+        if indice is not None:
+            memoria_larga.usar_semantica(indice)
+            indice.notificar()
+    except Exception as e:
+        print(f"[MEMORIA] Sin búsqueda semántica ({type(e).__name__}).", flush=True)
     if CURRENT_CONFIG["llm_backend"] == "ollama":
         avisar_si_no_hay_tools(TEXT_MODEL)
     INPUT_DEVICE_NAME = resolve_input_device(CURRENT_CONFIG)
@@ -402,7 +427,14 @@ class BotGUI:
         """La misma autorización para atajos, router, modelo y teléfono."""
         nombre = tools.nombre_canonico(tool_name)
         args = args or {}
-        permiso = self.permisos.decidir(nombre, args)
+        # R08: validación de herramienta, argumentos y alcance + permiso en un solo punto
+        permiso, valida = self.permisos.autorizar(nombre, args, tools.get_tools(), tools.nombre_canonico)
+        if permiso == "inválida":
+            print(f"[SEGURIDAD] Rechazada {nombre}: {valida.motivo} ({valida.detalle})", flush=True)
+            accion = self._registrar_accion(nombre, args if isinstance(args, dict) else {}, permiso, "rechazada")
+            self._fallo = True
+            return "INVALID_ACTION"
+        nombre, args = valida.nombre, valida.args
         accion = self._registrar_accion(nombre, args, permiso, "pendiente")
         if permiso in ("denegado", "sin internet"):
             accion["resultado"] = "cancelado"
@@ -420,12 +452,25 @@ class BotGUI:
                                                 "SAY::La tele está apagada", "SAY::La tele no confirmó"))):
                 self._fallo = True
                 accion["resultado"] = "error"
+            if accion["resultado"] != "error" and self.permisos.origen not in ("COLA", "REMOTO"):
+                self._observar_rutina(nombre, args)
             return resultado
         except Exception:
             accion["resultado"] = "error"
             raise
         finally:
             accion["ms"] = round((time.monotonic() - inicio) * 1000)
+
+    def _observar_rutina(self, nombre, args):
+        """J06: una acción tuya repetida a la misma hora en varios días se propone como rutina (al terminar el turno);
+        nada se anota como rutina hasta que lo confirmes."""
+        try:
+            texto = rutinas.proponer_rutina(nombre, args)
+            if texto:
+                self.avisos.avisar(texto)
+        except Exception as exc:
+            print(f"[RUTINAS] No pude observar ({type(exc).__name__}).", flush=True)
+            fallos.registrar_seguro("rutinas", exc)
 
     def _ejecutar(self, nombre, args):
         busca = nombre in ("search_web", "deep_research")
@@ -510,6 +555,7 @@ class BotGUI:
                     self._procesar_disparo(trigger_source, motivo_barge)
         except Exception as e:
             traceback.print_exc()
+            fallos.registrar_seguro("agente.bucle", e)
             self.set_state(BotStates.ERROR, f"Error fatal: {str(e)[:40]}")
 
     def _iniciar_medicion(self, origen):
@@ -747,7 +793,8 @@ class BotGUI:
         try:                                              # G18: monitores y centro de avisos (opt-in)
             from core import centro_avisos
             self.centro_avisos = centro_avisos.crear(cfg, tools.recordatorios._almacen(self), self.avisos.avisar,
-                                                     getattr(self, "voz_disponible", None) or (lambda: True))
+                                                     getattr(self, "voz_disponible", None) or (lambda: True),
+                                                     trabajos=self.trabajos)
             if self.centro_avisos:
                 self.centro_avisos.iniciar()
         except Exception as exc:
@@ -767,13 +814,31 @@ class BotGUI:
     def _iniciar_remoto(self):
         from remoto.servidor import Servidor
         try:
-            self.remoto = Servidor(CURRENT_CONFIG["remoto_puerto"], self.atender_remoto,
-                                   self._transcribir_remoto,
-                                   lambda texto: fast_tts._sintetizar(CURRENT_CONFIG, fast_tts.normalize_for_speech(texto)),
-                                   autorizados=CURRENT_CONFIG["remoto_pares"]).iniciar()
+            servidor = Servidor(CURRENT_CONFIG["remoto_puerto"], self.atender_remoto,
+                                self._transcribir_remoto,
+                                lambda texto: fast_tts._sintetizar(CURRENT_CONFIG, fast_tts.normalize_for_speech(texto)),
+                                autorizados=CURRENT_CONFIG["remoto_pares"])
+            servidor.sincronizacion = sincronizacion.Servidor(CURRENT_CONFIG["sincronizacion_db"], self._crear_desde_celular)
+            self.remoto = servidor.iniciar()
         except Exception as e:
             print(f"[REMOTO] No arrancó: {e}", flush=True)
             self.remoto = None
+
+    def _crear_desde_celular(self, item):
+        """J18: lo que el celular creó sin red llega una sola vez (la sincronización no repite `al_crear`):
+        un pendiente va a la agenda y un encargo a la cola de trabajos. Cambiar o borrar no tiene efecto aquí."""
+        texto = str((item.get("datos") or {}).get("texto") or "").strip()[:500]
+        if not texto:
+            return
+        try:
+            if item["tipo"] == "pendiente":
+                ahora = dt.datetime.now()
+                tools.recordatorios._almacen(self).agregar(recordatorios_fechas.interpretar(texto, ahora), ahora, literal=texto)
+            elif item["tipo"] == "encargo" and self.trabajos is not None:
+                self.trabajos.agregar("encargo", texto)
+        except Exception as exc:
+            print(f"[REMOTO] No pude crear lo sincronizado ({type(exc).__name__}).", flush=True)
+            fallos.registrar_seguro("remoto.sincronizar", exc)
 
     def _transcribir_remoto(self, audio):
         # No consumir ni descartar el stream del micrófono.
@@ -1011,7 +1076,9 @@ class BotGUI:
         tool_name, args = tools.registry.accion_final(tool_name, args, text)
         self.session_memory.append({"role": "user", "content": text})
         with step_timer(f"Tool call ({tool_name})"):
-            resultado = interpretar_resultado(self.execute_action_and_get_result(tool_name, args))
+            crudo = self.execute_action_and_get_result(tool_name, args)
+            self._ultimo_crudo = crudo                      # lo que verifica un paso de plan
+            resultado = interpretar_resultado(crudo)
 
         if resultado.tipo == "confirmar":
             if resultado.valor not in SISTEMA or tools.nombre_canonico(tool_name) != resultado.valor:
@@ -1105,11 +1172,14 @@ class BotGUI:
         manejadores = (
             ("confirmacion", self._turno_confirmacion),   # antes que nada (ni despierta al LLM)
             ("pregunta", self._turno_pregunta),
+            ("deepseek", self._turno_deepseek),           # J10: solo con «consulta esto con DeepSeek» y apagado por defecto
             ("agenda", self._turno_agenda_seguimiento),
+            ("comprension", self._turno_comprension),     # R09: F01–F07 y F14 antes de elegir herramienta
             ("mencion", self._turno_mencion),
             ("historial", self._turno_borrar_memoria),
             ("personalidad", self._turno_personalidad),
             ("aprendizaje", self._turno_aprendizaje),
+            ("plan", self._turno_plan),                   # R10: varias peticiones con pasos, verificación y resumen
             ("atajo", self._turno_atajo),
             ("varios", self._turno_varios),               # solo con "router_tools"
             ("router", self._turno_router),               # solo con "router_tools"
@@ -1117,7 +1187,11 @@ class BotGUI:
         )
         try:
             for ruta, manejar in manejadores:
-                if manejar(text):
+                resultado = manejar(text)
+                if ruta == "comprension" and isinstance(resultado, str):
+                    text = resultado                      # la frase ya corregida o con la referencia resuelta
+                    continue
+                if resultado:
                     if ruta and self.turn_latency:
                         self.turn_latency.set_ruta(ruta)
                     if ruta == "llm":
@@ -1129,6 +1203,7 @@ class BotGUI:
             # resumen de búsqueda fallido por atajo dejaba al agente sordo hasta reiniciar (issue #1).
             self._fallo = True
             traceback.print_exc()
+            fallos.registrar_seguro("agente.turno", e)
             self.thinking_sound_active.clear()
             self.set_state(BotStates.ERROR, f"¡Se colgó el cerebro! ({str(e)[:40]})")
 
@@ -1172,6 +1247,55 @@ class BotGUI:
         self._cerrar_turno()
         return True
 
+    def _turno_deepseek(self, text):
+        """J10/J11/J12: consulta explícita a DeepSeek del turno actual, con vista previa y permiso. Apagado = no envía nada."""
+        pregunta = deepseek.detectar(text)
+        if pregunta is None:
+            return False
+        if not CURRENT_CONFIG.get("internet", True):
+            self._say("Estás en modo sin internet, así que no envié nada.")
+        elif not CURRENT_CONFIG["deepseek_activo"]:
+            self._say("DeepSeek está apagado, así que no envié nada.")
+        elif not pregunta:
+            self._say("Dime qué quieres que le consulte a DeepSeek, en la misma frase.")
+        else:
+            self._consultar_deepseek(pregunta)
+        self._cerrar_turno()
+        return True
+
+    def _consultar_deepseek(self, pregunta):
+        if getattr(self, "_servicio_deepseek", None) is None:
+            self._servicio_deepseek = deepseek.crear(CURRENT_CONFIG)
+        servicio = self._servicio_deepseek
+        try:
+            servicio.verificar_presupuesto(pregunta)
+        except deepseek.LimiteExcedido as exc:
+            self._say(f"No lo envié: {exc}.")
+            return
+        propuesta = servicio.propuesta(pregunta, vence_s=CURRENT_CONFIG["pregunta_ventana_s"] + 10)
+
+        def responder(texto):
+            modo = deepseek.interpretar(texto, bool(propuesta.hallazgos))
+            if modo is None:
+                return False                              # no era una respuesta: el silencio o lo ajeno no envía
+            if modo == "cancelar":
+                return "Listo, no envié nada."
+            if not propuesta.vigente():
+                return "Pasó mucho tiempo, no envié nada. Pídemelo de nuevo."
+            if not CURRENT_CONFIG.get("internet", True):
+                return "Estás en modo sin internet, no envié nada."
+            if self.salida_remota is not None or not self.permisos.verificar():
+                return "No reconocí tu voz en esta respuesta, así que no envié nada."   # otra persona o el celular no autorizan
+            aprobado = propuesta.aprobar(modo)
+            try:
+                respuesta = servicio.enviar(aprobado, aprobado.datos)
+            except deepseek.ErrorRemoto as exc:
+                fallos.registrar_seguro("deepseek", exc)
+                return f"No pude consultar a DeepSeek: {exc}."
+            return f"DeepSeek dice: {respuesta['texto']}"
+        self._say(propuesta.vista_previa())
+        self.preguntar(responder, CURRENT_CONFIG["pregunta_ventana_s"])
+
     def _cerrar_turno(self, msg="Listo"):
         self.wait_for_tts()
         self.set_state(BotStates.IDLE, msg)
@@ -1193,6 +1317,81 @@ class BotGUI:
         self._say(mensaje)
         self._cerrar_turno()
         return True
+
+    def _intencion(self):
+        if getattr(self, "intencion", None) is None:
+            self.intencion = comprension.ContextoIntencion()
+        return self.intencion
+
+    _REF_LISTA = re.compile(r"\b(?:pospon\w*|reprograma\w*|completa\w*|marca\w*|quita\w*|borra\w*|cancela\w*|aplaza\w*)\b")
+
+    def _turno_comprension(self, text):
+        """R09: la capa de comprensión sobre la ruta real. Devuelve True si ya atendió el turno, la frase
+        reescrita (autocorrección, referencia resuelta, seguimiento) o False. Nunca ejecuta una herramienta que
+        no pida una cláusula afirmada; lo negado, citado o ambiguo no llega a un efecto."""
+        ctx = self._intencion()
+        previo = ctx.actual
+        info = ctx.interpretar(text)                                              # F01/F02
+        ultimos = list(tools.recordatorios._estado["ultimos"])
+        nuevo = text
+        corregida = comprension.corregir(nuevo)                                   # F04: solo el dato corregido
+        if corregida.cambios:
+            print(f"[COMPRENSION] Autocorrección: {corregida.cambios}", flush=True)
+            nuevo = corregida.texto
+        plano = comprension.plegar(nuevo)
+        if ultimos and self._REF_LISTA.search(plano):                             # F03: «pospón el segundo»
+            m = comprension._REF_ORDINAL.search(plano) or comprension._REF_ULTIMO.search(plano)
+            if m:
+                ref = comprension.resolver_referencia(nuevo, ultimos)
+                if ref.estado == "ok":
+                    tools.recordatorios._estado["ultimos"] = [ref.elemento]
+                    nuevo = plano[:m.start()] + "eso" + plano[m.end():]
+                    print(f"[COMPRENSION] Referencia → {ref.elemento}", flush=True)
+                elif ref.pregunta:
+                    self._say(ref.pregunta)
+                    self._cerrar_turno()
+                    return True
+        if info["seguimiento"] and info["tema"] == "clima":                       # F02: «¿y mañana?»
+            e = info["entidades"]
+            texto_clima = " ".join(x for x in ("clima", f"en {e['lugar']}" if e.get("lugar") else "", e.get("cuando", "")) if x)
+            if tools.match_shortcut(texto_clima, CURRENT_CONFIG):
+                print(f"[COMPRENSION] Seguimiento: «{texto_clima}»", flush=True)
+                nuevo = texto_clima
+        if nuevo != text:
+            return nuevo
+        permitidas, bloqueadas = comprension.acciones_permitidas(text)            # F05: por cláusula
+        negadas = [c for c, motivo in bloqueadas if motivo in ("negada", "mencion")]
+        if permitidas and negadas and not tools.registry._DICTADO.match(plano):
+            print(f"[COMPRENSION] Hago {permitidas}; no hago {negadas}", flush=True)
+            hecho = False
+            for clausula in permitidas:
+                if self._turno_atajo(clausula) or self._turno_router(clausula):
+                    hecho = True
+                    if self._detener_secuencia():
+                        break
+            return hecho
+        if not permitidas and any(m in ("negada", "mencion") for _, m in bloqueadas) or (
+                not permitidas and comprension.hay_cita(text)):                   # F14: citas y negaciones no actúan
+            print(f"[COMPRENSION] Me abstengo: {bloqueadas}", flush=True)
+            self._router_sin_tool = True
+            return self._turno_llm(text)
+        if (not tools.match_shortcut(text, CURRENT_CONFIG) and len(tools.partir_ordenes(text)) <= 1
+                and not getattr(self, "_router_sin_tool", False)):                # F14: preguntar antes de adivinar
+            hay_referente = bool(previo or ultimos or getattr(self, "contexto_agenda", None)
+                                 or getattr(self, "session_memory", None))
+            try:
+                decision = aclaracion.decidir(text, hay_referente=hay_referente,
+                                              resolver=lambda c: (lambda r: (r[0], r[1]) if r else None)(
+                                                  tools.match_shortcut(c, CURRENT_CONFIG)))
+            except Exception as e:                           # la comprensión nunca debe tumbar el turno
+                print(f"[COMPRENSION] No pude decidir ({e}); sigue el camino normal.", flush=True)
+                return False
+            if decision.accion == "aclarar" and decision.motivo in ("falta un dato esencial", "pronombre sin referente"):
+                print(f"[COMPRENSION] Aclaro: {decision.motivo}", flush=True)
+                self._say(decision.pregunta)
+                self._cerrar_turno()
+                return True
+        return False
 
     def _turno_mencion(self, text):
         if not tools.registry.es_mencion(text):
@@ -1295,6 +1494,96 @@ class BotGUI:
             self.preguntar(responder)
         return True
 
+    _CORRECCION_PLAN = re.compile(r"^(?:no,?\s+)?(?:mejor|en vez de eso|corrige|cambia(?:lo)?|perd[oó]n,?)\s+(?P<resto>.+)$", re.I)
+
+    def _paso_de_plan(self, nombre, args, texto):
+        """Un paso del plan: pasa por el mismo camino que cualquier orden (puerta de R08, habla, cierra)."""
+        self._fallo = False
+        self._ultimo_crudo = None
+        self._handle_tool_result(nombre, args, texto)
+        if self._fallo:                       # el fallo de un paso lo anota el plan; no frena a los independientes
+            self._fallo = False
+            return "INVALID_ACTION"
+        return self._ultimo_crudo
+
+    def _correr_plan(self, ejecucion):
+        """Avanza paso a paso. Entre pasos se mira si hay que parar (cancelación, pregunta o confirmación
+        pendiente, barge-in) y lo que falta queda anotado para corregirlo. → el `Resumen`."""
+        textos = {p.id: p.texto for p in ejecucion.plan.pasos}
+        while not ejecucion.terminado:
+            if self._detener_secuencia():
+                ejecucion.cancelar()
+                break
+            if ejecucion.siguiente() is None:
+                break
+        plan = ejecucion.plan
+        informe = planes.Informe({p.id: p.estado for p in plan.pasos},
+                                 [p.id for p in plan.pasos if p.estado in ("hecho", "fallo")],
+                                 {p.id: (p.resultado or p.estado) for p in plan.pasos if p.estado in ("fallo", "bloqueado")})
+        return planes.resumir(plan, informe)
+
+    def _iniciar_plan(self, plan, sin_resolver, texto):
+        ejecucion = planes.EjecucionPlan(
+            plan, lambda n, a: self._paso_de_plan(n, a, self._texto_de_paso.get((n, repr(sorted(a.items()))), texto)),
+            tools.get_tools(), tools.nombre_canonico, PuertaPermisos())
+        self._texto_de_paso = {(p.herramienta, repr(sorted(p.args.items()))): p.texto for p in plan.pasos}
+        resumen = self._correr_plan(ejecucion)
+        quedan = [p for p in ejecucion.plan.pasos if p.estado in ("cancelado", "bloqueado", "pendiente")]
+        self.plan_pendiente = (ejecucion, time.monotonic()) if quedan and self._cancelada is False else None
+        faltas = [f"No entendí «{c}»." for c in sin_resolver]
+        if resumen.faltaron or resumen.discrepancias or faltas:
+            if resumen.hechos or faltas:
+                self._say(" ".join([resumen.texto if (resumen.faltaron or resumen.discrepancias) else ""] + faltas).strip(),
+                          log_as_assistant=False)
+            elif not self._cancelada:
+                self._say(resumen.texto, log_as_assistant=False)
+            self._cerrar_turno()
+        return True
+
+    def _turno_plan(self, text):
+        """R10 (F08–F11): una frase con dos o más peticiones se convierte en un plan, se ejecuta paso a paso por
+        la puerta única y se resume lo que faltó. Una sola orden sigue por atajo/router; el diagnóstico del
+        equipo se conserva como encargo local. Una corrección («mejor…») cambia solo lo que no se ha hecho."""
+        if not CURRENT_CONFIG["generic_tools_enabled"]:
+            return False
+        pendiente = getattr(self, "plan_pendiente", None)
+        if pendiente and time.monotonic() - pendiente[1] <= 120:
+            m = self._CORRECCION_PLAN.match(text.strip())
+            if m:
+                ejecucion = pendiente[0]
+                nuevo = planes.planear(m["resto"], lambda c: (lambda r: (r[0], r[1]) if r else None)(
+                    tools.match_shortcut(c, CURRENT_CONFIG)), permitir=aclaracion._ES_PASO)
+                if nuevo.pasos:
+                    ejecucion.corregir(nuevo)
+                    self.plan_pendiente = None
+                    print(f"[PLAN] Corregido: {[p.herramienta for p in nuevo.pasos]}", flush=True)
+                    return self._reanudar_plan(ejecucion, text)
+        elif pendiente:
+            self.plan_pendiente = None
+        if tools.registry.es_mencion(text) or comprension.hay_cita(text):
+            return False
+        try:
+            plan = planes.planear(text, lambda c: (lambda r: (r[0], r[1]) if r else None)(
+                tools.match_shortcut(c, CURRENT_CONFIG)), permitir=aclaracion._ES_PASO)
+        except planes.PlanInvalido as e:
+            print(f"[PLAN] Plan inválido ({e}); sigue el camino normal.", flush=True)
+            return False
+        if len(plan.pasos) < 2:
+            return False
+        entera = tools.match_shortcut(text, CURRENT_CONFIG)
+        if entera and {p.herramienta for p in plan.pasos} == {entera[0]}:
+            return False                       # «busca perros y gatos» es UNA búsqueda, no dos
+        print(f"[PLAN] {[(p.id, p.herramienta) for p in plan.pasos]}; sin resolver: {plan.sin_resolver}", flush=True)
+        return self._iniciar_plan(plan, plan.sin_resolver, text)
+
+    def _reanudar_plan(self, ejecucion, texto):
+        self._texto_de_paso = {(p.herramienta, repr(sorted(p.args.items()))): p.texto for p in ejecucion.plan.pasos}
+        resumen = self._correr_plan(ejecucion)
+        if resumen.faltaron or resumen.discrepancias:
+            self._say(resumen.texto, log_as_assistant=False)
+            self._cerrar_turno()
+        return True
+
     def _turno_atajo(self, text):
         """Atajo determinístico ANTES del LLM (los modelos de 1-3B no siempre eligen bien el tool).
         Con "generic_tools_enabled" las frases las trae cada tool (tools.match_shortcut); si no, los
@@ -1336,6 +1625,7 @@ class BotGUI:
             marcar(self, "router_fin")
         except Exception as e:
             print(f"[ROUTER] Falló ({e}); sigue el LLM.", flush=True)
+            fallos.registrar_seguro("router", e)
             return False
         if not nombre:
             return None
@@ -1427,6 +1717,7 @@ class BotGUI:
             recuerdos = memoria_larga.buscar(text, n)
         except Exception as e:
             print(f"[MEMORIA] No pude buscar ({e}).", flush=True)
+            fallos.registrar_seguro("memoria.buscar", e)
             return text
         if recuerdos:
             print(f"[MEMORIA] Al caso: {recuerdos}", flush=True)

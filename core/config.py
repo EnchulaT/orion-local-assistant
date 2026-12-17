@@ -171,6 +171,17 @@ DEFAULT_CONFIG = {
     "guardar_turnos_dir": "",
     # Segundos para contestar una pregunta de BMO sin wake word (context.preguntar).
     "pregunta_ventana_s": 20,
+    # J08–J12: consulta explícita a DeepSeek. APAGADO por defecto; solo «consulta esto con DeepSeek, …». La clave va en
+    # el llavero («llavero:deepseek»), nunca aquí. Se envía una sola pregunta, jamás historial ni audio.
+    "deepseek_activo": False,
+    "deepseek_clave": "llavero:deepseek",
+    "deepseek_modelo": "deepseek-flash",
+    "deepseek_timeout_s": 20,
+    "deepseek_max_consultas_dia": 10,
+    "deepseek_max_tokens_dia": 20000,
+    "deepseek_max_tokens_consulta": 1500,
+    "deepseek_max_tokens_respuesta": 400,
+    "deepseek_uso": "deepseek_uso.json",
     # Recordatorios (tools/recordatorios.py): se guardan en recordatorios_archivo (fuera de git) y se
     # dicen cuando toca si estás frente al computador (core/presencia.py: mouse o ventana activa en
     # los últimos presencia_ausente_min minutos); si no, esperan a que vuelvas. resumen_del_dia: la
@@ -313,7 +324,20 @@ DEFAULT_CONFIG = {
     # Con True, el LLM reescribe el dato en tercera persona (más lento y Bonsai 2B lo hace mal); con
     # False se guarda tu frase tal cual.
     "memoria_auto_llm": False,
+    # J19: cuenta los fallos del agente (texto depurado, en fallos.db local) para proponer mejoras revisables.
+    "fallos_registro": True,
+    # J18: base de la sincronización con el celular (id + versión; sin conversaciones ni audios).
+    "sincronizacion_db": "sincronizacion.db",
+    # J14: permite capturar la pantalla, una sola vez y solo cuando se pide («qué dice la pantalla»). Cada uso además
+    # pide permiso. Apagado: solo se lee el título de la ventana activa.
+    "captura_permitida": False,
     "memoria_buscar_n": 3,
+    # J05: búsqueda por significado con EmbeddingGemma (llama-server de embeddings en llamacpp_puerto + 7, ~110 MiB, se
+    # apaga tras `inactivo_s`). Sin el archivo o si falla, la memoria sigue con FTS5. Medición: benchmarks/results/recuperacion_j05.md.
+    "memoria_semantica": True,
+    "memoria_semantica_modelo": "models/embeddings/embeddinggemma-300M-Q8_0.gguf",
+    "memoria_semantica_umbral": 0.28,
+    "memoria_semantica_inactivo_s": 300,
     # Guarda los ~2 s de audio de cada activación en esta carpeta (ignorada
     # por git). Las falsas se mueven a benchmarks/wakeword/falsas/ y se
     # reentrena: así aprende de sus errores. "" = no guardar.

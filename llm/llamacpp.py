@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import secrets
+import signal
 import socket
 import subprocess
 import threading
@@ -215,7 +216,25 @@ class Servidor:
                     raise RuntimeError(f"llama-server no respondió en {espera_s} s")
                 time.sleep(0.1)
 
+    def congelar(self):
+        """R07: detiene el servidor al instante (SIGSTOP) sin perder lo que lleva: no gasta CPU y conserva su RAM."""
+        return self._señal(signal.SIGSTOP)
+
+    def descongelar(self):
+        return self._señal(signal.SIGCONT)
+
+    def _señal(self, señal):
+        proceso = self.proceso          # sin `_candado`: `arrancar` lo tiene tomado cuando llama a `detener`
+        if proceso is None or proceso.poll() is not None:
+            return False
+        try:
+            os.kill(proceso.pid, señal)
+        except ProcessLookupError:
+            return False
+        return True
+
     def detener(self):
+        self.descongelar()          # un proceso detenido no atiende SIGTERM hasta que lo despiertan
         if self.proceso is not None and self.proceso.poll() is None:
             self.proceso.terminate()
             try:

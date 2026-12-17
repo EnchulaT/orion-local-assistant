@@ -150,10 +150,15 @@ _VOCATIVO = re.compile(r"^\W*(?:(?:oye|hey|ori[oó]n|oriel|bmo|bimo|vimo|por\s+f
 _DICTADO = re.compile(r"^(?:recuerda(?:me|nos)?|acuerdate de que|anota(?:me)?|apunta(?:me)?"
                        r"|no me dejes olvidar|encargate de|(?:crea|pon|agrega)(?:me)? un recordatorio"
                        r"|(?:abre|abrir) (?:youtube|spotify) y (?:pon(?:me)?|reproduce))\b")
-_MENCION = re.compile(r"^(?:no(?! me dejes olvidar| puedo entrar a (?:jelly|yeli)\s*fin\b)|nunca|tampoco"
+_MENCION = re.compile(r"^(?:no(?! me dejes olvidar| me (?:hables|molestes|interrumpas|avises)\b| puedo entrar a (?:jelly|yeli)\s*fin\b)|nunca|tampoco"
                       r"|(?:si|cuando) (?:yo )?(?:te )?(?:digo|diga|dijera)"
                       r"|(?:que (?:pasa|significa|harias) si|que significa|como se dice|como se escribe)"
-                      r"|(?:el (?:correo|mensaje|video)|la (?:pagina|tele|cancion)) dice|repite|traduce)\b")
+                      r"|(?:el (?:correo|mensaje|video)|la (?:pagina|tele|cancion)) dice|repite|traduce"
+                      # R08: citas y relatos («dijiste apaga…», «dile que reinicie…», «cómo se apaga…», «ayer apagué…»)
+                      r"|(?:(?:tu|usted|ella|el|alguien) )?(?:te |le |me |les |nos )?(?:dijiste|dijo|dije|dijeron|decias|escribiste|escribi|lei|escuche)"
+                      r"|(?:dile|diles|dime que|cuentale|avisale) (?:a \w+ )?que"
+                      r"|(?:como|donde|cuando|por que|para que) (?:se|puedo|debo|deberia|podria)"
+                      r"|(?:ayer|anoche|antier|la semana pasada|el mes pasado) )\b")
 
 
 def sin_vocativo(text):

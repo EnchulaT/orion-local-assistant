@@ -1,5 +1,7 @@
-"""Proceso hijo de `core/aislamiento.py`: carga un archivo de herramienta y llama a sus funciones con entradas
-sintéticas, con red, procesos y escritura fuera del directorio temporal bloqueados. No se importa desde el agente."""
+"""Proceso hijo de `core/aislamiento.py`. Corre DENTRO de bubblewrap (la barrera real es el sistema operativo: sin
+red, sin el HOME ni los secretos, sistema de archivos reducido). Los bloqueos de Python de abajo son una segunda
+capa que da mensajes claros. Carga un archivo de herramienta y llama a sus funciones con entradas sintéticas; el
+resultado va a un archivo aparte, no a stdout, para que la herramienta no pueda falsearlo ni inundar la salida."""
 import builtins
 import importlib.util
 import io
@@ -10,7 +12,7 @@ import socket
 import subprocess
 import sys
 
-ARCHIVO, ENTRADAS, RAIZ, TMP, MEM_MB, CPU_S = sys.argv[1], json.loads(sys.argv[2]), sys.argv[3], sys.argv[4], int(sys.argv[5]), int(sys.argv[6])
+ARCHIVO, ENTRADAS, RAIZ, TMP, MEM_MB, CPU_S, SALIDA = sys.argv[1], json.loads(sys.argv[2]), sys.argv[3], sys.argv[4], int(sys.argv[5]), int(sys.argv[6]), sys.argv[7]
 
 
 class Bloqueado(RuntimeError):
@@ -41,13 +43,19 @@ def _abrir(f, modo="r", *a, **k):
     return _open(f, modo, *a, **k)
 
 
+def _escribir(datos):
+    with _open(SALIDA, "w") as f:
+        f.write(json.dumps(datos))
+
+
 sys.path.insert(0, RAIZ)
+sys.stdout = sys.stderr = open(os.devnull, "w")           # lo que imprima la herramienta se descarta
 spec = importlib.util.spec_from_file_location("herramienta_aislada", ARCHIVO)
 modulo = importlib.util.module_from_spec(spec)
 try:
-    spec.loader.exec_module(modulo)            # el import corre SIN bloqueos de red para no romper dependencias;
-except BaseException as exc:                   # lo que se bloquea es lo que ocurre al LLAMAR a la herramienta
-    print(json.dumps([{"ok": False, "error": f"import: {type(exc).__name__}: {exc}"}]))
+    spec.loader.exec_module(modulo)            # el import YA corre dentro de bubblewrap (sin red ni HOME);
+except BaseException as exc:                   # aquí abajo, los bloqueos de Python son una segunda capa
+    _escribir([{"ok": False, "error": f"import: {type(exc).__name__}: {str(exc)[:200]}"}])
     sys.exit(0)
 
 builtins.open = io.open = _abrir
@@ -69,4 +77,4 @@ for e in ENTRADAS:
         salida.append({"ok": False, "error": "MemoryError: se pasó del límite de memoria"})
     except BaseException as exc:
         salida.append({"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:200]}"})
-print(json.dumps(salida))
+_escribir(salida)

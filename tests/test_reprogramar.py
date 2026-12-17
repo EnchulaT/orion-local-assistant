@@ -67,6 +67,7 @@ def test_sin_fecha_pregunta_cuando(tmp_path):
     m.crear("recuérdame llamar a Juan en 1 hora")
     m.suspender(2)
     m.vigilante().revisar()
+    m.dichos[0].al_sonar(True)
     assert "cuándo" in rec.handle_reprogramar({"texto": "pásalo"}, _ctx(m), ahora=m.ahora).lower()
 
 

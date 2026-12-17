@@ -121,7 +121,7 @@ class ColaTTS:
                 if lista is not None:
                     _soltar(lista[1])
                 # Cortado por la usuaria: estaba ahí y lo calló; si no hubo audio, no se entregó.
-                recibo(al_sonar, self.ctx.interrupted.is_set())
+                recibo(al_sonar, "cortado" if self.ctx.interrupted.is_set() else False)
                 self._terminar_una()
                 continue
             while not self._fin.is_set():
@@ -131,7 +131,7 @@ class ColaTTS:
                 except queue.Full:
                     if self.ctx.interrupted.is_set():
                         _soltar(lista[1])
-                        recibo(al_sonar, True)
+                        recibo(al_sonar, "cortado")
                         self._terminar_una()
                         break
 
@@ -149,7 +149,7 @@ class ColaTTS:
             sono = False
             try:
                 if self.ctx.interrupted.is_set():
-                    sono = True
+                    sono = "cortado"
                     _soltar(audio)
                     continue
                 esperar_ack = getattr(self.ctx, "_ack_thread", None)
@@ -166,6 +166,8 @@ class ColaTTS:
                 if not self._escribir(stream, audio):
                     self._cerrar(stream, drenar=False)   # interrumpido: cortar ya
                     stream = None
+                    sono = "cortado"
+                    continue
                 elif self._es_la_ultima():
                     self._cerrar(stream, drenar=True)    # espera a que suene el final
                     stream = None

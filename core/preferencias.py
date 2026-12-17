@@ -20,7 +20,7 @@ FRANJAS = (("madrugada", 0, 6), ("mañana", 6, 12), ("tarde", 12, 19), ("noche",
 
 
 def _con(ruta):
-    con = sqlite3.connect(str(ruta), timeout=5)
+    con = sqlite3.connect(str(ruta or ARCHIVO), timeout=5)
     con.execute("CREATE TABLE IF NOT EXISTS preferencias (id INTEGER PRIMARY KEY, clave TEXT NOT NULL, valor TEXT NOT NULL, "
                 "estado TEXT NOT NULL, evidencia TEXT, creada REAL NOT NULL, resuelta REAL, UNIQUE(clave, valor))")
     con.execute("CREATE TABLE IF NOT EXISTS observaciones (accion TEXT NOT NULL, franja TEXT NOT NULL, dia TEXT NOT NULL, "
@@ -37,7 +37,7 @@ def _todas(con, where="", args=()):
                                           + where + " ORDER BY id", args)]
 
 
-def proponer(clave, valor, evidencia="", ruta=ARCHIVO, ahora=None):
+def proponer(clave, valor, evidencia="", ruta=None, ahora=None):
     """Registra una propuesta. → la preferencia. Si ya fue rechazada no revive; si contradice a una confirmada
     de la misma clave queda «en_conflicto» (hay que preguntar); si ya existe, la devuelve tal cual."""
     ahora = time.time() if ahora is None else ahora
@@ -53,7 +53,7 @@ def proponer(clave, valor, evidencia="", ruta=ARCHIVO, ahora=None):
         return _todas(con, "WHERE clave = ? AND valor = ?", (clave, valor))[0]
 
 
-def confirmar(ident, ruta=ARCHIVO, ahora=None):
+def confirmar(ident, ruta=None, ahora=None):
     """El usuario dijo que sí. Si había otra confirmada de la misma clave (contradicción) deja de serlo:
     queda «rechazada» y la nueva manda."""
     ahora = time.time() if ahora is None else ahora
@@ -67,7 +67,7 @@ def confirmar(ident, ruta=ARCHIVO, ahora=None):
         return _todas(con, "WHERE id = ?", (ident,))[0]
 
 
-def rechazar(ident, ruta=ARCHIVO, ahora=None):
+def rechazar(ident, ruta=None, ahora=None):
     ahora = time.time() if ahora is None else ahora
     with _con(ruta) as con:
         if not _todas(con, "WHERE id = ?", (ident,)):
@@ -76,7 +76,7 @@ def rechazar(ident, ruta=ARCHIVO, ahora=None):
         return _todas(con, "WHERE id = ?", (ident,))[0]
 
 
-def corregir(ident, valor_nuevo, ruta=ARCHIVO, ahora=None):
+def corregir(ident, valor_nuevo, ruta=None, ahora=None):
     """El usuario corrige el valor: la anterior se descarta y el valor nuevo nace CONFIRMADO (lo dijo él)."""
     ahora = time.time() if ahora is None else ahora
     with _con(ruta) as con:
@@ -92,13 +92,13 @@ def corregir(ident, valor_nuevo, ruta=ARCHIVO, ahora=None):
         return _todas(con, "WHERE clave = ? AND valor = ?", (p["clave"], valor_nuevo.strip()))[0]
 
 
-def vigentes(ruta=ARCHIVO):
+def vigentes(ruta=None):
     """{clave: valor} de lo CONFIRMADO. Las propuestas no cuentan."""
     with _con(ruta) as con:
         return {p["clave"]: p["valor"] for p in _todas(con, "WHERE estado = 'confirmada'")}
 
 
-def pendientes(ruta=ARCHIVO):
+def pendientes(ruta=None):
     """Lo que hay que preguntarle al usuario (propuestas y conflictos)."""
     with _con(ruta) as con:
         return _todas(con, "WHERE estado IN ('propuesta', 'en_conflicto')")
@@ -108,7 +108,7 @@ def franja(hora):
     return next(n for n, a, b in FRANJAS if a <= hora < b)
 
 
-def observar(accion, ahora=None, ruta=ARCHIVO, min_dias=3):
+def observar(accion, ahora=None, ruta=None, min_dias=3):
     """Anota que `accion` ocurrió ahora. Si ya pasó en `min_dias` días distintos en la misma franja y no se había
     propuesto, propone la rutina (clave «rutina:<accion>», valor «<franja>»). → la propuesta nueva o None."""
     d = datetime.fromtimestamp(time.time() if ahora is None else ahora)

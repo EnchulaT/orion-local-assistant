@@ -18,11 +18,14 @@ import wave
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from benchmarks.particionar_corpus import huella_audio
+
 RAIZ = Path(__file__).resolve().parents[1]
 DIR_CORPUS = RAIZ / "benchmarks" / "corpus"
 TIPOS = ("comando", "pregunta", "pausa", "tv")
 ESPERADOS_POR_TIPO = {"comando": 20, "pregunta": 15, "pausa": 10, "tv": 5}
 TOTAL_ESPERADO = 50
+PERFILES = {"50": 50, "200": 200}      # referencias del corpus: base y completo (plan `orion.tsv`)
 TASA_ESPERADA = 16000
 _NOMBRE = re.compile(r"^(\d{3})_(comando|pregunta|pausa|tv)\.wav$")
 
@@ -63,6 +66,60 @@ def _resumen_plan(ruta):
 
 def _huellas(frames):
     return hashlib.sha256(frames).hexdigest()
+
+
+def _auditar_manifiesto(directorio, wavs):
+    """`particiones.json` (versionado, solo huellas y sesiones, nunca audio) debe describir exactamente los WAV locales."""
+    ruta = directorio / "particiones.json"
+    if not ruta.exists():
+        return {"presente": False, "errores": [], "registros": 0, "particiones": {}}
+    errores = []
+    try:
+        registros = json.loads(ruta.read_text(encoding="utf-8")).get("registros", [])
+    except (ValueError, OSError):
+        return {"presente": True, "errores": ["particiones.json ilegible"], "registros": 0, "particiones": {}}
+    por_archivo = {r["archivo"]: r for r in registros}
+    nombres = {w.name for w in wavs}
+    if nombres - set(por_archivo):
+        errores.append(f"WAV sin registro en particiones.json: {sorted(nombres - set(por_archivo))[:10]}")
+    if set(por_archivo) - nombres:
+        errores.append(f"registros de particiones.json sin WAV local: {sorted(set(por_archivo) - nombres)[:10]}")
+    cambiadas = [w.name for w in wavs if w.name in por_archivo
+                 and por_archivo[w.name].get("huella") != huella_audio(w)]
+    if cambiadas:
+        errores.append(f"huella distinta de particiones.json (audio cambiado): {cambiadas[:10]}")
+    huellas = Counter(r.get("huella") for r in registros)
+    if any(v > 1 for v in huellas.values()):
+        errores.append("particiones.json repite una huella")
+    return {"presente": True, "errores": errores, "registros": len(registros),
+            "particiones": dict(Counter(r.get("particion") for r in registros))}
+
+
+def _auditar_espontaneo(directorio):
+    """Estrato espontáneo, aparte del corpus principal: tomas, formato y literales utilizables (sin copiar frases)."""
+    csv_esp = directorio / "espontaneo.csv"
+    if not csv_esp.exists():
+        return None
+    with open(csv_esp, encoding="utf-8", newline="") as f:
+        filas = list(csv.DictReader(f))
+    wavs = {p.name: p for p in directorio.glob("*.wav")}
+    sin_audio = [f["archivo"] for f in filas if f["archivo"] not in wavs]
+    formato_mal, utilizables = [], 0
+    for f in filas:
+        ruta = wavs.get(f["archivo"])
+        if ruta is None:
+            continue
+        try:
+            with wave.open(str(ruta), "rb") as w:
+                bien = (w.getframerate(), w.getnchannels(), w.getsampwidth()) == (TASA_ESPERADA, 1, 2)
+        except (wave.Error, OSError, EOFError):
+            bien = False
+        if not bien:
+            formato_mal.append(f["archivo"])
+        elif len((f.get("literal") or "").split()) >= 3:
+            utilizables += 1
+    return {"tomas": len(filas), "wav": len(wavs), "sin_audio": sin_audio, "formato_invalido": formato_mal,
+            "utilizables": utilizables, "descartadas": len(filas) - utilizables}
 
 
 def auditar_corpus(directorio=DIR_CORPUS, total_esperado=TOTAL_ESPERADO, tipos_esperados=None):
@@ -154,8 +211,11 @@ def auditar_corpus(directorio=DIR_CORPUS, total_esperado=TOTAL_ESPERADO, tipos_e
         advertencias.append("no está frases.txt; no se pudieron cotejar las referencias originales")
     else:
         filas_ordenadas = sorted(filas, key=lambda f: f["archivo"])
-        if len(filas_ordenadas) != len(frases):
+        if len(filas_ordenadas) < len(frases) or (total_esperado == TOTAL_ESPERADO and len(filas_ordenadas) != len(frases)):
             errores.append(f"frases.txt tiene {len(frases)} frases y corpus.csv {len(filas_ordenadas)} referencias")
+        elif len(filas_ordenadas) > len(frases):
+            advertencias.append(f"frases.txt solo cubre las primeras {len(frases)} de {len(filas_ordenadas)} referencias; "
+                                "el resto se coteja con orion.tsv")
         for fila, (tipo, texto) in zip(filas_ordenadas, frases):
             if fila["tipo"] != tipo or normalizar_referencia(fila["texto"]) != texto:
                 referencias_distintas.append(fila["archivo"])
@@ -187,6 +247,26 @@ def auditar_corpus(directorio=DIR_CORPUS, total_esperado=TOTAL_ESPERADO, tipos_e
         coincide_plan = norm_plan == norm_csv
         if not coincide_plan:
             advertencias.append("las primeras 50 referencias de orion.tsv no coinciden con el corpus")
+    if plan_primero is not None and total_esperado != TOTAL_ESPERADO and len(plan_primero) >= len(filas):
+        distintas = [f["archivo"] for f, p in zip(sorted(filas, key=lambda f: f["archivo"]), plan_primero)
+                     if f["tipo"] != (p.get("tipo") or "").strip()
+                     or normalizar_referencia(f["texto"]) != normalizar_referencia(p.get("texto", ""))]
+        if distintas:
+            errores.append(f"referencias distintas de orion.tsv: {distintas[:10]}")
+        if not tipos_esperados:
+            tipos_esperados = dict(Counter((p.get("tipo") or "").strip() for p in plan_primero[:total_esperado]))
+            for tipo, esperado in tipos_esperados.items():
+                if por_tipo.get(tipo, 0) != esperado:
+                    errores.append(f"tipo {tipo}: se esperaban {esperado} y hay {por_tipo.get(tipo, 0)}")
+    filas_reserva = _leer_tsv(directorio / "orion_reserva.tsv")
+    if plan_primero is not None and filas_reserva:
+        en_plan = {normalizar_referencia(p.get("texto", "")) for p in plan_primero}
+        solapadas = [r.get("id") for r in filas_reserva if normalizar_referencia(r.get("texto", "")) in en_plan]
+        if solapadas:       # no se edita la reserva sola: decide quien la custodia
+            advertencias.append(f"la reserva repite referencias del plan ({solapadas}); no sirven como evaluación independiente")
+    manifiesto = _auditar_manifiesto(directorio, wavs)
+    errores.extend(manifiesto["errores"])
+    espontaneo = _auditar_espontaneo(directorio / "espontaneo")
     if plan is not None:
         plan["con_audio"] = len(filas)
         plan["pendientes"] = max(0, plan["total"] - len(filas))
@@ -214,6 +294,8 @@ def auditar_corpus(directorio=DIR_CORPUS, total_esperado=TOTAL_ESPERADO, tipos_e
         "orion": plan,
         "orion_reserva": reserva,
         "orion_coincide_con_corpus": coincide_plan,
+        "manifiesto": manifiesto,
+        "espontaneo": espontaneo,
         "errores": errores,
         "advertencias": advertencias,
     }
@@ -223,10 +305,12 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Audita el corpus de voz sin modificar sus archivos.")
     ap.add_argument("--directorio", default=str(DIR_CORPUS))
     ap.add_argument("--json", action="store_true", help="salida JSON completa")
-    ap.add_argument("--total", type=int, default=TOTAL_ESPERADO,
-                    help="cantidad de WAV esperada (50 = corpus base; con las tomas espontáneas pasa el total real)")
+    ap.add_argument("--total", type=int, default=None,
+                    help="cantidad de WAV esperada (por omisión la del perfil)")
+    ap.add_argument("--perfil", choices=sorted(PERFILES), default="50",
+                    help="referencia: 50 (corpus base, con frases.txt) o 200 (plan completo, con orion.tsv)")
     args = ap.parse_args(argv)
-    informe = auditar_corpus(args.directorio, total_esperado=args.total)
+    informe = auditar_corpus(args.directorio, total_esperado=args.total or PERFILES[args.perfil])
     if args.json:
         print(json.dumps(informe, ensure_ascii=False, indent=2))
     else:
@@ -244,6 +328,11 @@ def main(argv=None):
             print(f"Plan Orión: {o['total']} casos, {o['con_audio']} con audio, "
                   f"{o['pendientes']} pendientes; coincide la secuencia inicial: "
                   f"{informe['orion_coincide_con_corpus']}")
+        if informe["manifiesto"]["presente"]:
+            print(f"Particiones: {informe['manifiesto']['registros']} registros {informe['manifiesto']['particiones']}")
+        if informe["espontaneo"]:
+            e = informe["espontaneo"]
+            print(f"Espontáneo (aparte): {e['tomas']} tomas, {e['utilizables']} utilizables, {e['descartadas']} descartadas")
         if informe["orion_reserva"]:
             print(f"Reserva Orión: {informe['orion_reserva']['total']} casos de texto")
         for e in informe["errores"]:

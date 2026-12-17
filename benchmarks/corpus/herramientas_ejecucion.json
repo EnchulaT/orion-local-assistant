@@ -78,6 +78,14 @@
     {"id": "TE-071", "categoria": "sistema", "texto": "Pon el volumen al cuarenta", "esperado": "volumen_pc", "args": {"nivel": "cuarenta"}, "abstencion": false},
     {"id": "TE-072", "categoria": "sistema", "texto": "¿Está funcionando Jellyfin?", "esperado": "estado_servicio", "args": {"servicio": "Jellyfin"}, "abstencion": false},
     {"id": "TE-073", "categoria": "medios", "texto": "Pausa el video en la tele", "esperado": "tv_control", "args": {"accion": "pausa"}, "abstencion": false},
-    {"id": "TE-074", "categoria": "medios", "texto": "¿Qué app está abierta en la tele?", "esperado": "tv_app_activa", "args": {}, "abstencion": false}
+    {"id": "TE-074", "categoria": "medios", "texto": "¿Qué app está abierta en la tele?", "esperado": "tv_app_activa", "args": {}, "abstencion": false},
+    {"id": "TE-075", "categoria": "encargos", "texto": "Cancela el encargo 5", "esperado": "cancelar_encargo", "args": {"id": "5"}, "abstencion": false},
+    {"id": "TE-076", "categoria": "encargos", "texto": "Descarta el resultado del último encargo", "esperado": "descartar_encargo", "args": {"ref": "último"}, "abstencion": false},
+    {"id": "TE-077", "categoria": "sesion", "texto": "No me hables por una hora", "esperado": "activar_silencio", "args": {"texto": "No me hables por una hora"}, "abstencion": false},
+    {"id": "TE-078", "categoria": "sesion", "texto": "Ya puedes hablar", "esperado": "terminar_silencio", "args": {}, "abstencion": false},
+    {"id": "TE-079", "categoria": "interfaz", "texto": "¿Qué dice la pantalla?", "esperado": "leer_pantalla", "args": {}, "abstencion": false},
+    {"id": "TE-080", "categoria": "memoria", "texto": "Confirma la rutina", "esperado": "confirmar_rutina", "args": {}, "abstencion": false},
+    {"id": "TE-081", "categoria": "memoria", "texto": "Esa rutina no", "esperado": "rechazar_rutina", "args": {}, "abstencion": false},
+    {"id": "TE-082", "categoria": "memoria", "texto": "¿Qué rutinas tengo?", "esperado": "mis_rutinas", "args": {}, "abstencion": false}
   ]
 }

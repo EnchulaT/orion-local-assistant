@@ -83,3 +83,64 @@ def test_cli_acepta_un_total_esperado_distinto(tmp_path, capsys):
     from benchmarks import auditar_corpus as ac
     assert ac.main(["--directorio", str(tmp_path), "--total", "0"]) in (0, 1)
     assert "WAV: 0" in capsys.readouterr().out
+
+
+def _plan_de_dos(tmp_path):
+    (tmp_path / "orion.tsv").write_text("id\ttipo\tesperado\ttexto\n001\tcomando\tx\tabre spotify\n002\tpausa\ty\tpon… algo\n",
+                                        encoding="utf-8")
+
+
+def test_perfil_completo_se_coteja_con_el_plan_y_no_con_frases(tmp_path):
+    _base(tmp_path, frases="comando|abre spotify\n")          # frases.txt solo cubre la primera
+    _plan_de_dos(tmp_path)
+    informe = auditar_corpus(tmp_path, total_esperado=2)
+    assert informe["ok"], informe["errores"]
+    assert any("solo cubre" in a for a in informe["advertencias"])
+    assert informe["por_tipo"] == {"comando": 1, "pausa": 1}
+
+
+def test_perfil_completo_detecta_referencia_distinta_del_plan(tmp_path):
+    _base(tmp_path)
+    (tmp_path / "orion.tsv").write_text("id\ttipo\tesperado\ttexto\n001\tcomando\tx\tabre youtube\n002\tpausa\ty\tpon… algo\n",
+                                        encoding="utf-8")
+    informe = auditar_corpus(tmp_path, total_esperado=2)
+    assert any("distintas de orion.tsv" in e for e in informe["errores"])
+
+
+def test_manifiesto_debe_describir_los_wav_y_sus_huellas(tmp_path):
+    import json
+    from benchmarks.particionar_corpus import huella_audio
+    _base(tmp_path)
+    ok = [{"archivo": n, "sesion": "s", "huella": huella_audio(tmp_path / n), "particion": "entrenamiento"}
+          for n in ("001_comando.wav", "002_pausa.wav")]
+    ruta = tmp_path / "particiones.json"
+    ruta.write_text(json.dumps({"registros": ok}), encoding="utf-8")
+    assert auditar_corpus(tmp_path, total_esperado=2)["manifiesto"]["errores"] == []
+    ok[0]["huella"] = "sha256:otra"
+    ruta.write_text(json.dumps({"registros": ok[:1]}), encoding="utf-8")
+    errores = auditar_corpus(tmp_path, total_esperado=2)["manifiesto"]["errores"]
+    assert any("sin registro" in e for e in errores) and any("audio cambiado" in e for e in errores)
+
+
+def test_estrato_espontaneo_se_cuenta_aparte(tmp_path):
+    _base(tmp_path)
+    esp = tmp_path / "espontaneo"
+    esp.mkdir()
+    _wav(esp / "esp_001.wav")
+    _wav(esp / "esp_002.wav")
+    (esp / "espontaneo.csv").write_text("archivo,tema,literal,normalizado,sesion\n"
+                                        "esp_001.wav,t,r,r,s\nesp_002.wav,t,abre youtube y busca algo,x,s\n"
+                                        "esp_003.wav,t,hola que tal,x,s\n", encoding="utf-8")
+    e = auditar_corpus(tmp_path, total_esperado=2)["espontaneo"]
+    assert e == {"tomas": 3, "wav": 2, "sin_audio": ["esp_003.wav"], "formato_invalido": [],
+                 "utilizables": 1, "descartadas": 2}
+
+
+def test_reserva_que_repite_el_plan_se_advierte_sin_tocarla(tmp_path):
+    _base(tmp_path)
+    _plan_de_dos(tmp_path)
+    reserva = "id\ttipo\tesperado\ttexto\nR01\tcomando\tx\tabre spotify\nR02\tcomando\tx\tfrase nueva\n"
+    (tmp_path / "orion_reserva.tsv").write_text(reserva, encoding="utf-8")
+    informe = auditar_corpus(tmp_path, total_esperado=2)
+    assert any("reserva repite" in a and "R01" in a and "R02" not in a for a in informe["advertencias"])
+    assert (tmp_path / "orion_reserva.tsv").read_text(encoding="utf-8") == reserva

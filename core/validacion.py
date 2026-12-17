@@ -5,8 +5,11 @@ Comprueba, en este orden y SIN ejecutar nada: (1) que la herramienta exista en e
 enumeraciones) y (3) que, si la acción exige autorización explícita, exista una concesión vigente
 (los permisos caducan y los de un solo uso se consumen al ejecutar).
 """
+import re
 import time
 from dataclasses import dataclass, field
+
+MAX_TEXTO = 1000          # R08: alcance de cualquier argumento de texto (un prompt inyectado no cabe de contrabando)
 
 # Acciones que no se ejecutan sin una concesión explícita del usuario (confirmación en pantalla o voz).
 REQUIEREN_PERMISO = frozenset({"system_shutdown", "system_reboot", "system_suspend", "reiniciar_jellyfin",
@@ -65,6 +68,24 @@ def _tipo_ok(tipo, valor):
     return True
 
 
+def coaccionar(esquema, args):
+    """R08: los atajos (regex) entregan números como texto («20»); se convierten SOLO si el esquema pide un número
+    y el texto es exactamente un número. Cualquier otra cosa se deja como vino y la rechaza `validar_argumentos`."""
+    props = esquema.get("parameters", {}).get("properties", {})
+    salida = dict(args)
+    for k, v in args.items():
+        tipo = (props.get(k) or {}).get("type")
+        if isinstance(v, str):
+            t = v.strip()
+            if tipo == "integer" and re.fullmatch(r"[+-]?\d+", t):
+                salida[k] = int(t)
+            elif tipo == "number" and re.fullmatch(r"[+-]?\d+(?:[.,]\d+)?", t):
+                salida[k] = float(t.replace(",", "."))
+        elif tipo == "integer" and isinstance(v, float) and v.is_integer():
+            salida[k] = int(v)
+    return salida
+
+
 def validar_argumentos(esquema, args):
     """→ '' si están bien, o el motivo."""
     params = esquema.get("parameters", {})
@@ -81,6 +102,14 @@ def validar_argumentos(esquema, args):
             return f"{k} debe ser {t}"
         if "enum" in props[k] and v not in props[k]["enum"]:
             return f"{k} debe ser uno de {props[k]['enum']}"
+        # alcance: acotado por el esquema o, en los textos, por MAX_TEXTO y sin caracteres nulos
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            if "minimum" in props[k] and v < props[k]["minimum"]:
+                return f"{k} debe ser al menos {props[k]['minimum']}"
+            if "maximum" in props[k] and v > props[k]["maximum"]:
+                return f"{k} debe ser como mucho {props[k]['maximum']}"
+        if isinstance(v, str) and (len(v) > props[k].get("maxLength", MAX_TEXTO) or "\x00" in v):
+            return f"{k} es demasiado largo o no es texto"
     return ""
 
 
@@ -93,6 +122,7 @@ def validar_llamada(nombre, args, esquemas, nombre_canonico=lambda n: (n or "").
         return Validacion(False, "herramienta_inexistente", f"No existe la herramienta «{nombre}».", canon)
     if not isinstance(args, dict):
         return Validacion(False, "argumentos", "Los argumentos deben ser un objeto.", canon)
+    args = coaccionar(catalogo[canon], args)
     error = validar_argumentos(catalogo[canon], args)
     if error:
         return Validacion(False, "argumentos", error, canon, args)

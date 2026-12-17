@@ -14,5 +14,8 @@ from tools import tool
     frases=["abre univalle", "abre la página de la univalle"],
 )
 def abrir_univalle():
+    from core import red
+    if not red.hay_internet():
+        return red.MENSAJE
     webbrowser.open("https://campusvirtual.univalle.edu.co/moodle/login/index.php?loginredirect=1")
     return "Listo, abrí la página del campus de Univalle."

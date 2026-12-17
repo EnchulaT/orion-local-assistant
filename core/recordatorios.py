@@ -280,6 +280,19 @@ def _mes_siguiente(año, mes):
     return (año + 1, 1) if mes == 12 else (año, mes + 1)
 
 
+def repetir_de(repite):
+    """R06: la serie como texto canónico para el esquema de la revisión con modelo: «» (no se repite),
+    «diaria», «semanal» (el día sale de `cuando`) o «mensual:<día>» (el 31 se conserva aunque el mes tenga menos)."""
+    if not repite:
+        return ""
+    tipo = repite.get("tipo")
+    if tipo == "mensual":
+        return f"mensual:{int(repite['dia'])}"
+    if tipo in ("diaria", "semanal"):
+        return tipo
+    raise ValueError(f"serie desconocida: {tipo!r}")
+
+
 def siguiente_ocurrencia(cuando, repite, ahora):
     """La primera ocurrencia de la serie posterior a `ahora` (las perdidas durante una suspensión no se acumulan)."""
     if repite.get("tipo") == "mensual":      # el día pedido se conserva aparte: un 31 vuelve al 31 tras febrero
@@ -624,6 +637,17 @@ class Almacen:
             self._datos["recordatorios"].append(nuevo)
             self._guardar()
         return Recordatorio(nuevo)
+
+    def agregar_siguiente(self, r, ahora=None):
+        """R06: añade la ocurrencia siguiente de una serie solo si esa serie no tiene ya una con esa fecha.
+        Comprobar y añadir es una sola operación: dos revisiones a la vez no la duplican. Devuelve el
+        recordatorio nuevo o None."""
+        serie, cuando = r.get("serie"), r.cuando.isoformat(timespec="minutes")
+        with self._candado:
+            if any((x.get("serie") or x["id"]) == serie and x.get("cuando") == cuando
+                   for x in self._datos["recordatorios"]):
+                return None
+            return self.agregar(r, ahora)
 
     def _filas(self):
         with self._candado:

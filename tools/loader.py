@@ -84,6 +84,9 @@ def _make_yaml_handler(entry, name, huecos=()):
             return "SAY::Me faltó saber " + ", ".join(missing) + "."
         try:
             if url:
+                from core import red
+                if not red.hay_internet():
+                    return "SAY::" + red.MENSAJE
                 if not webbrowser.open(_fill(url, args, quote=True)):
                     return "SAY::" + error_reply
             elif command:

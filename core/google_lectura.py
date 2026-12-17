@@ -43,6 +43,8 @@ def llavero(client_id, nuevo=None):
 
 
 def renovar():
+    from core import red
+    red.exigir()
     datos = cliente()
     token = llavero(datos["client_id"])
     r = requests.post(TOKEN, data={**datos, "refresh_token": token, "grant_type": "refresh_token"},
@@ -54,6 +56,8 @@ def renovar():
 
 
 def consultar(url, parametros, token):
+    from core import red
+    red.exigir()
     respuesta = requests.get(url, params=parametros, headers={"Authorization": "Bearer " + token},
                              timeout=6, allow_redirects=False)
     if respuesta.status_code in (401, 403):

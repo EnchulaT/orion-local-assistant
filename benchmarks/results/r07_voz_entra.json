@@ -1,0 +1,49 @@
+{
+ "escenarios": {
+  "voz sola": {
+   "turnos": 7,
+   "fallos": 0,
+   "pasos": 0,
+   "encargo_s": null,
+   "pico_ram_gb": 1.95,
+   "n": 7,
+   "p50": 3.38,
+   "p95": 4.009,
+   "perdidas": 0
+  },
+  "sin ceder": {
+   "turnos": 5,
+   "fallos": 0,
+   "pasos": 3,
+   "encargo_s": 51.7,
+   "pico_ram_gb": 1.99,
+   "ram_fin_voz_gb": 1.94,
+   "pausas": 0,
+   "liberados": 0,
+   "pausa_s": [],
+   "n": 5,
+   "p50": 6.11,
+   "p95": 8.699,
+   "perdidas": 1
+  },
+  "cediendo": {
+   "turnos": 7,
+   "fallos": 0,
+   "pasos": 3,
+   "encargo_s": 73.3,
+   "pico_ram_gb": 2.04,
+   "ram_fin_voz_gb": 1.62,
+   "pausas": 2,
+   "liberados": 2,
+   "pausa_s": [
+    30.59
+   ],
+   "n": 7,
+   "p50": 3.329,
+   "p95": 3.565,
+   "perdidas": 0
+  }
+ },
+ "voz_s": 30,
+ "fecha": "2026-12-17 12:47"
+}
