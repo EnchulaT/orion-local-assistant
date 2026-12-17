@@ -605,11 +605,12 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E09 — LFM3-1.7B Q4_K_M
 
-- Estado — completada
+- Estado — en progreso
 - Dependencias — E02,E08
 - Procedimiento — Verifica el artefacto exacto según E2 y ensaya conversación con la línea base local.
 - Aceptación — Primer candidato conversacional
 - Resultado — Descargado y verificado (SHA-256 oficial); frente a Bonsai 2B y Tiny Aya tiene el primer token más rápido y 25 tok/s; la calidad queda para la calificación a ciegas ([detalle](PROGRESO.md#e09--lfm317b-q4km))
+- Resultado — Medido y calificado a ciegas: media 1,92/5 (Tiny Aya 2,67, Bonsai 1,75 en la misma hoja); sin candidato claro, pendiente de revisión por un modelo mayor ([notas](CALIFICACION-CHARLA.md))
 
 ### E10 — Cohere Transcribe Nano
 
@@ -621,11 +622,12 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E11 — LFM3-1.7B QAD Q4_0
 
-- Estado — completada
+- Estado — en progreso
 - Dependencias — E09
 - Procedimiento — Repite E09 cambiando cuantización. Compara calidad, RAM y demora.
 - Aceptación — Comparar cuantización
 - Resultado — Descargado y verificado; la cuantización QAD Q4_0 no mejora la velocidad frente a Q4_K_M en CPU (primer token más lento), la calidad queda para la calificación a ciegas ([detalle](PROGRESO.md#e11--lfm317b-qad-q40))
+- Resultado — Medido y calificado a ciegas: QAD Q4_0 2,33/5 frente a Q4_K_M 1,83; sin candidato claro, pendiente de revisión por un modelo mayor ([notas](CALIFICACION-CHARLA.md))
 
 ### E12 — Nemotron Bolt E2B
 
@@ -661,11 +663,12 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E16 — Qwen3.5-2B Conversational
 
-- Estado — completada
+- Estado — en progreso
 - Dependencias — E08
 - Procedimiento — Usa E07 y compara naturalidad y conservación de contexto.
 - Aceptación — Naturalidad
 - Resultado — Sin un artefacto «Conversational» propio en el índice, se evaluó el Qwen3.5-2B Q4_K_M que ya estaba instalado: más rápido que Tiny Aya y con respuestas cortas; la naturalidad queda para la calificación a ciegas ([detalle](PROGRESO.md#e16--qwen352b-conversational))
+- Resultado — Medido y calificado a ciegas: Qwen3.5-2B 2,33/5 frente a Tiny Aya 2,00; sin candidato claro, pendiente de revisión por un modelo mayor ([notas](CALIFICACION-CHARLA.md))
 
 ### E17 — ZONOS3-Mini
 
@@ -757,11 +760,12 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E28 — Selección automática de configuración por función
 
-- Estado — completada
+- Estado — en progreso
 - Dependencias — E08,E27
 - Procedimiento — Aplica filtros y pesos E a resultados disponibles. Repite con Orión activo y verifica retorno al perfil previo ante fallo.
 - Aceptación — Aplica filtros y pesos E a resultados disponibles. Repite con Orión activo y verifica retorno al perfil previo ante fallo.
 - Resultado — Selector con los filtros y pesos de E08, repetible con la competencia de E27 y con retorno al perfil previo si falla la verificación; sin ejecutar aún sobre candidatos reales (faltan las notas de calidad a ciegas) ([detalle](PROGRESO.md#e28--selección-automática-de-configuración-por-función))
+- Resultado — Selector listo y probado; la elección real de modelo de charla queda abierta por las notas bajas, pendiente de revisión por un modelo mayor ([notas](CALIFICACION-CHARLA.md))
 
 ### F01 — Separar conversación, consulta, orden y encargo
 

@@ -43,3 +43,6 @@ Estado a 2026-12-16. Lo que no está aquí lo puede hacer el agente solo. Las ta
 
 ## 7. Calificaciones a ciegas de modelos (E09 en adelante)
 - **E09 y E11** — `benchmarks/results/e09 y e11/charla_ciega.md`: puntúa cada respuesta de 1 a 5 sin saber de qué modelo es (la clave está en `charla_clave.json`; no la abras antes). Con eso se decide si LFM3-1.7B reemplaza o no a Tiny Aya como modelo de la charla.
+
+## Calificaciones a ciegas de charla
+- ✔ **E09, E11, E16** — Calificadas el 17 dic 2026 (ver `CALIFICACION-CHARLA.md`). Resultado: ningún modelo pequeño convence (medias 1,75–2,67 de 5). Quedan **en progreso**, pendientes de revisión por un modelo mayor.
