@@ -175,12 +175,53 @@ def _tv():
                        timeout=5, key_press_delay=0.1)
 
 
-def _encendida():
+def _vecino_alcanzable(ip):
+    """True si el núcleo confirmó hace poco (ARP «REACHABLE») que alguien responde en esa IP.
+    Una TV en espera no contesta ni ping ni puertos, pero su tarjeta de red sí responde ARP;
+    una TV desenchufada o fuera de la red no. No genera tráfico propio: lee la tabla del sistema,
+    que el intento de conexión anterior acaba de refrescar."""
+    import subprocess
     try:
-        r = requests.get(f"http://{_ip()}:8001/api/v2/", timeout=2)
-        return r.json()["device"].get("PowerState") == "on"
-    except (requests.RequestException, ValueError, KeyError):
+        salida = subprocess.run(["ip", "neigh", "show", ip], capture_output=True, text=True, timeout=2).stdout
+    except (OSError, subprocess.SubprocessError):
         return False
+    return "lladdr" in salida and "REACHABLE" in salida
+
+
+def estado_tv(timeout=2.0, leer=None, vecino=None):
+    """H09: «encendida», «apagada» (en espera: la red la ve pero no atiende) o «sin_respuesta»
+    (no se la ve en la red). Cada consulta tarda como mucho ~`timeout` s; nunca lanza ni cuelga.
+    `leer(url, timeout)` y `vecino(ip)` se inyectan para probar sin la TV."""
+    global _ULTIMO_ESTADO
+    leer = leer or (lambda url, t: requests.get(url, timeout=t))
+    vecino = vecino or _vecino_alcanzable
+    ip = _ip()
+    try:
+        r = leer(f"http://{ip}:8001/api/v2/", timeout)
+        estado = "encendida" if r.json()["device"].get("PowerState") == "on" else "apagada"
+    except requests.ConnectionError:
+        # «conexión rechazada» llega rápido y prueba que el equipo está; un tiempo agotado no prueba nada
+        estado = "apagada" if vecino(ip) else "sin_respuesta"
+    except requests.Timeout:
+        estado = "apagada" if vecino(ip) else "sin_respuesta"
+    except (requests.RequestException, ValueError, KeyError, AttributeError, TypeError):
+        estado = "sin_respuesta"
+    _ULTIMO_ESTADO = estado
+    return estado
+
+
+_ULTIMO_ESTADO = "apagada"
+
+
+def _encendida():
+    return estado_tv() == "encendida"
+
+
+def _aviso_no_encendida():
+    """Qué decir cuando `_encendida()` dio False: distingue «apagada» de «no la veo en la red»."""
+    if _ULTIMO_ESTADO == "sin_respuesta":
+        return "No logro hablar con la tele: no responde en la red. Revisa que esté enchufada y conectada al wifi."
+    return "La tele está apagada. Pídeme que la prenda primero."
 
 
 def _estado_dial(nombre):
@@ -285,7 +326,7 @@ def tv_apagar():
     if not _ip():
         return SIN_CONFIGURAR
     if not _encendida():
-        return "La tele ya está apagada."
+        return ("La tele ya está apagada." if _ULTIMO_ESTADO == "apagada" else _aviso_no_encendida())
     _tv().send_key("KEY_POWER")
     return "Listo, apagué la tele."
 
@@ -303,7 +344,7 @@ def tv_abrir_app(app):
     if not clave:
         return "No conozco esa app en la tele. Sé abrir Netflix, YouTube y Jellyfin."
     if not _encendida():
-        return "La tele está apagada. Pídeme que la prenda primero."
+        return _aviso_no_encendida()
     nombre = APPS[clave]["dial"]
     if _abrir_app(clave):
         return f"Listo, abrí {nombre} en la tele."
@@ -322,6 +363,8 @@ def tv_subir_volumen(cantidad: int = PASOS_POR_DEFECTO):
     n = _num(cantidad)
     if n is None:
         return "No entendí cuánto subir el volumen."
+    if not _encendida():
+        return _aviso_no_encendida()
     final = _cambiar_volumen(n)
     return f"Listo, la tele quedó en {final}." if final is not None else f"Subí el volumen de la tele {n}."
 
@@ -338,6 +381,8 @@ def tv_bajar_volumen(cantidad: int = PASOS_POR_DEFECTO):
     n = _num(cantidad)
     if n is None:
         return "No entendí cuánto bajar el volumen."
+    if not _encendida():
+        return _aviso_no_encendida()
     final = _cambiar_volumen(-n)
     return f"Listo, la tele quedó en {final}." if final is not None else f"Bajé el volumen de la tele {n}."
 
@@ -356,6 +401,8 @@ def tv_fijar_volumen(nivel: int):
     n = _num(nivel)
     if n is None:
         return "No entendí a qué nivel poner el volumen."
+    if not _encendida():
+        return _aviso_no_encendida()
     if not _fijar_volumen(n):
         actual = _leer_volumen()
         if actual is None:          # sin UPnP ni lectura: bajar a 0 y subir n

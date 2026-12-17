@@ -1085,11 +1085,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H09 — Validar encendido y disponibilidad del televisor
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Consulta estado antes de continuar. Verifica apagada, disponible y sin respuesta con tiempos acotados.
 - Aceptación — Estado confirmado antes de continuar
-- Resultado — Pendiente.
+- Resultado — `estado_tv()` distingue encendida, apagada y sin respuesta con ~2 s de límite, y las órdenes lo consultan antes de continuar; medido en la TV real encendida y apagada ([detalle](PROGRESO.md#h09--validar-encendido-y-disponibilidad-del-televisor))
 
 ### H10 — Comprobar disponibilidad de la aplicación oficial de Spotify en Tizen
 

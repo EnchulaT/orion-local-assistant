@@ -42,6 +42,7 @@ def tele(monkeypatch):
     monkeypatch.setattr(tv, "_red", lambda: ("10.0.0.2", "aa:bb:cc:dd:ee:ff", "10.0.0.255"))
     monkeypatch.setattr(tv, "_upnp", t.upnp_)
     monkeypatch.setattr(tv, "_tv", lambda: t)
+    monkeypatch.setattr(tv, "_encendida", lambda: True)
     monkeypatch.setattr(tv, "RESPALDO_PAUSA_S", 0)
     return t
 
@@ -121,3 +122,71 @@ def test_encendido_solo_confirma_si_responde(monkeypatch, inicial, final, envios
     assert len(llamadas) == envios
     for llamada in llamadas:
         assert llamada.args == (b"\xff" * 6 + bytes.fromhex("aabbccddeeff") * 16, (red[2], 9))
+
+
+# --- H09: estado antes de continuar, con tiempos acotados -------------------------------------
+class _Resp:
+    def __init__(self, power):
+        self.power = power
+
+    def json(self):
+        return {"device": {"PowerState": self.power}}
+
+
+def _estado(monkeypatch, leer, vecino=lambda ip: False):
+    monkeypatch.setattr(tv, "_red", lambda: ("10.0.0.2", "aa:bb:cc:dd:ee:ff", "10.0.0.255"))
+    return tv.estado_tv(timeout=0.5, leer=leer, vecino=vecino)
+
+
+def test_h09_encendida(monkeypatch):
+    assert _estado(monkeypatch, lambda u, t: _Resp("on")) == "encendida"
+
+
+def test_h09_en_espera_responde_pero_no_esta_encendida(monkeypatch):
+    assert _estado(monkeypatch, lambda u, t: _Resp("standby")) == "apagada"
+
+
+def _falla(exc):
+    def leer(u, t):
+        raise exc
+    return leer
+
+
+def test_h09_apagada_si_la_red_la_ve_pero_no_atiende(monkeypatch):
+    import requests
+    assert _estado(monkeypatch, _falla(requests.Timeout()), vecino=lambda ip: True) == "apagada"
+    assert _estado(monkeypatch, _falla(requests.ConnectionError()), vecino=lambda ip: True) == "apagada"
+
+
+def test_h09_sin_respuesta_si_nadie_contesta_en_esa_ip(monkeypatch):
+    import requests
+    assert _estado(monkeypatch, _falla(requests.Timeout())) == "sin_respuesta"
+    assert _estado(monkeypatch, _falla(requests.ConnectionError())) == "sin_respuesta"
+
+
+def test_h09_respuesta_rara_nunca_lanza(monkeypatch):
+    class Mala:
+        def json(self):
+            raise ValueError("no es json")
+    assert _estado(monkeypatch, lambda u, t: Mala()) == "sin_respuesta"
+
+
+def test_h09_pasa_el_tiempo_limite_a_la_consulta(monkeypatch):
+    vistos = []
+    monkeypatch.setattr(tv, "_red", lambda: ("10.0.0.2", "", ""))
+    tv.estado_tv(timeout=1.5, leer=lambda u, t: vistos.append(t) or _Resp("on"))
+    assert vistos == [1.5]
+
+
+def test_h09_las_tools_distinguen_apagada_de_sin_respuesta(monkeypatch):
+    monkeypatch.setattr(tv, "_red", lambda: ("10.0.0.2", "aa:bb:cc:dd:ee:ff", "10.0.0.255"))
+    import requests
+    monkeypatch.setattr(tv.requests, "get", lambda *a, **k: (_ for _ in ()).throw(requests.Timeout()))
+    monkeypatch.setattr(tv, "_vecino_alcanzable", lambda ip: True)
+    assert "apagada" in tv.tv_abrir_app(app="netflix")
+    assert tv.tv_apagar() == "La tele ya está apagada."
+    assert "apagada" in tv.tv_subir_volumen(cantidad="3")
+    monkeypatch.setattr(tv, "_vecino_alcanzable", lambda ip: False)
+    assert "no responde en la red" in tv.tv_abrir_app(app="netflix")
+    assert "no responde en la red" in tv.tv_apagar()
+    assert "no responde en la red" in tv.tv_fijar_volumen(nivel="10")
