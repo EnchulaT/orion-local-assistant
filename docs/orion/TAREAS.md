@@ -1109,11 +1109,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H12 — Verificar reproducción en TV y retorno al computador desde Spotify Connect
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — H08–H10
 - Procedimiento — Usa el cliente oficial para transferir y regresar. Verifica destino audible en ambos sentidos y registra prueba física.
 - Aceptación — Prueba física documentada
-- Resultado — Pendiente.
+- Resultado — Transferencia al televisor y regreso al computador comprobadas con el cliente oficial; audible en ambos sentidos y confirmada por el audio del PC ([detalle](PROGRESO.md#h12--verificar-reproducción-en-tv-y-retorno-al-computador-desde-spotify-connect))
 
 ### H13 — Mejorar control local de YouTube y aplicaciones del televisor
 
