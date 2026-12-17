@@ -1397,11 +1397,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J20 — Probar nuevas herramientas en aislamiento.
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — J19
 - Procedimiento — Prueba herramientas con entradas sintéticas, recursos limitados y sin efectos reales. Verifica aislamiento ante error.
 - Aceptación — Prueba herramientas con entradas sintéticas, recursos limitados y sin efectos reales. Verifica aislamiento ante error.
-- Resultado — Pendiente.
+- Resultado — `core/aislamiento.probar` corre la herramienta en un proceso aparte con límites y sin efectos reales ([detalle](PROGRESO.md#j20--probar-nuevas-herramientas-en-aislamiento))
 
 ### J21 — Exigir revisión antes de incorporar código generado.
 
