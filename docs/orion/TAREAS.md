@@ -605,11 +605,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E09 — LFM3-1.7B Q4_K_M
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E02,E08
 - Procedimiento — Verifica el artefacto exacto según E2 y ensaya conversación con la línea base local.
 - Aceptación — Primer candidato conversacional
-- Resultado — Pendiente.
+- Resultado — Descargado y verificado (SHA-256 oficial); frente a Bonsai 2B y Tiny Aya tiene el primer token más rápido y 25 tok/s; la calidad queda para la calificación a ciegas ([detalle](PROGRESO.md#e09--lfm317b-q4km))
 
 ### E10 — Cohere Transcribe Nano
 
