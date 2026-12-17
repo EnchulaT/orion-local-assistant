@@ -367,3 +367,42 @@ def test_g07_dos_trabajos_distintos_con_el_mismo_evento_y_clave_unica(tmp_path):
     assert c.agregar_condicionado("encargo", "a otra vez", "fin", clave="k") == a      # misma clave: un único trabajo
     b = c.agregar_condicionado("encargo", "b", "fin")
     assert c.notificar("fin") == [a, b]
+
+
+def test_g08_resultados_esperan_al_video_y_salen_juntos_sin_duplicar(tmp_path):
+    avisos, libre = [], [False]
+    c = ColaTrabajos(tmp_path / "c.db", lambda tipo, txt, d: f"R-{txt}.", avisos.append, disponible=lambda: libre[0])
+    c.agregar("encargo", "uno"), c.agregar("encargo", "dos")
+    assert c.paso() and c.paso()
+    assert avisos == []                                  # vídeo: nada se dice, los resultados siguen guardados
+    assert [t["estado"] for t in c.listar()] == ["hecho", "hecho"]
+    assert c.entregar() == 0 and avisos == []
+    libre[0] = True                                      # pausa el vídeo
+    assert c.entregar() == 2
+    assert len(avisos) == 1 and "2 encargos" in avisos[0] and "R-uno." in avisos[0] and "R-dos." in avisos[0]
+    libre[0] = False; libre[0] = True                    # reanuda y vuelve a pausar
+    assert c.entregar() == 0 and len(avisos) == 1        # sin aviso doble
+
+
+def test_g08_un_resultado_se_dice_igual_y_sobrevive_al_reinicio(tmp_path):
+    ruta, avisos, libre = tmp_path / "c.db", [], [False]
+    a = ColaTrabajos(ruta, lambda *x: "Disco al 40%.", avisos.append, disponible=lambda: libre[0])
+    a.agregar("encargo", "disco")
+    assert a.paso() and avisos == []
+    b = ColaTrabajos(ruta, lambda *x: "no", avisos.append, disponible=lambda: True)   # reinicio con la voz libre
+    assert b.entregar() == 1 and avisos == ["Ya terminé lo que me encargaste. Disco al 40%."]
+    assert b.entregar() == 0
+
+
+def test_g08_fallos_y_exitos_mezclados(tmp_path):
+    avisos, libre = [], [False]
+    def proc(tipo, txt, d):
+        if txt == "malo":
+            raise RuntimeError("x")
+        return "Bien."
+    c = ColaTrabajos(tmp_path / "c.db", proc, avisos.append, disponible=lambda: libre[0])
+    c.agregar("encargo", "bueno"); c.agregar("encargo", "malo", prioridad=-1)
+    for _ in range(4):
+        c.paso()
+    libre[0] = True
+    assert c.entregar() == 2 and "Terminé 1 encargo." in avisos[0] and "1 no pudo terminarse" in avisos[0]

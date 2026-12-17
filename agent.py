@@ -740,7 +740,8 @@ class BotGUI:
             try:
                 procesar = Procesador(cfg, tools.recordatorios._almacen(self))
                 self.trabajos = ColaTrabajos(cfg["trabajos_db"], procesar, self.avisos.avisar,
-                                              ocupado=lambda: self.turn_latency is not None).iniciar()
+                                              ocupado=lambda: self.turn_latency is not None,
+                                              disponible=getattr(self, "voz_disponible", None)).iniciar()
             except Exception as exc:
                 print(f"[TRABAJOS] Cola no disponible ({exc}).", flush=True)
         if cfg["tablero_puerto"]:

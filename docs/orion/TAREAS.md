@@ -933,11 +933,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G08 — Entregar resultados según disponibilidad
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — G05,D12
 - Procedimiento — Aplica D4 a resultados acumulados. Prueba vídeo, pausa y reanudación sin aviso doble.
 - Aceptación — Sin interrumpir vídeos
-- Resultado — Pendiente.
+- Resultado — Los resultados esperan durante un vídeo y salen juntos al pausar, sin aviso doble ([detalle](PROGRESO.md#g08--entregar-resultados-según-disponibilidad))
 
 ### G09 — Batería
 

@@ -32,7 +32,7 @@ def ahora():
 class ColaTrabajos:
     def __init__(self, ruta, procesar, avisar, ocupado=lambda: False, reloj=time.monotonic,
                  pesados=("encargo",), conversacion_s=45.0,
-                 idempotentes=("encargo", "memoria", "recordatorio"), reconciliar=None):
+                 idempotentes=("encargo", "memoria", "recordatorio"), reconciliar=None, disponible=None):
         self.ruta = Path(ruta)
         self.procesar, self.avisar, self.ocupado = procesar, avisar, ocupado
         # G04: mientras dura una conversación los tipos `pesados` (los que cargan un modelo) no arrancan.
@@ -40,6 +40,7 @@ class ColaTrabajos:
         # G06: tras un reinicio un trabajo «en curso» solo se repite si repetirlo no duplica nada
         # (`idempotentes`) o si su `reconciliar[tipo](trabajo) -> hecho|no_hecho|incierto` lo confirma.
         self.idempotentes, self.reconciliar = tuple(idempotentes), dict(reconciliar or {})
+        self.disponible = disponible or (lambda: True)     # G08: ¿se puede hablar? (no en vídeo)
         self._ultima_charla = None
         self.metricas = {"retenidos": 0, "espera_s": []}      # cuántas veces se retuvo y cuánto esperó cada uno
         self._fin = threading.Event()
@@ -61,6 +62,8 @@ class ColaTrabajos:
                 db.execute("ALTER TABLE trabajos ADD COLUMN comprobante TEXT")
             if "evento" not in {f[1] for f in db.execute("PRAGMA table_info(trabajos)")}:
                 db.execute("ALTER TABLE trabajos ADD COLUMN evento TEXT")
+            if "entregado" not in {f[1] for f in db.execute("PRAGMA table_info(trabajos)")}:
+                db.execute("ALTER TABLE trabajos ADD COLUMN entregado INTEGER")   # NULL: anterior a G08, ya entregado
             db.execute("CREATE TABLE IF NOT EXISTS eventos_consumidos (id TEXT PRIMARY KEY, nombre TEXT, cuando TEXT)")
             db.execute("CREATE INDEX IF NOT EXISTS por_prioridad ON trabajos(estado,prioridad DESC,id)")
 
@@ -216,9 +219,35 @@ class ColaTrabajos:
         if not cambio:
             return True
         if trabajo["tipo"] == "encargo" and estado != "pendiente":
-            self.avisar(f"Ya terminé lo que me encargaste. {resultado}" if estado == "hecho"
-                        else "No pude terminar el encargo. Quedó registrado en el tablero.")
+            with self._db() as db:
+                db.execute("UPDATE trabajos SET entregado=0 WHERE id=?", (trabajo["id"],))
+            self.entregar()
         return True
+
+    def entregar(self):
+        """G08: dice los resultados terminados que aún no se han dicho, si se puede hablar (no en vídeo).
+        Varios acumulados salen en un solo aviso. Cada resultado se marca entregado antes de decirse, así
+        pausar y reanudar un vídeo no repite el aviso. → cuántos se entregaron."""
+        if not self.disponible():
+            return 0
+        with self._db() as db:
+            filas = [dict(r) for r in db.execute(
+                "UPDATE trabajos SET entregado=1 WHERE entregado=0 AND estado IN ('hecho','falló') "
+                "RETURNING id,estado,resultado")]
+        filas.sort(key=lambda f: f["id"])
+        if not filas:
+            return 0
+        buenos = [f["resultado"] for f in filas if f["estado"] == "hecho"]
+        fallos = len(filas) - len(buenos)
+        if len(filas) == 1:
+            self.avisar(f"Ya terminé lo que me encargaste. {buenos[0]}" if buenos
+                        else "No pude terminar el encargo. Quedó registrado en el tablero.")
+        else:
+            partes = [f"Terminé {len(buenos)} encargo{'s' if len(buenos) != 1 else ''}." if buenos else ""] + (
+                [("1 no pudo terminarse; quedó" if fallos == 1 else f"{fallos} no pudieron terminarse; quedaron")
+                 + " en el tablero."] if fallos else [])
+            self.avisar(" ".join(p for p in partes if p) + (" " + " ".join(buenos) if buenos else ""))
+        return len(filas)
 
     def iniciar(self):
         # Solo el propietario del bloqueo puede recuperar trabajos interrumpidos.
@@ -263,6 +292,7 @@ class ColaTrabajos:
             while not self._fin.is_set():
                 self._despertar.clear()
                 try:
+                    self.entregar()
                     if self.paso():
                         continue
                 except Exception as exc:

@@ -778,6 +778,7 @@ def iniciar(context):
     decir = reformulador(context)
     from core.multimedia import voz_disponible_de        # D4/H06: no hablar encima de un vídeo
     voz_ok = getattr(context, "voz_disponible", None) or voz_disponible_de(presencia)
+    context.voz_disponible = voz_ok                        # la cola de trabajos (G08) usa la misma señal
     def avisar(texto):
         dicho = decir(texto)
         al_sonar = getattr(texto, "al_sonar", None)
