@@ -821,11 +821,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F08 — Crear planes estructurados de acciones
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — F03–F07
 - Procedimiento — Representa pasos con ID, argumentos, dependencias y estado. Exige cuatro pasos en el ejemplo F y rechaza ciclos.
 - Aceptación — Todos los pasos quedan identificados
-- Resultado — Pendiente.
+- Resultado — `core/planes.planear` convierte la frase de la guía en cuatro pasos identificados y rechaza ciclos ([detalle](PROGRESO.md#f08--crear-planes-estructurados-de-acciones))
 
 ### F09 — Ejecutar pasos dependientes en orden
 

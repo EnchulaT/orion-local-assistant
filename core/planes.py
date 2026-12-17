@@ -1,0 +1,135 @@
+"""Planes de acciones (F08–F11, F14): una frase con varias peticiones se vuelve una lista de pasos con ID,
+herramienta, argumentos, dependencias y estado, que se valida ANTES de ejecutar nada.
+
+Ejemplo de regresión de la guía: «Abre Spotify y YouTube, luego dime la hora y averigua qué programas
+están gastando más memoria» → cuatro pasos: abrir Spotify, abrir YouTube, la hora y un diagnóstico que se
+conserva como encargo local (herramienta `encargar`). «luego/después» ordena los grupos entre sí; dentro de
+un grupo los pasos son independientes.
+"""
+import re
+from dataclasses import dataclass, field
+
+from core.comprension import _IMPERATIVOS, plegar, tema_de
+
+ESTADOS = ("pendiente", "en_curso", "hecho", "fallo", "bloqueado", "cancelado", "omitido")
+MAX_PASOS = 8
+
+
+@dataclass
+class Paso:
+    id: str
+    herramienta: str
+    args: dict
+    texto: str                                   # lo que dijo el usuario para este paso
+    depende_de: list = field(default_factory=list)
+    estado: str = "pendiente"
+    resultado: str = ""
+
+
+class PlanInvalido(ValueError):
+    pass
+
+
+@dataclass
+class Plan:
+    pasos: list
+    sin_resolver: list = field(default_factory=list)       # pedazos que no se supo convertir en acción
+
+    def por_id(self, ident):
+        return next((p for p in self.pasos if p.id == ident), None)
+
+    def orden(self):
+        """Orden topológico estable; PlanInvalido si hay ciclos, dependencias inexistentes o ids repetidos."""
+        ids = [p.id for p in self.pasos]
+        if len(set(ids)) != len(ids):
+            raise PlanInvalido("hay pasos con el mismo id")
+        for p in self.pasos:
+            for d in p.depende_de:
+                if d not in ids:
+                    raise PlanInvalido(f"{p.id} depende de {d}, que no existe")
+        hechos, resto, salida = set(), list(self.pasos), []
+        while resto:
+            listos = [p for p in resto if all(d in hechos for d in p.depende_de)]
+            if not listos:
+                raise PlanInvalido("las dependencias forman un ciclo: " + ", ".join(p.id for p in resto))
+            for p in listos:
+                salida.append(p)
+                hechos.add(p.id)
+                resto.remove(p)
+        return salida
+
+    def validar(self):
+        if not self.pasos:
+            raise PlanInvalido("el plan no tiene pasos")
+        if len(self.pasos) > MAX_PASOS:
+            raise PlanInvalido(f"demasiados pasos ({len(self.pasos)} > {MAX_PASOS})")
+        for p in self.pasos:
+            if p.estado not in ESTADOS:
+                raise PlanInvalido(f"{p.id}: estado desconocido {p.estado}")
+            if not p.herramienta or not isinstance(p.args, dict):
+                raise PlanInvalido(f"{p.id}: falta la herramienta o los argumentos")
+        self.orden()
+        return self
+
+
+_GRUPOS = re.compile(r"\s*(?:,\s*)?(?:\by\s+(?:luego|despues|después)\b|\bluego\b|\bdespu[eé]s\b|;)\s*,?\s*", re.IGNORECASE)
+_Y = re.compile(r"\s*(?:,\s*y\s+|,\s*|\s+y\s+|\s+e\s+)", re.IGNORECASE)
+_VERBO = re.compile(rf"^(?:{_IMPERATIVOS}|dime|averigua|revisa|mira|busca|investiga|cuentame|explicame)\w*\b")
+_DIAGNOSTICO = re.compile(r"^(?:averigua|revisa|mira|investiga|checa|verifica|analiza|diagnostica)\b")
+
+
+def _tema_local(texto):
+    return tema_de(texto) == "recursos" or bool(re.search(r"\b(?:programas|procesos|aplicaciones)\b.*\b(?:memoria|ram|cpu|disco)\b|"
+                                                         r"\b(?:memoria|ram|cpu|disco)\b.*\b(?:programas|procesos)\b", plegar(texto)))
+
+
+def _resolver_por_defecto(clausula):
+    import tools
+    r = tools.match_shortcut(clausula)
+    return (r[0], r[1]) if r else None
+
+
+def _clausulas(grupo):
+    """«Abre Spotify y YouTube» → [«Abre Spotify», «Abre YouTube»]: el pedazo sin verbo hereda el del anterior."""
+    trozos = [t.strip() for t in _Y.split(grupo) if t.strip()]
+    salida, verbo = [], ""
+    for t in trozos:
+        m = re.match(r"^((?:\w+))\s", t + " ")
+        primero = plegar(m.group(1)) if m else ""
+        if _VERBO.match(plegar(t)):
+            verbo = t.split()[0] if len(t.split()) > 1 else ""
+            salida.append(t)
+        elif verbo and not re.match(r"^(?:no|nunca)\b", plegar(t)):
+            salida.append(f"{verbo} {t}")
+        else:
+            salida.append(t)
+    return salida
+
+
+def planear(texto, resolver=None):
+    """Convierte una frase en un `Plan` validado. Cada pedazo se resuelve con `resolver(clausula) → (herramienta,
+    args) | None` (por defecto, los atajos del registro). Un diagnóstico del equipo se conserva como encargo
+    local; lo que no se entiende queda en `sin_resolver` (se pregunta, no se inventa)."""
+    resolver = resolver or _resolver_por_defecto
+    pasos, sin, previos, n = [], [], [], 0
+    for grupo in _GRUPOS.split(texto.strip(" .¿?¡!")):
+        if not grupo.strip():
+            continue
+        este = []
+        for clausula in _clausulas(grupo):
+            n += 1
+            ident = f"p{n}"
+            plano = plegar(clausula)
+            if _DIAGNOSTICO.match(re.sub(r"^(?:oye|orion)\s+", "", plano)) and _tema_local(clausula):
+                accion = ("encargar", {"tarea": clausula})
+            else:
+                accion = resolver(clausula)
+            if accion is None:
+                sin.append(clausula)
+                n -= 1
+                continue
+            pasos.append(Paso(ident, accion[0], dict(accion[1]), clausula, depende_de=list(previos)))
+            este.append(ident)
+        if este:
+            previos = este
+    return Plan(pasos, sin).validar() if pasos else Plan([], sin)
