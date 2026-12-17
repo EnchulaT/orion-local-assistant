@@ -1,0 +1,103 @@
+{
+ "preguntas": 10,
+ "ocr_aciertos": 7,
+ "vlm_aciertos": 9,
+ "vlm_pensando_aciertos": 10,
+ "vlm_pensando_ms_mediana": 4233.682576508727,
+ "ocr_ms_mediana": 835.5164914974011,
+ "vlm_ms_mediana": 4596.36586549459,
+ "vlm_ram_mib": 552.16015625,
+ "vlm_arranque_s": 1.7379579589905916,
+ "filas": [
+  {
+   "caso": "error: código",
+   "ocr_ok": true,
+   "vlm_ok": true,
+   "vlm_ms": 5389.9051930056885,
+   "respuesta": "El código de error mostrado es 0x80070057.",
+   "vlm_pensando_ok": true,
+   "vlm_pensando_ms": 6875.899575999938
+  },
+  {
+   "caso": "error: botones",
+   "ocr_ok": false,
+   "vlm_ok": true,
+   "vlm_ms": 4493.163045000983,
+   "respuesta": "Reintentar y Cancelar.",
+   "vlm_pensando_ok": true,
+   "vlm_pensando_ms": 14335.81818699895
+  },
+  {
+   "caso": "factura: total",
+   "ocr_ok": true,
+   "vlm_ok": true,
+   "vlm_ms": 6586.095703998581,
+   "respuesta": "El total a pagar es de $74.500.",
+   "vlm_pensando_ok": true,
+   "vlm_pensando_ms": 3234.1262139962055
+  },
+  {
+   "caso": "factura: fecha",
+   "ocr_ok": true,
+   "vlm_ok": true,
+   "vlm_ms": 6278.764892995241,
+   "respuesta": "La fecha de la factura es 14/03/2026.",
+   "vlm_pensando_ok": true,
+   "vlm_pensando_ms": 4446.622127012233
+  },
+  {
+   "caso": "interfaz: sección",
+   "ocr_ok": true,
+   "vlm_ok": true,
+   "vlm_ms": 4968.849623997812,
+   "respuesta": "La sección \"Sonido\" está abierta.",
+   "vlm_pensando_ok": true,
+   "vlm_pensando_ms": 4549.057755997637
+  },
+  {
+   "caso": "interfaz: volumen",
+   "ocr_ok": true,
+   "vlm_ok": true,
+   "vlm_ms": 4699.568685988197,
+   "respuesta": "El volumen general está en 60%.",
+   "vlm_pensando_ok": true,
+   "vlm_pensando_ms": 3092.435086000478
+  },
+  {
+   "caso": "interfaz: silencio",
+   "ocr_ok": false,
+   "vlm_ok": true,
+   "vlm_ms": 4478.403992994572,
+   "respuesta": "Desactivado.",
+   "vlm_pensando_ok": true,
+   "vlm_pensando_ms": 3345.891455988749
+  },
+  {
+   "caso": "terminal: causa",
+   "ocr_ok": true,
+   "vlm_ok": true,
+   "vlm_ms": 3486.209830007283,
+   "respuesta": "El programa falló porque la file 'datos/corpus.csv' no existe en el camino especificado.",
+   "vlm_pensando_ok": true,
+   "vlm_pensando_ms": 11223.576971999137
+  },
+  {
+   "caso": "formas: círculos",
+   "ocr_ok": false,
+   "vlm_ok": false,
+   "vlm_ms": 2477.4205110006733,
+   "respuesta": "Tres.",
+   "vlm_pensando_ok": true,
+   "vlm_pensando_ms": 4020.7430260052206
+  },
+  {
+   "caso": "gráfico: mayor",
+   "ocr_ok": true,
+   "vlm_ok": true,
+   "vlm_ms": 2889.9669209931744,
+   "respuesta": "Febrero",
+   "vlm_pensando_ok": true,
+   "vlm_pensando_ms": 2754.6017239947105
+  }
+ ]
+}
