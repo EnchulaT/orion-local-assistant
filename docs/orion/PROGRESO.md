@@ -954,3 +954,7 @@ Al cerrar un intento, `ColaTrabajos.paso` guarda en la columna `comprobante` (se
 ## G06 — Recuperar trabajos después de reiniciar
 
 `ColaTrabajos.recuperar()` (llamado por `iniciar`) ya no devuelve todo a pendiente: los tipos `idempotentes` (encargo, memoria, recordatorio: repetirlos no duplica nada) vuelven a pendiente; los demás consultan su `reconciliar[tipo](trabajo)` que mira el estado externo: `hecho` → se cierra sin reejecutar, `no_hecho` → pendiente, `incierto`, excepción o sin reconciliador → estado `revisar` (retenido, nunca se reintenta solo). Pruebas con interrupción antes del efecto (se reintenta), después del efecto (no se duplica), caso incierto y recuperación repetida. Pruebas: `tests/test_trabajos_orion.py`. Revertir: restaurar el UPDATE de `iniciar` y quitar `recuperar`.
+
+## G07 — Permitir encargos condicionados a eventos
+
+`agregar_condicionado(tipo, texto, evento)` deja el trabajo en `esperando` (columna `evento`, tabla `eventos_consumidos`; se añaden a colas viejas) y `notificar(evento, id_evento)` lo pasa a `pendiente`. Con `id_evento` la misma notificación repetida tras un reinicio no libera nada (queda registrada); sin él, tampoco, porque ya no hay quién espere. La clave única garantiza un solo trabajo aunque se repita el pedido. La frase «cuando termine la descarga» se conecta en G16 (origen de los eventos de descargas). Pruebas: `tests/test_trabajos_orion.py` (espera, otro evento, reinicio entre medio, repetición, clave). Revertir: quitar los dos métodos, la columna y la tabla.

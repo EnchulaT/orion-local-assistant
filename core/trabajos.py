@@ -59,6 +59,9 @@ class ColaTrabajos:
                 db.execute("ALTER TABLE trabajos ADD COLUMN prioridad INTEGER NOT NULL DEFAULT 0")
             if "comprobante" not in {f[1] for f in db.execute("PRAGMA table_info(trabajos)")}:
                 db.execute("ALTER TABLE trabajos ADD COLUMN comprobante TEXT")
+            if "evento" not in {f[1] for f in db.execute("PRAGMA table_info(trabajos)")}:
+                db.execute("ALTER TABLE trabajos ADD COLUMN evento TEXT")
+            db.execute("CREATE TABLE IF NOT EXISTS eventos_consumidos (id TEXT PRIMARY KEY, nombre TEXT, cuando TEXT)")
             db.execute("CREATE INDEX IF NOT EXISTS por_prioridad ON trabajos(estado,prioridad DESC,id)")
 
     @contextmanager
@@ -78,6 +81,33 @@ class ColaTrabajos:
                 "SELECT id FROM trabajos WHERE clave=?", (clave,)).fetchone()[0]
         self._despertar.set()
         return ident
+
+    def agregar_condicionado(self, tipo, texto, evento, datos=None, clave=None, prioridad=0):
+        """G07: un encargo que espera un evento («cuando termine la descarga»). Queda en `esperando`, guardado
+        con su condición, hasta que `notificar(evento)` lo pase a `pendiente`."""
+        ident = self.agregar(tipo, texto, datos, clave, prioridad)
+        with self._db() as db:
+            db.execute("UPDATE trabajos SET estado='esperando', evento=? WHERE id=? AND estado='pendiente' "
+                       "AND intentos=0", (evento, ident))
+        return ident
+
+    def notificar(self, evento, id_evento=None):
+        """Avisa que ocurrió `evento`. Libera los trabajos que lo esperan (una sola vez cada uno) y devuelve
+        sus IDs. Con `id_evento`, repetir la misma notificación (p. ej. tras reiniciar) no hace nada."""
+        with self._db() as db:
+            if id_evento is not None:
+                nuevo = db.execute("INSERT OR IGNORE INTO eventos_consumidos(id,nombre,cuando) VALUES(?,?,?)",
+                                   (f"{evento}:{id_evento}", evento, ahora())).rowcount
+                if not nuevo:
+                    return []
+            ids = [r[0] for r in db.execute("SELECT id FROM trabajos WHERE estado='esperando' AND evento=? "
+                                            "ORDER BY id", (evento,))]
+            for i in ids:
+                db.execute("UPDATE trabajos SET estado='pendiente', actualizado=? WHERE id=? AND estado='esperando'",
+                           (ahora(), i))
+        if ids:
+            self._despertar.set()
+        return ids
 
     def recientes(self, limite=12):
         with self._db() as db:

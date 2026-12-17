@@ -331,3 +331,39 @@ def test_g06_idempotentes_vuelven_a_pendiente_y_iniciar_recupera(tmp_path):
     segunda = ColaTrabajos(ruta, lambda *a: "ok", lambda x: None)
     assert segunda.recuperar() == {i: "pendiente"}
     assert segunda.recuperar() == {}                              # ya resuelto: repetir no hace nada
+
+
+def test_g07_encargo_condicionado_se_libera_una_sola_vez(tmp_path):
+    ruta = tmp_path / "c.db"
+    hechos = []
+    c = ColaTrabajos(ruta, lambda tipo, txt, d: hechos.append(txt) or "ok", lambda x: None)
+    i = c.agregar_condicionado("encargo", "avísame de la descarga", "descarga_termino")
+    assert c.consultar(i)["estado"] == "esperando" and not c.paso()          # no corre sin el evento
+    assert c.notificar("otra_cosa") == [] and not c.paso()
+    assert c.notificar("descarga_termino", id_evento="d1") == [i]
+    assert c.paso() and hechos == ["avísame de la descarga"]
+    assert c.notificar("descarga_termino", id_evento="d1") == []              # misma notificación repetida
+    assert c.notificar("descarga_termino") == [] and not c.paso()             # ya no espera nada
+    assert hechos == ["avísame de la descarga"]
+
+
+def test_g07_condicion_y_evento_consumido_sobreviven_al_reinicio(tmp_path):
+    ruta = tmp_path / "c.db"
+    hechos = []
+    proc = lambda tipo, txt, d: hechos.append(txt) or "ok"
+    a = ColaTrabajos(ruta, proc, lambda x: None)
+    i = a.agregar_condicionado("encargo", "x", "fin")
+    b = ColaTrabajos(ruta, proc, lambda x: None)                              # reinicio: sigue esperando
+    assert b.consultar(i)["estado"] == "esperando" and b.recuperar() == {}
+    assert b.notificar("fin", "e1") == [i]
+    c = ColaTrabajos(ruta, proc, lambda x: None)                              # otro reinicio y notificación repetida
+    assert c.notificar("fin", "e1") == []
+    assert c.paso() and not c.paso() and hechos == ["x"]
+
+
+def test_g07_dos_trabajos_distintos_con_el_mismo_evento_y_clave_unica(tmp_path):
+    c = ColaTrabajos(tmp_path / "c.db", lambda *a: "ok", lambda x: None)
+    a = c.agregar_condicionado("encargo", "a", "fin", clave="k")
+    assert c.agregar_condicionado("encargo", "a otra vez", "fin", clave="k") == a      # misma clave: un único trabajo
+    b = c.agregar_condicionado("encargo", "b", "fin")
+    assert c.notificar("fin") == [a, b]

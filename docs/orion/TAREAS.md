@@ -925,11 +925,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G07 — Permitir encargos condicionados a eventos
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — G06
 - Procedimiento — Persiste condición y evento consumido. Repite la notificación tras reinicio y exige un único trabajo.
 - Aceptación — «Cuando termine la descarga»
-- Resultado — Pendiente.
+- Resultado — Encargos que esperan un evento, con condición y evento consumido persistentes ([detalle](PROGRESO.md#g07--permitir-encargos-condicionados-a-eventos))
 
 ### G08 — Entregar resultados según disponibilidad
 
