@@ -613,11 +613,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E10 — Cohere Transcribe Nano
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E02
 - Procedimiento — Verifica formato de entrada e integración STT con una frase conocida antes de C12. Documenta si el artefacto no existe o es incompatible.
 - Aceptación — Competidor de STT para C12
-- Resultado — Pendiente.
+- Resultado — Existe, es compatible solo vía PyTorch+Transformers y supera a Nemotron en exactitud (4,5 % frente a 7,0 % de WER) pero tarda ~2 s tras hablar, así que sirve como segunda pasada, no como motor principal ([detalle](PROGRESO.md#e10--cohere-transcribe-nano))
 
 ### E11 — LFM3-1.7B QAD Q4_0
 
