@@ -533,11 +533,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D23 — Añadir vista de agenda al tablero
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — D14–D22
 - Procedimiento — Conecta listado y edición al mismo almacén. Verifica actualización tras recarga, conflictos y las siete situaciones de D4. Repite con H06 cuando esté disponible.
 - Aceptación — Edición, estado y vencimientos visibles
-- Resultado — Pendiente.
+- Resultado — El tablero lista y edita la agenda sobre el mismo almacén, con estado, vencimiento y entrega por canal; las siete situaciones de D4 se verifican desde esa vista ([detalle](PROGRESO.md#d23--vista-de-agenda-en-el-tablero))
 
 ### E01 — Inventariar modelos instalados y benchmarks anteriores
 

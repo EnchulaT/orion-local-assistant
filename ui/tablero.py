@@ -4,6 +4,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from core import agenda_vista as av
 from core import memoria_tipos as mt
 from core import transcripciones as tr
 from core.bitacora import ultimos
@@ -13,9 +14,9 @@ RAIZ = Path(__file__).parent
 
 
 class Tablero:
-    def __init__(self, puerto, ruta, trabajos=None, memoria=None, transcripciones=None):
+    def __init__(self, puerto, ruta, trabajos=None, memoria=None, transcripciones=None, agenda=None):
         self.puerto, self.ruta, self.trabajos, self.memoria = puerto, ruta, trabajos, memoria
-        self.transcripciones = transcripciones
+        self.transcripciones, self.agenda = transcripciones, agenda
 
     def _turnos(self):
         salida = []
@@ -40,7 +41,13 @@ class Tablero:
         return {"turnos": self._turnos(), "procesos": procesos(),
                 "trabajos": self.trabajos.recientes() if self.trabajos else [],
                 "recuerdos": mt.revisables(self.memoria) if self.memoria else [],
-                "memoria_version": mt.version(self.memoria) if self.memoria else 0}
+                "memoria_version": mt.version(self.memoria) if self.memoria else 0,
+                "agenda": av.listar(self.agenda) if self.agenda else []}
+
+    def editar_agenda(self, ident, version, cambios):
+        if not self.agenda:
+            raise KeyError("sin agenda")
+        return {"ok": True, "fila": av.editar(self.agenda, ident, version, cambios)}
 
     def corregir_recuerdo(self, hecho_id, texto):
         if not self.memoria:
@@ -83,7 +90,7 @@ class Tablero:
                 if (self.headers.get("Host") != host or self.headers.get("Origin") != f"http://{host}"
                         or self.headers.get("Content-Type", "").split(";")[0] != "application/json"):
                     return self.send_error(403)
-                if self.path not in ("/recuerdo", "/transcripcion"):
+                if self.path not in ("/recuerdo", "/transcripcion", "/agenda"):
                     return self.send_error(404)
                 try:
                     n = int(self.headers.get("Content-Length", "0"))
@@ -92,9 +99,11 @@ class Tablero:
                     carga = json.loads(self.rfile.read(n))
                     if self.path == "/recuerdo":
                         respuesta, codigo = tablero.corregir_recuerdo(carga["id"], carga["texto"]), 200
+                    elif self.path == "/agenda":
+                        respuesta, codigo = tablero.editar_agenda(carga["id"], carga["version"], carga["cambios"]), 200
                     else:
                         respuesta, codigo = tablero.corregir_transcripcion(carga["id"], carga["version"], carga["texto"]), 200
-                except tr.VersionVieja as exc:
+                except (tr.VersionVieja, av.VersionVieja) as exc:
                     respuesta, codigo = {"ok": False, "error": str(exc)}, 409
                 except (ValueError, KeyError, TypeError) as exc:
                     respuesta, codigo = {"ok": False, "error": str(exc)}, 400

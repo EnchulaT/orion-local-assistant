@@ -754,7 +754,8 @@ class BotGUI:
             print(f"[AVISOS] Centro de avisos no disponible ({exc}).", flush=True)
         if cfg["tablero_puerto"]:
             try:
-                self.tablero = Tablero(int(cfg["tablero_puerto"]), cfg["turnos_jsonl"], self.trabajos, memoria_larga.ARCHIVO, transcripciones.ARCHIVO).iniciar()
+                self.tablero = Tablero(int(cfg["tablero_puerto"]), cfg["turnos_jsonl"], self.trabajos, memoria_larga.ARCHIVO, transcripciones.ARCHIVO,
+                                       tools.recordatorios._almacen(self)).iniciar()
             except OSError as exc:
                 print(f"[TABLERO] No se pudo iniciar ({exc}).", flush=True)
 

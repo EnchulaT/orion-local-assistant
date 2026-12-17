@@ -57,6 +57,35 @@ function turnos() {
   const nodos = items.map(t=>{const el=detalle(t); el.open=abiertos.has(el.dataset.id); return el;});
   porId("turnos").replaceChildren(...(nodos.length ? nodos : [nodo("p", busqueda ? "Sin coincidencias." : "Todavía no hay turnos registrados.")]));
 }
+let agendaVista = null;
+function agenda() {
+  const editando = document.activeElement && document.activeElement.closest && document.activeElement.closest("#agenda");
+  const marca = JSON.stringify(datos.agenda);
+  if (editando || marca === agendaVista) return;                // no pisar lo que se está escribiendo
+  agendaVista = marca;
+  const items = datos.agenda.map(a => {
+    const el = nodo("div", "", "recuerdo" + (a.estado === "vencido" ? " alerta" : ""));
+    const texto = document.createElement("input");
+    texto.value = a.texto; texto.setAttribute("aria-label", "Recordatorio " + a.id);
+    const cuando = document.createElement("input");
+    cuando.type = "datetime-local"; cuando.value = a.cuando || ""; cuando.setAttribute("aria-label", "Fecha de " + a.id);
+    const aviso = nodo("small", a.estado + " · " + a.vence + " · pantalla " + (a.entregas.visual || "—") + " · voz " + (a.entregas.voz || "—"));
+    const enviar = async cambios => {
+      const r = await fetch("/agenda", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({id: a.id, version: a.version, cambios})});
+      const c = await r.json().catch(() => ({}));
+      aviso.textContent = c.ok ? "Guardado" : (c.error || "No se pudo guardar");
+      if (c.ok) agendaVista = null;
+    };
+    const guardar = nodo("button", "Guardar");
+    guardar.onclick = () => enviar({texto: texto.value, ...(cuando.value && cuando.value !== a.cuando ? {cuando: cuando.value} : {})});
+    const hecho = nodo("button", a.estado === "hecho" ? "Reabrir" : "Hecho");
+    hecho.onclick = () => enviar({hecho: a.estado !== "hecho"});
+    el.append(texto, cuando, guardar, hecho, aviso);
+    return el;
+  });
+  porId("agenda").replaceChildren(...(items.length ? items : [nodo("p", "Sin recordatorios.")]));
+}
 let memoriaVista = null;
 function recuerdos() {
   const editando = document.activeElement && document.activeElement.closest && document.activeElement.closest("#recuerdos");
@@ -100,6 +129,7 @@ async function refrescar() {
     porId("stt").textContent = formato(mediana(marcas.map(m=>m.stt_listo-m.stt_cierre).filter(Number.isFinite)));
     porId("procesos").replaceChildren(...datos.procesos.sort((a,b)=>b.rss_mib-a.rss_mib).map(p=>fila(p.nombre,p.rss_mib+" MiB")));
     porId("trabajos").replaceChildren(...(datos.trabajos.length ? datos.trabajos.map(j=>fila(j.tipo+" · "+j.texto,j.estado)) : [nodo("p","Sin trabajos recientes.")]));
+    agenda();
     recuerdos();
     const clave = JSON.stringify(datos.turnos);
     if (ultima !== clave) { turnos(); ultima = clave; }
