@@ -797,11 +797,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F05 — Bloquear acciones mencionadas o negadas
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — F01
 - Procedimiento — Evalúa polaridad por cláusula y prueba una orden positiva junto a una negada con espías.
 - Aceptación — Ningún efecto accidental
-- Resultado — Pendiente.
+- Resultado — La polaridad se evalúa por cláusula: solo las órdenes afirmadas pueden ejecutarse ([detalle](PROGRESO.md#f05--bloquear-acciones-mencionadas-o-negadas))
 
 ### F06 — Priorizar información local del computador
 

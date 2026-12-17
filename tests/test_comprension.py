@@ -170,3 +170,40 @@ def test_f04_correccion_de_un_dato_ausente_no_se_aplica_a_ciegas():
 def test_f04_correccion_ambigua_se_reporta_sin_adivinar():
     r = corregir("Abre Spotify, mejor Discord")
     assert r.cambios == [] and r.sin_resolver == ["Discord"] and r.texto == "Abre Spotify"
+
+
+from core.comprension import acciones_permitidas, ejecutar_seguro, polaridad
+
+
+def test_f05_orden_positiva_junto_a_una_negada_con_espias():
+    espia = []
+    res, bloq = ejecutar_seguro("Abre Spotify pero no apagues la tele", espia.append)
+    assert espia == ["abre spotify"] and len(res) == 1
+    assert bloq and bloq[0][1] == "negada" and "apagues la tele" in bloq[0][0]
+
+
+@pytest.mark.parametrize("texto", [
+    "No apagues la tele", "Nunca abras Discord", "Mejor no cierres Spotify", "Ya no quiero que enciendas la luz y no la prendas",
+    "Dijo que apagues la tele", "Si te digo «apaga la tele» ¿qué haces?", "La frase \"abre Spotify\" es una orden",
+    "Por ejemplo, borra todo", "No sé si debería abrir Discord", "Cuando te diga pausa, pausas",
+])
+def test_f05_mencionadas_o_negadas_no_ejecutan_nada(texto):
+    espia = []
+    ejecutar_seguro(texto, espia.append)
+    assert espia == [], texto
+
+
+@pytest.mark.parametrize("texto, esperadas", [
+    ("Abre Spotify y no apagues la tele", ["abre spotify"]),
+    ("No, mejor pon salsa", ["pon salsa"]),                       # «no,» corrige; no niega la orden que sigue
+    ("Pon música, sube el volumen y luego apaga la tele", ["pon musica", "sube el volumen", "apaga la tele"]),
+    ("Cierra Discord, pero no cierres Spotify", ["cierra discord"]),
+    ("Oye Orión, abre YouTube", ["abre youtube"]),
+])
+def test_f05_ordenes_afirmadas(texto, esperadas):
+    assert acciones_permitidas(texto)[0] == esperadas
+
+
+def test_f05_polaridad_basica():
+    assert polaridad("no abras nada") == "negada" and polaridad("abre spotify") == "afirmada"
+    assert polaridad("dijo que apagues") == "mencion" and polaridad("tampoco apagues la luz") == "negada"

@@ -17,7 +17,7 @@ def plegar(texto):
 
 
 _VOCATIVO = re.compile(r"^(?:(?:oye|hey|ey|bmo|orion|oriel|ori|vimo|bimo)\s+)+")
-_CORTESIA = re.compile(r"^(?:(?:por favor|porfa|porfis|ya|entonces|pues|bueno|y|ahora|tambien)\s+)+")
+_CORTESIA = re.compile(r"^(?:(?:por favor|porfa|porfis|ya|entonces|pues|bueno|y|ahora|tambien|mejor)\s+)+")
 
 # Verbos de mando (imperativo tú, con o sin pronombre pegado: «ponme», «apágalo»).
 _IMPERATIVOS = (r"pon|poner|prende|prender|enciende|encender|apaga|apagar|abre|abrir|cierra|cerrar|baja|bajar|sube|subir|"
@@ -297,3 +297,68 @@ def corregir(texto):
         if coma and resto.strip():
             base = base.rstrip() + " " + resto.strip()
     return Autocorreccion(_quitar_relleno(base), cambios, sin)
+
+
+# ---- F05: acciones mencionadas o negadas ---------------------------------------------------------------------------
+_SEPARADOR = re.compile(r"\s*(?:,|;|\bpero\b|\bsino\b|\by\s+luego\b|\by\s+despues\b|\bluego\b|\bdespues\b|\by\b(?=\s+(?:no|nunca|jamas)\b)"
+                        r"|\by\b(?=\s+(?:" + _IMPERATIVOS + r")\b))\s*")
+_NEGACION = re.compile(rf"\b(?:no|nunca|jamas|tampoco|ni|sin|evita|evite|deja\s+de|deje\s+de|mejor\s+no|ya\s+no)\s+(?:me\s+|te\s+|lo\s+|la\s+|le\s+|se\s+)*"
+                       rf"(?:\w+)")
+_NO_RESPUESTA = re.compile(r"^no\s*$")
+_MENCION_INICIO = re.compile(
+    r"^(?:\w+\s+){0,3}?(?:dijo|dice|dijeron|dicen|me\s+dijo|le\s+dije|te\s+dije|le\s+dijo|te\s+dijo|pidio|pide|escribio|decia|"
+    r"cuando\s+(?:te\s+)?(?:digo|diga[s]?|pida[s]?|pido)|si\s+(?:te\s+)?(?:digo|diga[s]?|pido|pida[s]?)|por\s+ejemplo|como\s+cuando|"
+    r"la\s+(?:frase|palabra|orden|instruccion)|el\s+(?:comando|mensaje|texto|titulo)|la\s+cancion|no\s+se\s+si|no\s+se\s+como|"
+    r"se\s+puede|se\s+podria|quisiera\s+saber|me\s+pregunto|si\s+quisiera|si\s+quiero|aprende|ensename)\b")
+_SOLO_INTRODUCTOR = re.compile(r"^(?:por ejemplo|como cuando|si te digo|si te pido|cuando te diga|cuando te pida|la frase|el comando|la orden|dijo|dice|le dije|te dije|aprende|ensename)\s*$")
+_ENTRE_COMILLAS = re.compile(r"[«“\"'].+?[»”\"']")
+
+
+def _clausulas(texto):
+    """Cláusulas de la frase, sin vocativo ni muletillas; las que quedan vacías se descartan."""
+    sin_citas = _ENTRE_COMILLAS.sub(lambda m: " <cita> ", texto)
+    out = []
+    for c in _SEPARADOR.split(sin_citas):
+        limpio = _limpiar(c) if c else ""
+        if limpio:
+            out.append(limpio)
+    return out
+
+
+def polaridad(clausula):
+    """«afirmada», «negada» o «mencion» (cita, ejemplo, pregunta sobre el comando o hipótesis) de UNA cláusula."""
+    t = plegar(clausula)
+    if "<cita>" in t or "cita" == t.strip():
+        return "mencion"
+    t = _limpiar(t)
+    if _MENCION_INICIO.match(t):
+        return "mencion"
+    m = re.match(r"^(?:no|nunca|jamas|tampoco|ya no|mejor no|evita|deja de)\b", t)
+    if m:
+        return "negada"
+    if re.search(rf"\b(?:no|nunca|jamas)\s+(?:me\s+|te\s+|lo\s+|la\s+|le\s+|los\s+|las\s+|se\s+)*(?:{_IMPERATIVOS})\w*", t) or \
+            re.search(r"\b(?:no|nunca|jamas)\s+(?:vayas|pongas|abras|cierres|apagues|prendas|enciendas|borres|envies|mandes|llames|"
+                      r"reinicies|suspendas|elimines|quites|subas|bajes|cambies|toques|reproduzcas|silencies)\b", t):
+        return "negada"
+    return "afirmada"
+
+
+def acciones_permitidas(texto):
+    """Las cláusulas de ORDEN afirmadas: lo único que puede ejecutarse. Lo negado o mencionado se descarta
+    (pero se devuelve en `bloqueadas` para registrarlo)."""
+    permitidas, bloqueadas = [], []
+    heredar = False                                   # tras «por ejemplo,» lo que sigue también es mención
+    for c in _clausulas(texto):
+        p = "mencion" if heredar else polaridad(c)
+        heredar = p == "mencion" and bool(_SOLO_INTRODUCTOR.match(c))
+        if p == "afirmada" and clasificar(c)[0] in ("orden", "encargo"):
+            permitidas.append(c)
+        else:
+            bloqueadas.append((c, p if p != "afirmada" else clasificar(c)[0]))
+    return permitidas, bloqueadas
+
+
+def ejecutar_seguro(texto, ejecutar):
+    """Llama a `ejecutar(cláusula)` solo por cada orden afirmada. → (resultados, bloqueadas)."""
+    permitidas, bloqueadas = acciones_permitidas(texto)
+    return [ejecutar(c) for c in permitidas], bloqueadas
