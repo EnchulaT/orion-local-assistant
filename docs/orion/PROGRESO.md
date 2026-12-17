@@ -974,3 +974,7 @@ Nuevo `core/monitores.py` con la base común (`Incidente`, `Sostenido`: histére
 ## G12 — CPU
 
 `MonitorCPU` calcula el porcentaje entre dos muestras de `/proc/<pid>/stat` (no el promedio de vida que da `ps`), exige `sostener` muestras por encima del umbral (85 % de un núcleo, configurable), ignora protegidos y procesos recién aparecidos o con pid reutilizado (otro nombre), avisa una vez con propuesta («¿Quieres que cierre X?») y da «recuperado» al normalizarse o cuando el proceso desaparece a mitad del incidente; si un proceso se va durante la lectura simplemente no figura. Nunca envía señales. Pruebas en `tests/test_monitores.py` (carga sostenida, pico corto, desaparición, protegidos, lectura real). Revertir: quitar la clase.
+
+## G13 — Red
+
+`MonitorRed` lee solo el estado local (interfaz «up» con ruta por defecto en `/proc/net/route` y `/sys/class/net`; no envía ni un paquete): una caída transitoria (menos de `sostener` muestras) no avisa; una persistente avisa una vez («Perdí la conexión a internet y no vuelve») con la propuesta de seguir con lo que no necesita red, y al volver dice cuánto duró; se rearma. Lectura fallida o rota no inventa cortes. La prueba comprueba que el módulo no importa socket/urllib/requests/http. Pruebas en `tests/test_monitores.py`. Revertir: quitar la clase.

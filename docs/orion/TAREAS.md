@@ -973,11 +973,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G13 — Red
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Simula desconexiones transitorias, persistentes y recuperación sin generar tráfico de prueba no autorizado.
 - Aceptación — Informar de pérdidas persistentes de conexión
-- Resultado — Pendiente.
+- Resultado — `MonitorRed` informa de pérdidas persistentes y recuperación sin generar tráfico ([detalle](PROGRESO.md#g13--red))
 
 ### G14 — Jellyfin
 

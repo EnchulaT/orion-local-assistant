@@ -159,3 +159,43 @@ def test_g12_lectura_real_y_pid_reutilizado():
     m = mo.MonitorCPU(leer=lambda: next(it), reloj=iter([0, 10]).__next__, sostener=1)
     m.muestrear()
     assert m.muestrear() == []                              # otro nombre con el mismo pid: no se compara
+
+
+def red_serie(estados, **kw):
+    it, reloj = iter(estados), iter(range(0, 10000, 30))
+    return mo.MonitorRed(leer=lambda: {"conectada": next(it)}, reloj=lambda: next(reloj), **kw)
+
+
+def test_g13_caida_transitoria_no_avisa():
+    m = red_serie([True, False, False, True, True, False, True, True])
+    assert all(m.muestrear() == [] for _ in range(8))
+
+
+def test_g13_caida_persistente_avisa_una_vez_y_recuperacion_dice_cuanto_duro():
+    m = red_serie([True, False, False, False, False, False, True, True, True], sostener=3, recuperar=2)
+    r = [m.muestrear() for _ in range(9)]
+    assert r[3][0].nivel == "aviso" and "Perdí la conexión" in r[3][0].mensaje and "sin red" not in r[3][0].mensaje
+    assert r[4] == [] and r[5] == [] and r[6] == []
+    assert r[7][0].nivel == "recuperado" and "minuto" in r[7][0].mensaje and r[8] == []
+
+
+def test_g13_se_rearma_tras_recuperarse():
+    m = red_serie([False, False, False, True, True, False, False, False], sostener=3)
+    r = [m.muestrear() for _ in range(8)]
+    assert r[2][0].nivel == "aviso" and r[4][0].nivel == "recuperado" and r[7][0].nivel == "aviso"
+
+
+def test_g13_lectura_fallida_o_rota_no_inventa_cortes():
+    def falla():
+        raise OSError
+    m = mo.MonitorRed(leer=falla)
+    assert m.muestrear() == []
+    assert mo.MonitorRed(leer=lambda: None).muestrear() == []
+
+
+def test_g13_no_genera_trafico():
+    fuente = open(mo.__file__).read()
+    import re
+    importados = set(re.findall(r"^\s*(?:import|from)\s+(\w+)", fuente, re.M))
+    assert not importados & {"socket", "urllib", "requests", "http", "ssl", "asyncio"}
+    assert set(mo._leer_red()) == {"conectada", "interfaz"}

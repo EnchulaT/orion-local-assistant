@@ -244,3 +244,61 @@ class MonitorCPU:
             if est.activo:
                 incidentes.append(Incidente("cpu", f"cpu:{pid}", "recuperado", f"{nombre} (pid {pid}) terminó."))
         return incidentes
+
+
+def _leer_red():
+    """{"conectada": bool, "interfaz": str|None}: hay una interfaz física «up» con ruta por defecto.
+    Solo lee /sys y /proc: no envía ningún paquete (ni ping ni DNS)."""
+    import os
+    con_ruta = set()
+    try:
+        with open("/proc/net/route") as f:
+            for linea in list(f)[1:]:
+                c = linea.split()
+                if len(c) > 7 and c[1] == "00000000" and int(c[3], 16) & 1:     # destino 0.0.0.0 y flag UP
+                    con_ruta.add(c[0])
+    except OSError:
+        pass
+    for iface in sorted(con_ruta):
+        try:
+            with open(f"/sys/class/net/{iface}/operstate") as f:
+                if f.read().strip() in ("up", "unknown"):                       # «unknown»: túneles y VPN
+                    return {"conectada": True, "interfaz": iface}
+        except OSError:
+            continue
+    return {"conectada": False, "interfaz": None}
+
+
+class MonitorRed:
+    """G13: pérdida PERSISTENTE de conexión. Una caída corta (cambio de punto de acceso, renovar DHCP) no
+    avisa; si dura `sostener` muestras avisa una vez, y al volver dice cuánto duró el corte. Usa solo el
+    estado local de la red: no genera tráfico de prueba hacia nadie."""
+    origen = "red"
+
+    def __init__(self, sostener=3, recuperar=2, leer=_leer_red, reloj=None):
+        import time
+        self._estado = Sostenido(sostener, recuperar)
+        self._leer, self._reloj = leer, reloj or time.monotonic
+        self._desde = None                          # instante de la primera muestra sin red
+
+    def muestrear(self):
+        try:
+            conectada = bool(self._leer()["conectada"])
+        except (OSError, KeyError, TypeError):
+            return []
+        t = self._reloj()
+        if not conectada and self._desde is None:
+            self._desde = t
+        paso = self._estado.paso(not conectada)
+        if conectada and not self._estado.activo and paso != "fin":
+            self._desde = None                      # caída corta ya superada: se olvida
+        if paso == "inicio":
+            return [Incidente("red", "red", "aviso", "Perdí la conexión a internet y no vuelve.",
+                              "Puedo seguir con lo que no necesita red: recordatorios, música local y el computador.",
+                              {"desde": self._desde})]
+        if paso == "fin":
+            minutos = max(1, round((t - self._desde) / 60)) if self._desde is not None else 1
+            self._desde = None
+            return [Incidente("red", "red", "recuperado",
+                              f"Volvió la conexión tras unos {minutos} minuto{'s' if minutos != 1 else ''}.")]
+        return []
