@@ -1357,11 +1357,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J15 — Añadir OCR y accesibilidad antes de cargar modelos visuales.
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — J14
 - Procedimiento — Prueba texto accesible y OCR local en pantallas sintéticas. Evita cargar visión cuando basten.
 - Aceptación — Prueba texto accesible y OCR local en pantallas sintéticas. Evita cargar visión cuando basten.
-- Resultado — Pendiente.
+- Resultado — `core/pantalla.leer` prueba título de ventana y OCR local antes de pedir visión ([detalle](PROGRESO.md#j15--ocr-y-accesibilidad-antes-de-cargar-modelos-visuales))
 
 ### J16 — Comparar LFM3-VL-2B, Bolt y otros candidatos compatibles.
 
