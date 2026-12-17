@@ -909,11 +909,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G05 — Registrar resultados verificables
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — G01
 - Procedimiento — Asocia resultado con ID y comprobante mínimo sin secretos. Prueba fallos y resultados incompletos.
 - Aceptación — Evidencia de ejecución
-- Resultado — Pendiente.
+- Resultado — Cada trabajo terminado guarda un comprobante sin secretos y verificable ([detalle](PROGRESO.md#g05--registrar-resultados-verificables))
 
 ### G06 — Recuperar trabajos después de reiniciar
 

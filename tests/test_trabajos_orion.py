@@ -239,3 +239,47 @@ def test_g04_fin_explicito_libera_lo_retenido(tmp_path):
     assert not cola.paso()
     cola.fin_conversacion()
     assert cola.paso() and hechos == ["encargo"]
+
+
+def test_g05_comprobante_sin_secretos_y_verificable(tmp_path):
+    cola = ColaTrabajos(tmp_path / "c.db", lambda *a: "Listo. Bearer abcdefgh12345678 y token=SECRETO123", lambda x: None)
+    i = cola.agregar("encargo", "x")
+    assert cola.paso()
+    t = cola.consultar(i)
+    assert "SECRETO123" not in t["resultado"] and "abcdefgh12345678" not in t["resultado"]
+    c = cola.comprobante(i)
+    assert c["id"] == i and c["completo"] and c["estado"] == "hecho" and len(c["huella"]) == 16
+    assert "resultado" not in c and "Listo" not in json.dumps(c)           # el comprobante no lleva el texto
+    assert cola.verificar(i)
+    with cola._db() as db:                                                  # alterar el resultado lo delata
+        db.execute("UPDATE trabajos SET resultado='otro' WHERE id=?", (i,))
+    assert not cola.verificar(i)
+
+
+def test_g05_fallo_y_resultado_incompleto(tmp_path):
+    def procesar(tipo, texto, datos):
+        if texto == "falla":
+            raise RuntimeError("boom")
+        return None if texto == "vacio" else "   "
+    cola = ColaTrabajos(tmp_path / "c.db", procesar, lambda x: None)
+    a, b = cola.agregar("nota", "vacio"), cola.agregar("nota", "blanco")
+    f = cola.agregar("nota", "falla", prioridad=-1)
+    for _ in range(5):
+        cola.paso()
+    assert not cola.comprobante(a)["completo"] and not cola.verificar(a)
+    assert not cola.comprobante(b)["completo"]
+    cf = cola.comprobante(f)
+    assert cf["estado"] == "falló" and not cf["completo"] and cf["intento"] == 2
+    assert cola.comprobante(9999) is None and not cola.verificar(9999)
+
+
+def test_g05_cola_anterior_sin_columna_se_reabre(tmp_path):
+    import sqlite3
+    ruta = tmp_path / "vieja.db"
+    with sqlite3.connect(ruta) as db:
+        db.execute("""CREATE TABLE trabajos (id INTEGER PRIMARY KEY, creado TEXT NOT NULL, tipo TEXT NOT NULL,
+            texto TEXT NOT NULL, datos TEXT NOT NULL, estado TEXT NOT NULL DEFAULT 'pendiente',
+            intentos INTEGER NOT NULL DEFAULT 0, resultado TEXT, actualizado TEXT, clave TEXT UNIQUE)""")
+        db.execute("INSERT INTO trabajos(creado,tipo,texto,datos) VALUES('2026-01-01','nota','a','{}')")
+    cola = ColaTrabajos(ruta, lambda *a: "ok", lambda x: None)
+    assert cola.paso() and cola.verificar(1)

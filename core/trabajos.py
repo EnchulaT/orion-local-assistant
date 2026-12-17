@@ -1,5 +1,6 @@
 """Cola durable de un solo consumidor. El productor nunca espera al modelo."""
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -9,6 +10,19 @@ import time
 from contextlib import closing, contextmanager
 from datetime import datetime
 from pathlib import Path
+
+
+_SECRETO = re.compile(r"(?i)(?:\bBearer\s+[A-Za-z0-9._\-]{8,}|\b(?:sk|pk|ghp|gho|xox[bap])[-_][A-Za-z0-9_\-]{12,}"
+                      r"|\b(?:api[_-]?key|token|secret|password|contrase[nñ]a|clave)\s*[:=]\s*\S+|\b[A-Fa-f0-9]{32,}\b)")
+
+
+def sin_secretos(texto):
+    """Quita tokens, claves y contraseñas del texto antes de guardarlo como resultado."""
+    return _SECRETO.sub("[oculto]", texto or "")
+
+
+def huella(texto):
+    return hashlib.sha256((texto or "").encode("utf-8")).hexdigest()[:16]
 
 
 def ahora():
@@ -39,6 +53,8 @@ class ColaTrabajos:
             # G01: una cola anterior se reabre sin perder IDs; los trabajos viejos quedan en prioridad 0.
             if "prioridad" not in {f[1] for f in db.execute("PRAGMA table_info(trabajos)")}:
                 db.execute("ALTER TABLE trabajos ADD COLUMN prioridad INTEGER NOT NULL DEFAULT 0")
+            if "comprobante" not in {f[1] for f in db.execute("PRAGMA table_info(trabajos)")}:
+                db.execute("ALTER TABLE trabajos ADD COLUMN comprobante TEXT")
             db.execute("CREATE INDEX IF NOT EXISTS por_prioridad ON trabajos(estado,prioridad DESC,id)")
 
     @contextmanager
@@ -80,6 +96,18 @@ class ColaTrabajos:
             else:
                 filas = db.execute(f"SELECT {self._CAMPOS} FROM trabajos ORDER BY id")
             return [dict(r) for r in filas]
+
+    def comprobante(self, ident):
+        """Comprobante del último intento terminado (dict) o None."""
+        with self._db() as db:
+            fila = db.execute("SELECT comprobante FROM trabajos WHERE id=?", (ident,)).fetchone()
+        return json.loads(fila[0]) if fila and fila[0] else None
+
+    def verificar(self, ident):
+        """¿El resultado guardado coincide con su comprobante? False si falta, se alteró o quedó incompleto."""
+        c, t = self.comprobante(ident), self.consultar(ident)
+        return bool(c and t and c["completo"] and c["huella"] == huella(t["resultado"])
+                    and c["largo"] == len(t["resultado"] or ""))
 
     def cancelar(self, ident):
         """Cancela un trabajo pendiente o en curso (queda 'cancelado', no se reactiva al reabrir ni
@@ -130,15 +158,27 @@ class ColaTrabajos:
         try:
             resultado = self.procesar(trabajo["tipo"], trabajo["texto"], json.loads(trabajo["datos"]))
             estado = "hecho"
+            if not isinstance(resultado, str) or not resultado.strip():
+                completo = False                         # G05: terminó pero sin resultado utilizable
+                resultado = "" if resultado is None else str(resultado)
+            else:
+                completo = True
         except Exception as exc:
             estado = "pendiente" if trabajo["intentos"] < 2 else "falló"
             resultado = type(exc).__name__
+            completo = False
             print(f"[TRABAJOS] {trabajo['id']} {estado} ({resultado})", flush=True)
+        resultado = sin_secretos(resultado)
+        fin = ahora()
+        # G05: comprobante mínimo (sin el texto del resultado): quién, cuándo, cuánto y la huella del resultado.
+        comprobante = json.dumps({"id": trabajo["id"], "tipo": trabajo["tipo"], "estado": estado,
+                                  "intento": trabajo["intentos"], "fin": fin, "largo": len(resultado),
+                                  "huella": huella(resultado), "completo": completo})
         with self._db() as db:
             # G03: si se canceló mientras corría, el resultado se descarta y no se anuncia nada.
-            cambio = db.execute("UPDATE trabajos SET estado=?, resultado=?, actualizado=? "
+            cambio = db.execute("UPDATE trabajos SET estado=?, resultado=?, actualizado=?, comprobante=? "
                                 "WHERE id=? AND estado='en curso'",
-                                (estado, resultado, ahora(), trabajo["id"])).rowcount
+                                (estado, resultado, fin, comprobante, trabajo["id"])).rowcount
         if not cambio:
             return True
         if trabajo["tipo"] == "encargo" and estado != "pendiente":
