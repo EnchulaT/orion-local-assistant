@@ -930,3 +930,7 @@ Al probar el agente real con `monitor.mode = true` **no sonaba ninguna voz**: el
 ## H04 — Mover y enfocar ventanas
 
 `hyprland.enfocar(dirección)` y `mover(dirección, n)` actúan sobre la dirección elegida (no sobre el nombre), vuelven a consultar y devuelven `ok`, `ya_activa`, `cerrada` (la ventana desapareció antes o durante la acción), `fallo` o `invalido`. Tools `enfocar_app` y `mover_app` (`tools/escritorios.py`), casos TE-069/070. Un mundo simulado en `tests/test_hyprland.py` reproduce el cierre concurrente. Revertir: quitar funciones, tools y casos.
+
+## H05 — Consultar aplicaciones multimedia activas
+
+`core/multimedia.py`: `sesiones(gdbus)` lee por `gdbus` los reproductores MPRIS (lista de nombres, `PlaybackStatus` y `Metadata`) y devuelve `Sesion(app, estado, título, artista)` ordenadas reproduciendo → pausado → detenido; `reproduciendo()` filtra las que suenan. Sin D-Bus, sin reproductores o sin metadatos devuelve lista vacía o campos vacíos sin lanzar. Probado con respuestas simuladas (activa, pausada, ausente, cuatro simultáneas, comillas escapadas) y contra el D-Bus real (vio Chromium pausado). Pruebas: `tests/test_multimedia.py`. Revertir: borrar módulo y prueba.

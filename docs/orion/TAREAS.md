@@ -1053,11 +1053,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H05 — Consultar aplicaciones multimedia activas
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Simula sesiones multimedia activas, pausadas, ausentes y simultáneas.
 - Aceptación — Detección de reproducción
-- Resultado — Pendiente.
+- Resultado — `core/multimedia.sesiones()` lista las sesiones MPRIS con su estado ([detalle](PROGRESO.md#h05--consultar-aplicaciones-multimedia-activas))
 
 ### H06 — Distinguir música y vídeo
 
