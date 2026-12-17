@@ -805,11 +805,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F06 — Priorizar información local del computador
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — F01
 - Procedimiento — Resuelve métricas del equipo con proveedor local. Bloquea red en la prueba y verifica cero intentos.
 - Aceptación — Consultas de RAM permanecen locales
-- Resultado — Pendiente.
+- Resultado — Las métricas del equipo se resuelven con proveedor local y no abren la red ([detalle](PROGRESO.md#f06--priorizar-información-local-del-computador))
 
 ### F07 — Validar herramientas disponibles
 

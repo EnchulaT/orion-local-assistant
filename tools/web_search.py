@@ -193,6 +193,10 @@ def handle_search_web(args=None, context=None):
     value = args.get("query") or args.get("value")
     if not value:
         return "SEARCH_EMPTY"
+    from core import local_primero                     # F06: métricas del equipo, sin salir a internet
+    local = local_primero.responder(value, context)
+    if local:
+        return "SAY::" + local
     if DDGS is None:
         print("[BUSQUEDA] ddgs no está instalado.", flush=True)
         return "SEARCH_ERROR"
