@@ -1381,11 +1381,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J18 — Sincronizar pendientes y encargos entre dispositivos.
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — J17,D13,G06
 - Procedimiento — Sincroniza por ID y versión. Simula conflicto, desconexión y reenvío sin duplicar tareas ni efectos.
 - Aceptación — Sincroniza por ID y versión. Simula conflicto, desconexión y reenvío sin duplicar tareas ni efectos.
-- Resultado — Pendiente.
+- Resultado — `core/sincronizacion.py` sincroniza por ID y versión con reenvío idempotente y conflictos revisables ([detalle](PROGRESO.md#j18--sincronizar-pendientes-y-encargos-entre-dispositivos))
 
 ### J19 — Registrar fallos recurrentes y generar propuestas de mejora.
 
