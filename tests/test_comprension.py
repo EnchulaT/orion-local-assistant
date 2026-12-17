@@ -91,3 +91,46 @@ def test_f02_el_contexto_caduca_y_el_reinicio_lo_vacia():
 def test_f02_temas_y_entidades():
     assert tema_de("¿Cuánta RAM me queda?") == "recursos" and tema_de("hola") is None
     assert entidades_de("el clima de pasado mañana en Medellín") == {"cuando": "pasado manana", "lugar": "medellin"}
+
+
+from core.comprension import resolver_referencia as rr
+
+LISTA = ["Alicia en el país", "Bohemian Rhapsody", "Cumbia sampuesana"]
+
+
+@pytest.mark.parametrize("texto, i", [
+    ("el segundo", 1), ("Pon el primero", 0), ("la tercera", 2), ("el último", 2), ("el penúltimo", 1),
+    ("el número 2", 1), ("la 3", 2), ("el tercero por favor", 2),
+])
+def test_f03_ordinales_y_numeros(texto, i):
+    r = rr(texto, LISTA)
+    assert r.estado == "ok" and r.indice == i and r.elemento == LISTA[i]
+
+
+def test_f03_indice_invalido_pregunta_en_vez_de_adivinar():
+    r = rr("el quinto", LISTA)
+    assert r.estado == "indice_invalido" and "Solo tengo 3" in r.pregunta and r.elemento is None
+    assert rr("el número 0", LISTA).estado == "indice_invalido" and rr("la 12", LISTA).estado == "indice_invalido"
+    assert rr("el segundo", []).estado == "sin_lista"
+    assert rr("el penúltimo", ["a"]).estado == "indice_invalido"
+
+
+def test_f03_ese_con_foco_o_dos_referentes_plausibles():
+    assert rr("ese", LISTA, foco=1).elemento == "Bohemian Rhapsody"
+    r = rr("ese", LISTA)                                         # tres candidatos y nada que oriente
+    assert r.estado == "ambigua" and "3" in r.pregunta
+    assert rr("esa", ["única"]).elemento == "única" and rr("eso", []).estado == "sin_lista"
+
+
+def test_f03_lo_anterior_el_siguiente_y_el_otro():
+    assert rr("lo anterior", LISTA, foco=2).elemento == "Bohemian Rhapsody"
+    assert rr("el siguiente", LISTA, foco=0).elemento == "Bohemian Rhapsody"
+    assert rr("el siguiente", LISTA, foco=2).estado == "indice_invalido"
+    assert rr("lo anterior", LISTA).estado == "sin_referencia"
+    assert rr("el otro", LISTA[:2], foco=0).elemento == "Bohemian Rhapsody"
+    assert rr("el otro", LISTA, foco=0).estado == "ambigua"
+
+
+def test_f03_sin_referencia_no_inventa():
+    r = rr("pon salsa", LISTA, foco=1)
+    assert r.estado == "sin_referencia" and r.elemento is None

@@ -178,3 +178,70 @@ class ContextoIntencion:
                 res["tema"] = None
         self._actual, self._desde = {k: res[k] for k in ("clase", "tema", "entidades")}, self._reloj()
         return res
+
+
+# ---- F03: resolver referencias sobre una lista ordenada ------------------------------------------------------
+from dataclasses import dataclass
+
+_ORDINALES = {"primer": 1, "segund": 2, "tercer": 3, "cuart": 4, "quint": 5, "sext": 6, "septim": 7, "octav": 8,
+              "noven": 9, "decim": 10}
+_REF_ORDINAL = re.compile(r"\b(?:el|la|lo|al|del|de la)?\s*(" + "|".join(_ORDINALES) + r")(?:o|a|os|as)?\b")
+_REF_NUMERO = re.compile(r"\b(?:el|la)?\s*(?:numero|n|opcion|resultado)\s*(\d{1,2})\b|\b(?:el|la)\s+(\d{1,2})\b")
+_REF_ULTIMO = re.compile(r"\b(?:el|la|lo)\s+(ultimo|ultima|penultimo|penultima)\b")
+_REF_DEICTICO = re.compile(r"\b(?:ese|esa|eso|este|esta|esto|aquel|aquella|aquello)\b")
+_REF_ANTERIOR = re.compile(r"\b(?:lo|el|la)\s+anterior\b|\blo\s+de\s+antes\b")
+_REF_SIGUIENTE = re.compile(r"\b(?:lo|el|la)\s+siguiente\b")
+_REF_OTRO = re.compile(r"\b(?:el|la|lo)\s+otro\b|\b(?:la)\s+otra\b")
+
+
+@dataclass
+class Referencia:
+    estado: str                 # ok | sin_referencia | sin_lista | indice_invalido | ambigua
+    indice: int | None = None   # 0-based
+    elemento: object = None
+    pregunta: str = ""          # qué preguntar al usuario si no se pudo resolver
+
+
+def resolver_referencia(texto, lista, foco=None):
+    """Qué elemento de `lista` (ordenada como el usuario la oyó) señala `texto`. `foco` es el índice (0-based)
+    del elemento del que se hablaba. Nunca adivina: un índice fuera de rango o dos referentes plausibles
+    devuelven una pregunta en vez de elegir."""
+    t = plegar(texto)
+    n = len(lista or [])
+
+    def ok(i):
+        return Referencia("ok", i, lista[i])
+
+    def fuera(pedido):
+        return Referencia("indice_invalido", None, None,
+                          f"Solo tengo {n} {'opción' if n == 1 else 'opciones'}; no hay {pedido}.")
+    ordinal = _REF_ORDINAL.search(t)
+    numero = _REF_NUMERO.search(t)
+    ultimo = _REF_ULTIMO.search(t)
+    if ordinal or numero or ultimo:
+        if not n:
+            return Referencia("sin_lista", None, None, "No tengo ninguna lista a la que referirme.")
+        if ultimo:
+            i = n - 1 if ultimo.group(1).startswith("ultim") else n - 2
+            return ok(i) if 0 <= i < n else fuera("penúltimo")
+        pos = _ORDINALES[ordinal.group(1)] if ordinal else int(numero.group(1) or numero.group(2))
+        return ok(pos - 1) if 1 <= pos <= n else fuera(f"un número {pos}")
+    if _REF_ANTERIOR.search(t) or _REF_SIGUIENTE.search(t):
+        if not n or foco is None:
+            return Referencia("sin_referencia", None, None, "¿A cuál te refieres?")
+        i = foco - 1 if _REF_ANTERIOR.search(t) else foco + 1
+        return ok(i) if 0 <= i < n else Referencia("indice_invalido", None, None, "No hay nada en esa dirección.")
+    if _REF_OTRO.search(t):
+        if n == 2 and foco in (0, 1):
+            return ok(1 - foco)
+        return Referencia("ambigua", None, None, "¿Cuál otro?") if n > 1 else Referencia("sin_referencia", None, None,
+                                                                                    "¿A cuál te refieres?")
+    if _REF_DEICTICO.search(t):
+        if n == 0:
+            return Referencia("sin_lista", None, None, "No tengo ninguna lista a la que referirme.")
+        if foco is not None and 0 <= foco < n:
+            return ok(foco)
+        if n == 1:
+            return ok(0)
+        return Referencia("ambigua", None, None, "¿Cuál de las " + str(n) + " opciones?")
+    return Referencia("sin_referencia", None, None, "")

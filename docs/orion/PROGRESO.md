@@ -1006,3 +1006,7 @@ Nuevo `core/monitores.py` con la base común (`Incidente`, `Sostenido`: histére
 ## F02 — Crear contexto de última intención
 
 `core/comprension.ContextoIntencion` guarda clase, tema y entidades (cuándo, lugar) de la última intención con alcance de sesión (solo memoria, sin disco; reiniciar = vacío) y caducidad `ttl_s` (5 min). Un seguimiento («¿y mañana?», «¿y el viernes?») sin tema propio hereda tema y clase y cambia solo la entidad dicha, conservando las demás; un tema propio («pon música») lo reemplaza; sin contexto previo no inventa tema. `tema_de` y `entidades_de` son puros. Aún no sustituye al contexto de agenda del agente (D06): queda como pieza reutilizable para F03/F04/F08. Pruebas en `tests/test_comprension.py`. Revertir: quitar la clase y funciones.
+
+## F03 — Resolver referencias
+
+`comprension.resolver_referencia(texto, lista, foco)` → `Referencia(estado, índice, elemento, pregunta)`: ordinales (primero…décimo), «el número N», «el último/penúltimo», «lo anterior»/«el siguiente» (respecto a `foco`), «el otro» (solo si hay dos) y deícticos («ese», «esa», «eso») con el foco o con una sola opción. Un índice fuera de rango, una lista vacía o dos referentes plausibles («ese» entre tres sin foco) no se adivinan: devuelven `indice_invalido`, `sin_lista` o `ambigua` con la pregunta que corresponde. Pruebas en `tests/test_comprension.py`. Revertir: quitar la función y sus patrones.

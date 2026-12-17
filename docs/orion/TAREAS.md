@@ -781,11 +781,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F03 — Resolver referencias
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — F02
 - Procedimiento — Resuelve referencias sobre lista ordenada. Prueba índice inválido y dos referentes plausibles.
 - Aceptación — «Ese», «el segundo», «lo anterior»
-- Resultado — Pendiente.
+- Resultado — «ese», «el segundo» y «lo anterior» se resuelven sobre una lista ordenada, preguntando si hay duda ([detalle](PROGRESO.md#f03--resolver-referencias))
 
 ### F04 — Detectar autocorrecciones
 
