@@ -22,6 +22,18 @@ Tiny Aya sale en dos hojas (e09: 2,67; e16: 2,00): la misma respuesta cambia 0,6
 
 Mediciones de velocidad y memoria de estos modelos: `benchmarks/results/e09|e11|e16/charla.md` y `PROGRESO.md` (E09, E11, E16, E24–E27). El modelo de charla actual del agente sigue siendo Tiny Aya Global 3B.
 
+## Referencia con modelos de 4B (hoja `benchmarks/results/ref4b/charla_ciega.md`)
+
+Misma escala, 12 frases, una pasada, a ciegas; clave revelada después.
+
+| Modelo | Notas | Media | Notas ≥4 | Notas ≤2 | Primer token | tok/s |
+|---|---|---|---|---|---|---|
+| Qwen3.5-4B-Q4_K_M | 12 | 2.75 | 5 | 6 | 1,09 s | 6,3 |
+| Ternary-Bonsai-2-4B-Q2_0 | 12 | 2.08 | 2 | 7 | 1,28 s | 9,9 |
+| tiny-aya-global-q4_k_m (ancla) | 12 | 2.00 | 1 | 8 | 0,56 s | 11,9 |
+
+Qwen3.5-4B supera al ancla por 0,75, justo en el borde de lo que se puede distinguir del ruido (~0,7); con una sola calificadora y 12 frases no es concluyente. Bonsai-4B queda igual que Tiny Aya. Tiny Aya sacó 2,00 en esta hoja (2,33 en el conjunto anterior), de modo que la ancla se mantiene. Qwen3.5-4B responde mejor cuando acierta (dos 5) pero también falla (cuatro 1), y cuesta el doble en primer token y casi la mitad de velocidad que Tiny Aya: mejora dudosa a cambio de latencia clara. No se cambia el modelo de charla. Una nota de la hoja venía sin paréntesis de cierre («nota: 3:») y se leyó como 3.
+
 ## Qué revisar con un modelo mayor
 
 - Por qué las respuestas bajan: inventos («café con pan», «receta» de Grupo Niche), no responder a lo dicho, tono de manual de autoayuda, respuestas de una frase sin vuelta.
