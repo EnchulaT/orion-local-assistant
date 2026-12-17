@@ -981,11 +981,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G14 — Jellyfin
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Usa comprobación de lectura autorizada. Distingue tiempo agotado, acceso denegado y servicio caído sin reiniciar.
 - Aceptación — Consultar disponibilidad autorizada
-- Resultado — Pendiente.
+- Resultado — Comprobación HTTP de solo lectura que distingue caído, tiempo agotado y acceso denegado ([detalle](PROGRESO.md#g14--jellyfin))
 
 ### G15 — Servicios domésticos
 

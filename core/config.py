@@ -17,6 +17,8 @@ SUMIDERO_AEC = "bmo_ec_sink"
 DEFAULT_CONFIG = {
     "internet": True,
     "servidor_ssh": "",  # usuario@IPv4 privada de casa. Sin contraseñas.
+    "jellyfin_url": "",  # http://IP:8096 (red de la casa); G14 solo lee, nunca reinicia
+    "jellyfin_http_timeout_s": 4,
     "voz_orden_min": 0.90,
     "turnos_jsonl": "logs/orion/turnos.jsonl",
     "tablero_puerto": 8765,  # 0 para desactivar

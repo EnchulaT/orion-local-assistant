@@ -978,3 +978,7 @@ Nuevo `core/monitores.py` con la base común (`Incidente`, `Sostenido`: histére
 ## G13 — Red
 
 `MonitorRed` lee solo el estado local (interfaz «up» con ruta por defecto en `/proc/net/route` y `/sys/class/net`; no envía ni un paquete): una caída transitoria (menos de `sostener` muestras) no avisa; una persistente avisa una vez («Perdí la conexión a internet y no vuelve») con la propuesta de seguir con lo que no necesita red, y al volver dice cuánto duró; se rearma. Lectura fallida o rota no inventa cortes. La prueba comprueba que el módulo no importa socket/urllib/requests/http. Pruebas en `tests/test_monitores.py`. Revertir: quitar la clase.
+
+## G14 — Jellyfin
+
+`core/servicios_http.py`: `comprobar(url, token)` hace un GET (token solo en la cabecera `X-Emby-Token`, nunca en la URL), sin seguir redirecciones, solo hacia IP privadas (LAN, Tailscale, localhost; los dominios no se resuelven) y devuelve `disponible`, `caido` (conexión rechazada), `tiempo_agotado`, `acceso_denegado` (401/403: vivo pero la credencial no sirve), `error_servicio` (5xx), `no_permitido` o `no_configurado`; `decir()` da la frase hablada. `jellyfin(config, token)` usa `/System/Info/Public` sin credencial o `/System/Info` con ella; claves nuevas `jellyfin_url` y `jellyfin_http_timeout_s`. No reinicia nada (el reinicio sigue siendo `servidor_casa` con confirmación). Pruebas con dobles: `tests/test_servicios_http.py`. Pendiente de usuario: poner `jellyfin_url` en `config.local.json`. Revertir: borrar módulo, prueba y las dos claves.
