@@ -108,3 +108,54 @@ def test_g11_no_toca_archivos():
 
 def test_g11_lectura_real():
     assert isinstance(mo.MonitorDisco().muestrear(), list)
+
+
+def cpu_serie(muestras, **kw):
+    """muestras: lista de dicts pid → (nombre, ticks). Reloj: 10 s por muestra; 100 ticks/s."""
+    it, reloj = iter(muestras), iter(range(0, 1000, 10))
+    return mo.MonitorCPU(leer=lambda: next(it), reloj=lambda: next(reloj), **kw)
+
+
+def acumulado(pct, n, base=0, dt=10, hz=100):
+    return [base + int(pct / 100 * hz * dt * i) for i in range(n)]
+
+
+def test_g12_consumo_sostenido_avisa_una_vez_y_solo_propone():
+    t = acumulado(95, 8)
+    m = cpu_serie([{7: ("minero", t[i]), 8: ("bash", 5)} for i in range(8)], sostener=3)
+    r = [m.muestrear() for _ in range(8)]
+    assert r[0] == [] and r[1] == [] and r[2] == []        # la 1.ª solo fija la base; luego 3 muestras sostenidas
+    assert r[3][0].nivel == "aviso" and "minero" in r[3][0].mensaje and "95%" in r[3][0].mensaje
+    assert r[3][0].propuesta == "¿Quieres que cierre minero?" and all(x == [] for x in r[4:])
+
+
+def test_g12_pico_corto_no_avisa():
+    ticks = [0, 950, 950, 1900, 1900, 1900]                # 95 % una muestra de cada dos
+    m = cpu_serie([{7: ("compilador", x)} for x in ticks], sostener=3)
+    assert all(m.muestrear() == [] for _ in ticks)
+
+
+def test_g12_proceso_que_desaparece_durante_el_incidente_se_da_por_terminado():
+    t = acumulado(99, 6)
+    muestras = [{7: ("minero", t[i])} for i in range(4)] + [{}, {}]
+    m = cpu_serie(muestras, sostener=2)
+    r = [m.muestrear() for _ in range(6)]
+    assert r[2][0].nivel == "aviso" and r[4][0].nivel == "recuperado" and "terminó" in r[4][0].mensaje
+    assert r[5] == []
+
+
+def test_g12_protegidos_ignorados_y_recuperacion_por_calma():
+    t = acumulado(99, 4) + [x + 396 for x in [0, 0, 0, 0]]
+    m = cpu_serie([{7: ("app", t[i]), 1: ("systemd", i * 1000)} for i in range(8)], sostener=2, recuperar=2)
+    r = [m.muestrear() for _ in range(8)]
+    assert all("systemd" not in i.mensaje for lista in r for i in lista)
+    assert r[2][0].nivel == "aviso" and r[5][0].nivel == "recuperado"
+
+
+def test_g12_lectura_real_y_pid_reutilizado():
+    m = mo.MonitorCPU()
+    assert m.muestrear() == [] and isinstance(m.muestrear(), list)
+    it = iter([{7: ("a", 0)}, {7: ("b", 99999)}])
+    m = mo.MonitorCPU(leer=lambda: next(it), reloj=iter([0, 10]).__next__, sostener=1)
+    m.muestrear()
+    assert m.muestrear() == []                              # otro nombre con el mismo pid: no se compara

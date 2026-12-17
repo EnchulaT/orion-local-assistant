@@ -970,3 +970,7 @@ Nuevo `core/monitores.py` con la base común (`Incidente`, `Sostenido`: histére
 ## G11 — Almacenamiento
 
 `MonitorDisco` (en `core/monitores.py`): por cada volumen (rutas que comparten disco cuentan una vez) avisa si queda menos de `minimo_gb` (10) o `minimo_pct` (5 %) durante 2 muestras, otra vez como crítico si baja a la mitad, y «recuperado» cuando sube un 10 % por encima del umbral con 2 muestras buenas (evita avisar sin parar al oscilar en el borde); luego se rearma. Rutas inexistentes se ignoran. La propuesta es buscar archivos grandes; el módulo no contiene ninguna operación de borrado (autonomía: eliminar = confirmación explícita). Pruebas en `tests/test_monitores.py` (cruce, recuperación con margen, rearme, dos volúmenes, mismo disco, crítico único). Revertir: quitar la clase.
+
+## G12 — CPU
+
+`MonitorCPU` calcula el porcentaje entre dos muestras de `/proc/<pid>/stat` (no el promedio de vida que da `ps`), exige `sostener` muestras por encima del umbral (85 % de un núcleo, configurable), ignora protegidos y procesos recién aparecidos o con pid reutilizado (otro nombre), avisa una vez con propuesta («¿Quieres que cierre X?») y da «recuperado» al normalizarse o cuando el proceso desaparece a mitad del incidente; si un proceso se va durante la lectura simplemente no figura. Nunca envía señales. Pruebas en `tests/test_monitores.py` (carga sostenida, pico corto, desaparición, protegidos, lectura real). Revertir: quitar la clase.

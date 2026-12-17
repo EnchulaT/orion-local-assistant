@@ -965,11 +965,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G12 — CPU
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Inyecta carga sostenida y proceso desaparecido durante la lectura. Verifica aviso sin cierre.
 - Aceptación — Detectar procesos con consumo anómalo sostenido
-- Resultado — Pendiente.
+- Resultado — `MonitorCPU` detecta consumo sostenido por proceso, tolera procesos que desaparecen y no cierra nada ([detalle](PROGRESO.md#g12--cpu))
 
 ### G13 — Red
 

@@ -173,3 +173,74 @@ class MonitorDisco:
                                             f"El espacio en {ruta} es crítico: {_gb(libre)} libres.",
                                             "", {"ruta": ruta, "libre": libre, "total": total}))
         return incidentes
+
+
+def _leer_cpu():
+    """{pid: (nombre, ticks de CPU acumulados)} de /proc. Un proceso que desaparece a mitad de lectura
+    simplemente no figura."""
+    import os
+    filas = {}
+    for entrada in os.listdir("/proc"):
+        if not entrada.isdigit():
+            continue
+        try:
+            with open(f"/proc/{entrada}/stat") as f:
+                texto = f.read()
+        except OSError:
+            continue                                # se fue mientras leíamos
+        ini, fin = texto.find("("), texto.rfind(")")
+        if ini < 0 or fin < ini:
+            continue
+        campos = texto[fin + 2:].split()
+        try:
+            filas[int(entrada)] = (texto[ini + 1:fin], int(campos[11]) + int(campos[12]))
+        except (IndexError, ValueError):
+            continue
+    return filas
+
+
+class MonitorCPU:
+    """G12: procesos con consumo de CPU anómalo SOSTENIDO. Calcula el porcentaje entre dos muestras
+    (no el promedio de toda la vida del proceso, que es lo que da `ps`), exige que dure `sostener`
+    muestras y solo avisa y propone: no cierra nada. Un proceso que desaparece se da por recuperado."""
+    origen = "cpu"
+
+    def __init__(self, umbral_pct=85.0, sostener=4, recuperar=2, ignorar=(), leer=_leer_cpu,
+                 reloj=None, hz=100):
+        import time
+        self.umbral_pct, self.ignorar = umbral_pct, set(ignorar) | PROTEGIDOS
+        self._sostener, self._recuperar = sostener, recuperar
+        self._leer, self._reloj, self._hz = leer, reloj or time.monotonic, hz
+        self._previo = None                            # (instante, {pid: (nombre, ticks)})
+        self._estados = {}                             # pid → (nombre, Sostenido)
+
+    def muestrear(self):
+        try:
+            ahora = self._leer()
+        except OSError:
+            return []
+        t = self._reloj()
+        previo, self._previo = self._previo, (t, ahora)
+        if previo is None or t <= previo[0]:
+            return []
+        dt, anterior = t - previo[0], previo[1]
+        incidentes = []
+        for pid, (nombre, ticks) in ahora.items():
+            if nombre in self.ignorar or pid not in anterior or anterior[pid][0] != nombre:
+                continue                               # nuevo (o pid reutilizado): sin base para comparar
+            pct = 100 * max(0, ticks - anterior[pid][1]) / self._hz / dt
+            nom, est = self._estados.setdefault(pid, (nombre, Sostenido(self._sostener, self._recuperar)))
+            paso = est.paso(pct >= self.umbral_pct)
+            if paso == "inicio":
+                incidentes.append(Incidente(
+                    "cpu", f"cpu:{pid}", "aviso",
+                    f"{nombre} (pid {pid}) lleva un rato usando {pct:.0f}% de un núcleo.",
+                    f"¿Quieres que cierre {nombre}?", {"pid": pid, "nombre": nombre, "pct": round(pct)}))
+            elif paso == "fin":
+                incidentes.append(Incidente("cpu", f"cpu:{pid}", "recuperado",
+                                            f"{nombre} (pid {pid}) volvió a un consumo normal."))
+        for pid in [p for p in self._estados if p not in ahora]:     # desapareció
+            nombre, est = self._estados.pop(pid)
+            if est.activo:
+                incidentes.append(Incidente("cpu", f"cpu:{pid}", "recuperado", f"{nombre} (pid {pid}) terminó."))
+        return incidentes
