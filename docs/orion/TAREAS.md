@@ -1127,7 +1127,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 - Estado — pendiente
 - Dependencias — H11
-- Procedimiento — El usuario (Premium) crea su propio Client ID en Spotify for Developers (nivel Personal) y guarda el token en un archivo que el agente no puede leer (permisos del sistema o bloqueo explícito en las reglas de Claude Code). El panel lo usa el usuario con clics; el agente solo escribe y prueba el código con respuestas simuladas, sin ver credenciales. El panel no comparte módulos, herramientas ni contexto con la voz ni con el LLM y no pasa contenido de Spotify al modelo (Developer Policy III.14).
+- Procedimiento — El usuario (Premium) crea su propio Client ID en Spotify for Developers (nivel Personal) y guarda el token en un archivo que el agente no puede leer (permisos del sistema o bloqueo explícito en las reglas de Claude Code). El panel lo usa el usuario con clics; el agente solo escribe y prueba el código con respuestas simuladas, sin ver credenciales. El panel es solo manual (clics del usuario): no recibe órdenes de voz ni lo invoca el agente, porque la Developer Policy III.03 prohíbe asistentes y control por voz con la Web API; no comparte módulos, herramientas ni contexto con la voz ni con el LLM.
 - Aceptación — El panel muestra dispositivos y transfiere la reproducción con credenciales que el agente nunca lee; una prueba comprueba que ningún módulo de voz ni de herramientas lo importa.
 - Resultado — Pendiente. Reglas vigentes y alcance en [H11](PROGRESO.md#h11--evaluar-panel-manual-independiente-para-spotify).
 
