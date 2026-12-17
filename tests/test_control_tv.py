@@ -190,3 +190,115 @@ def test_h09_las_tools_distinguen_apagada_de_sin_respuesta(monkeypatch):
     assert "no responde en la red" in tv.tv_abrir_app(app="netflix")
     assert "no responde en la red" in tv.tv_apagar()
     assert "no responde en la red" in tv.tv_fijar_volumen(nivel="10")
+
+
+# --- H13: controles locales y app activa -------------------------------------------------------
+@pytest.fixture
+def mando(monkeypatch):
+    t = _TVFalsa()
+    monkeypatch.setattr(tv, "_red", lambda: ("10.0.0.2", "aa:bb:cc:dd:ee:ff", "10.0.0.255"))
+    monkeypatch.setattr(tv, "_tv", lambda: t)
+    monkeypatch.setattr(tv, "_encendida", lambda: True)
+    monkeypatch.setattr(tv, "ESPERA_NAVEGACION_S", 0)
+    return t
+
+
+def _apps(monkeypatch, *secuencia):
+    """Cada llamada a app_activa() consume un elemento: clave de app visible, None (ninguna) o «?» (sin respuesta)."""
+    it, actual = iter(secuencia), {}
+    original = getattr(tv.app_activa, "__wrapped__", tv.app_activa)
+
+    def visible(tizen_id):
+        if actual["v"] == "?":
+            return None
+        return actual["v"] == next(k for k, a in tv.APPS.items() if a["tizen_id"] == tizen_id)
+
+    def app_activa():
+        actual["v"] = next(it)
+        return original()
+    monkeypatch.setattr(tv, "_app_visible", visible)
+    app_activa.__wrapped__ = original
+    monkeypatch.setattr(tv, "app_activa", app_activa)
+
+
+def test_h13_atajos_de_voz():
+    from tools.registry import match_shortcut
+    for frase, accion in (("pausa el video en la tele", "pausa"), ("reanuda la tele", "reanuda"),
+                          ("adelanta en el televisor", "adelanta"), ("ve al inicio de la tele", "inicio"),
+                          ("atrás en la tv", "atrás")):
+        m = match_shortcut(frase)
+        assert m and m[0] == "tv_control" and m[1]["accion"] == accion, frase
+    assert match_shortcut("pausa en spotify")[0] == "spotify_control"
+    assert (match_shortcut("qué app está abierta en la tele") or ("",))[0] == "tv_app_activa"
+
+
+def test_h13_pausa_manda_la_tecla_y_no_afirma_que_se_aplico(mando, monkeypatch):
+    _apps(monkeypatch, "youtube")
+    r = tv.tv_control(accion="pausa")
+    assert mando.teclas == ["KEY_PAUSE"]
+    assert "YouTube" in r and "no me dice si lo aplicó" in r
+
+
+def test_h13_solo_teclas_de_reproduccion_y_navegacion(mando):
+    assert "No entendí" in tv.tv_control(accion="apagar")
+    assert "No entendí" in tv.tv_control(accion="KEY_POWER")
+    assert mando.teclas == []
+
+
+def test_h13_inicio_comprueba_que_salio_de_la_app(mando, monkeypatch):
+    _apps(monkeypatch, "netflix", None)
+    assert tv.tv_control(accion="inicio") == "Listo, salí de Netflix."
+    assert mando.teclas == ["KEY_HOME"]
+
+
+def test_h13_si_la_app_sigue_abierta_lo_dice(mando, monkeypatch):
+    _apps(monkeypatch, "netflix", "netflix")
+    assert "Netflix sigue abierto" in tv.tv_control(accion="inicio")
+
+
+def test_h13_sin_lectura_no_afirma_exito(mando, monkeypatch):
+    _apps(monkeypatch, "netflix", "?")
+    r = tv.tv_control(accion="atrás")
+    assert "no pude comprobar" in r and "Listo" not in r
+
+
+def test_h13_desconexion_a_mitad_no_dice_listo(mando, monkeypatch):
+    _apps(monkeypatch, "youtube")
+    def falla(tecla):
+        raise ConnectionResetError("sin tele")
+    mando.send_key = falla
+    r = tv.tv_control(accion="pausa")
+    assert "dejó de responder" in r and "No sé si se ejecutó" in r and "Listo" not in r
+
+
+def test_h13_tele_apagada_o_ausente_no_manda_nada(mando, monkeypatch):
+    monkeypatch.setattr(tv, "_encendida", lambda: False)
+    monkeypatch.setattr(tv, "_ULTIMO_ESTADO", "sin_respuesta")
+    assert "no responde en la red" in tv.tv_control(accion="pausa")
+    assert "no responde en la red" in tv.tv_app_activa()
+    assert mando.teclas == []
+
+
+def test_h13_app_activa(mando, monkeypatch):
+    _apps(monkeypatch, "jellyfin")
+    assert tv.tv_app_activa() == "Tienes Jellyfin abierto en la tele."
+    _apps(monkeypatch, None)
+    monkeypatch.setattr(tv, "_app_corriendo", lambda i: False)
+    assert "No veo Netflix, YouTube ni Jellyfin" in tv.tv_app_activa()
+    _apps(monkeypatch, "?")
+    assert "no me dejó ver" in tv.tv_app_activa()
+
+
+def test_h13_app_corriendo_sin_confirmar_pantalla(mando, monkeypatch):
+    """YouTube en su pantalla de perfiles: la TV dice running y visible=false."""
+    _apps(monkeypatch, None)
+    monkeypatch.setattr(tv, "_app_corriendo", lambda i: i == tv.APPS["youtube"]["tizen_id"])
+    r = tv.tv_app_activa()
+    assert "YouTube está corriendo" in r and "no puedo confirmar" in r and "Tienes" not in r
+    monkeypatch.setattr(tv, "_app_corriendo", lambda i: True)
+    _apps(monkeypatch, None)
+    assert "Netflix y YouTube y Jellyfin están corriendo" in tv.tv_app_activa()
+    _apps(monkeypatch, None)
+    monkeypatch.setattr(tv, "_app_corriendo", lambda i: i == tv.APPS["youtube"]["tizen_id"])
+    monkeypatch.setattr(tv, "_abrir_app", lambda clave: False)
+    assert "no puedo confirmar que esté en pantalla" in tv.tv_abrir_app(app="youtube")

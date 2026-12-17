@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "total": 52,
+  "total": 62,
   "esquemas": [
     {
       "type": "function",
@@ -134,6 +134,25 @@
     {
       "type": "function",
       "function": {
+        "name": "cambiar_escritorio",
+        "description": "Switches to a numbered workspace (virtual desktop) of the computer.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "numero": {
+              "type": "string",
+              "description": "Workspace number, e.g. 3 or 'tres'."
+            }
+          },
+          "required": [
+            "numero"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
         "name": "cerrar_app",
         "description": "Closes open applications or windows on the computer by name (e.g. Spotify, Discord).",
         "parameters": {
@@ -185,6 +204,25 @@
             }
           },
           "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "completar_contexto",
+        "description": "Marks as done the reminder that was just announced (e.g. 'ya lo hice')",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "texto": {
+              "type": "string",
+              "description": "What the user said, word for word (in Spanish)."
+            }
+          },
+          "required": [
+            "texto"
+          ]
         }
       }
     },
@@ -344,6 +382,25 @@
     {
       "type": "function",
       "function": {
+        "name": "enfocar_app",
+        "description": "Brings an already open application window to the front.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "app": {
+              "type": "string",
+              "description": "Name of the open application."
+            }
+          },
+          "required": [
+            "app"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
         "name": "esconder_culebrita",
         "description": "Hides the assistant's floating window",
         "parameters": {
@@ -368,6 +425,25 @@
           },
           "required": [
             "texto"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "estado_servicio",
+        "description": "Checks whether a home service from the allowed list (e.g. Jellyfin) is running. Read-only.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "servicio": {
+              "type": "string",
+              "description": "Name of the home service."
+            }
+          },
+          "required": [
+            "servicio"
           ]
         }
       }
@@ -430,6 +506,30 @@
     {
       "type": "function",
       "function": {
+        "name": "mover_app",
+        "description": "Moves an open application window to another numbered workspace.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "app": {
+              "type": "string",
+              "description": "Name of the open application."
+            },
+            "escritorio": {
+              "type": "string",
+              "description": "Destination workspace number."
+            }
+          },
+          "required": [
+            "app",
+            "escritorio"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
         "name": "olvidar",
         "description": "Forget a remembered fact. Use when the user says things like: \"olvida que {dato}\"; \"olvida lo de {dato}\".",
         "parameters": {
@@ -460,6 +560,25 @@
             }
           },
           "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "posponer_recordatorio",
+        "description": "Postpones the reminder that was just announced (e.g. 'avísame otra vez en diez minutos')",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "texto": {
+              "type": "string",
+              "description": "What the user said, word for word (in Spanish)."
+            }
+          },
+          "required": [
+            "texto"
+          ]
         }
       }
     },
@@ -540,6 +659,25 @@
           },
           "required": [
             "consulta"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "reprogramar_recordatorio",
+        "description": "Moves a reminder to another day or time (e.g. 'pásalo para el viernes')",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "texto": {
+              "type": "string",
+              "description": "What the user said, word for word (in Spanish)."
+            }
+          },
+          "required": [
+            "texto"
           ]
         }
       }
@@ -730,6 +868,18 @@
     {
       "type": "function",
       "function": {
+        "name": "tv_app_activa",
+        "description": "Tells which app is open on the Samsung TV (Netflix, YouTube or Jellyfin) Use when the user says things like: \"que app esta abierta en la tele\"; \"que app esta abierta en el televisor\"; \"que app esta abierta en la tv\".",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
         "name": "tv_bajar_volumen",
         "description": "Lowers the TV volume by N steps (relative, not an absolute level) Use when the user says things like: \"baja el volumen de la tele\"; \"baja el volumen del televisor\"; \"baja el volumen de la tv\".",
         "parameters": {
@@ -741,6 +891,25 @@
             }
           },
           "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "tv_control",
+        "description": "Playback and navigation keys on the Samsung TV: pause, resume, fast-forward, rewind, back, home",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "accion": {
+              "type": "string",
+              "description": "pausa, reanuda, adelanta, retrocede, atrás or inicio"
+            }
+          },
+          "required": [
+            "accion"
+          ]
         }
       }
     },
@@ -801,6 +970,26 @@
           "type": "object",
           "properties": {},
           "required": []
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "volumen_pc",
+        "description": "Changes the volume of the computer's speakers: raise, lower, mute, or set an exact level.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "accion": {
+              "type": "string",
+              "description": "sube, baja, silencia or activa."
+            },
+            "nivel": {
+              "type": "string",
+              "description": "Exact level 0-100, e.g. 40."
+            }
+          }
         }
       }
     },

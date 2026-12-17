@@ -1117,11 +1117,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H13 — Mejorar control local de YouTube y aplicaciones del televisor
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — H09
 - Procedimiento — Prueba controles locales autorizados, verifica aplicación activa y maneja desconexión sin afirmar éxito.
 - Aceptación — Resultados comprobables
-- Resultado — Pendiente.
+- Resultado — Pausa, reanudar, adelantar, retroceder, atrás e inicio por teclas locales, y «qué app está abierta»; comprobados en la TV real; nunca se afirma éxito que la TV no confirma ([detalle](PROGRESO.md#h13--mejorar-control-local-de-youtube-y-aplicaciones-del-televisor))
 
 ### I01 — Crear controlador de sesión independiente
 

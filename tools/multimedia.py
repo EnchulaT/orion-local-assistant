@@ -154,7 +154,10 @@ def youtube_tv(consulta: str, video_id: str = ""):
         r = requests.post(tv._dial_url() + "/YouTube", data="v=" + video, timeout=6, allow_redirects=False,
                           headers={"Origin": tv.APPS["youtube"]["origin"], "Content-Type": "text/plain"})
         if 200 <= r.status_code < 300:
-            return "Envié el video a la tele. No puedo comprobar si empezó a sonar."
+            yt = tv.APPS["youtube"]
+            if tv._esperar_corriendo(yt["dial"], yt["espera"], yt["tizen_id"]):
+                return "Envié el video y YouTube está abierto en la tele. No puedo comprobar si empezó a sonar."
+            return "Envié el video, pero no veo YouTube abierto en la tele."
     except requests.RequestException:
         pass
     return "La tele no confirmó la solicitud del video."

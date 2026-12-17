@@ -4,7 +4,7 @@ import math
 import subprocess
 
 LECTURA = frozenset({
-    "get_time", "battery_status", "calculate", "contar_chiste", "estado_pc", "tv_volumen_actual",
+    "get_time", "battery_status", "calculate", "contar_chiste", "estado_pc", "tv_volumen_actual", "tv_app_activa",
     "listar_recordatorios", "que_sabes_de_mi", "check_whatsapp", "terminar_charla", "estado_trabajos",
     "consultar_jellyfin", "consultar_errores_jellyfin", "consultar_arr",
 })
@@ -14,7 +14,7 @@ REVERSIBLES = frozenset({
     "abrir_app", "abrir_spotify", "abrir_univalle", "abrir_roblox", "abrir_whatsapp",
     "activar_charla", "mostrar_culebrita", "esconder_culebrita", "set_timer", "crear_recordatorio",
     "recordar", "tv_apagar", "tv_encender", "tv_subir_volumen", "tv_bajar_volumen",
-    "tv_fijar_volumen", "tv_abrir_app", "open_youtube", "spotify_musica", "spotify_control",
+    "tv_fijar_volumen", "tv_abrir_app", "tv_control", "open_youtube", "spotify_musica", "spotify_control",
     "youtube_tv", "reproducir_youtube", "encargar", "consultar_correo", "consultar_calendario",
 })
 TITULOS = {

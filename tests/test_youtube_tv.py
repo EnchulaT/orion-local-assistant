@@ -78,6 +78,8 @@ def test_enviar_id_aceptado_sin_repetir_busqueda(monkeypatch):
     post = []
     monkeypatch.setattr(control_tv, "_ip", lambda: "192.0.2.1")
     monkeypatch.setattr(control_tv, "_encendida", lambda: True)
+    abierta = [True]
+    monkeypatch.setattr(control_tv, "_esperar_corriendo", lambda *a: abierta[0])
     monkeypatch.setattr(multimedia, "primer_video", lambda _: pytest.fail("no repetir la búsqueda"))
     monkeypatch.setattr(requests, "post", lambda url, **kw: post.append((url, kw)) or SimpleNamespace(status_code=201))
     assert "No pude" in multimedia.youtube_tv("salsa", video_id="https://example.com")
@@ -86,3 +88,7 @@ def test_enviar_id_aceptado_sin_repetir_busqueda(monkeypatch):
     assert post[0][0].endswith("/ws/apps/YouTube")
     assert post[0][1]["data"] == "v=aBcD1234xyz"
     assert not post[0][1]["allow_redirects"]
+    assert "YouTube está abierto" in multimedia.youtube_tv("salsa", video_id="aBcD1234xyz")
+    abierta[0] = False
+    resultado = multimedia.youtube_tv("salsa", video_id="aBcD1234xyz")
+    assert "no veo YouTube abierto" in resultado and "está abierto" not in resultado

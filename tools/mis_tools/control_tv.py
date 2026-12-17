@@ -249,6 +249,19 @@ def _app_visible(tizen_id):
         return None
 
 
+def _app_corriendo(tizen_id):
+    """True si la API REST dice que la app está en ejecución (en pantalla o no); None si no responde.
+    «running» no distingue segundo plano de la pantalla de perfiles de YouTube: solo prueba que existe."""
+    try:
+        r = requests.get(f"http://{_ip()}:8001/api/v2/applications/{tizen_id}", timeout=2)
+        if r.status_code != 200:
+            return None
+        corriendo = r.json().get("running")
+        return corriendo if isinstance(corriendo, bool) else None
+    except (requests.RequestException, ValueError, AttributeError):
+        return None
+
+
 def _esperar_corriendo(nombre, segundos, tizen_id=None):
     """True si la app queda visible en 2 lecturas seguidas.
 
@@ -348,6 +361,8 @@ def tv_abrir_app(app):
     nombre = APPS[clave]["dial"]
     if _abrir_app(clave):
         return f"Listo, abrí {nombre} en la tele."
+    if _app_corriendo(APPS[clave].get("tizen_id")):
+        return f"{nombre} está corriendo en la tele, pero no puedo confirmar que esté en pantalla."
     return f"Mandé a abrir {nombre}, pero la tele no me confirmó que se abrió."
 
 
@@ -423,3 +438,85 @@ def tv_volumen_actual():
         return SIN_CONFIGURAR
     actual = _leer_volumen()
     return f"La tele está en {actual}." if actual is not None else "No pude leer el volumen. ¿La tele está prendida?"
+
+
+# ---------------------------------------------------------------------------
+# H13: controles locales y app activa, sin afirmar lo que la TV no confirma
+# ---------------------------------------------------------------------------
+ESPERA_NAVEGACION_S = 2.0   # lo que tarda la TV en cambiar de pantalla tras «atrás» o «inicio»
+NOMBRES_APP = {"netflix": "Netflix", "youtube": "YouTube", "jellyfin": "Jellyfin"}
+
+
+def app_activa():
+    """(clave, comprobado): la app conocida que está en pantalla según la API REST de Tizen.
+    `comprobado` es False si la TV no respondió a ninguna lectura (entonces «None» no significa «ninguna»)."""
+    comprobado = False
+    for clave, app in APPS.items():
+        visible = _app_visible(app["tizen_id"])
+        if visible is not None:
+            comprobado = True
+        if visible:
+            return clave, True
+    return None, comprobado
+
+
+_TELE = r"(?:la (?:tele|tv|televisi[oó]n)|el televisor)"
+# Solo teclas de reproducción y navegación: encender, apagar y volumen tienen sus propias tools.
+CONTROLES = {"pausa": ("KEY_PAUSE", "pausa"), "reanuda": ("KEY_PLAY", "reanudar"),
+             "continúa": ("KEY_PLAY", "reanudar"), "continua": ("KEY_PLAY", "reanudar"),
+             "adelanta": ("KEY_FF", "adelantar"), "retrocede": ("KEY_REWIND", "retroceder"),
+             "atrás": ("KEY_RETURN", "volver"), "atras": ("KEY_RETURN", "volver"),
+             "inicio": ("KEY_HOME", "inicio")}
+
+
+@tool(descripcion="Playback and navigation keys on the Samsung TV: pause, resume, fast-forward, rewind, back, home",
+      patrones=[r"^\W*(?:(?:oye|ori[oó]n)\W+)*(?:ve\s+al\s+)?(?P<accion>pausa|reanuda|contin[uú]a|adelanta|retrocede|"
+                r"atr[aá]s|inicio)(?:\s+(?:el\s+)?(?:v[ií]deo|la\s+reproducci[oó]n|la\s+pel[ií]cula))?"
+                rf"(?:\s+(?:en|de))?\s+{_TELE}\W*$"],
+      parametros={"accion": "pausa, reanuda, adelanta, retrocede, atrás or inicio"})
+def tv_control(accion: str):
+    if not _ip():
+        return SIN_CONFIGURAR
+    control = CONTROLES.get(accion.strip().lower())
+    if not control:
+        return "No entendí qué hacer en la tele."
+    tecla, nombre = control
+    if not _encendida():
+        return _aviso_no_encendida()
+    antes, _ = app_activa()
+    donde = f" en {NOMBRES_APP[antes]}" if antes else ""
+    try:
+        _tv().send_key(tecla)
+    except Exception:
+        return f"No pude mandar «{nombre}» a la tele: dejó de responder. No sé si se ejecutó."
+    if tecla in ("KEY_RETURN", "KEY_HOME"):
+        time.sleep(ESPERA_NAVEGACION_S)
+        despues, comprobado = app_activa()
+        if not comprobado:
+            return f"Mandé «{nombre}» a la tele, pero no pude comprobar qué quedó en pantalla."
+        if antes and despues == antes:
+            return f"Mandé «{nombre}», pero {NOMBRES_APP[antes]} sigue abierto."
+        if antes and despues is None:
+            return f"Listo, salí de {NOMBRES_APP[antes]}."
+        return f"Mandé «{nombre}» a la tele. No puedo confirmar qué quedó en pantalla."
+    return f"Mandé «{nombre}» a la tele{donde}. La tele no me dice si lo aplicó."
+
+
+@tool(descripcion="Tells which app is open on the Samsung TV (Netflix, YouTube or Jellyfin)",
+      frases=[f"{p} {d}" for p in ("que app esta abierta", "que hay abierto", "que app tiene abierta",
+                                   "que estoy viendo") for d in ("en la tele", "en el televisor", "en la tv")])
+def tv_app_activa():
+    if not _ip():
+        return SIN_CONFIGURAR
+    if not _encendida():
+        return _aviso_no_encendida()
+    clave, comprobado = app_activa()
+    if clave:
+        return f"Tienes {NOMBRES_APP[clave]} abierto en la tele."
+    if not comprobado:
+        return "La tele está prendida, pero no me dejó ver qué app está abierta."
+    activas = [NOMBRES_APP[k] for k, a in APPS.items() if _app_corriendo(a["tizen_id"])]
+    if activas:
+        return (f"{' y '.join(activas)} {'está' if len(activas) == 1 else 'están'} corriendo en la tele, pero no puedo "
+                "confirmar cuál está en pantalla (puede ser un segundo plano o la pantalla de perfiles).")
+    return "No veo Netflix, YouTube ni Jellyfin abiertos; puede haber otra app o la pantalla de inicio."
