@@ -333,6 +333,8 @@ def polaridad(clausula):
     t = _limpiar(t)
     if _MENCION_INICIO.match(t):
         return "mencion"
+    if re.match(r"^ya no quiero (?!que\b)", t):          # «ya no quiero charlar»: es el pedido de parar, no una negación
+        return "afirmada"
     m = re.match(r"^(?:no|nunca|jamas|tampoco|ya no|mejor no|evita|deja de)\b", t)
     if m:
         return "negada"

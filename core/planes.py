@@ -34,6 +34,7 @@ class PlanInvalido(ValueError):
 class Plan:
     pasos: list
     sin_resolver: list = field(default_factory=list)       # pedazos que no se supo convertir en acción
+    omitidas: list = field(default_factory=list)           # cláusulas que se dejaron fuera (negadas, citadas)
 
     def por_id(self, ident):
         return next((p for p in self.pasos if p.id == ident), None)
@@ -73,7 +74,7 @@ class Plan:
 
 
 _GRUPOS = re.compile(r"\s*(?:,\s*)?(?:\by\s+(?:luego|despues|después)\b|\bluego\b|\bdespu[eé]s\b|;)\s*,?\s*", re.IGNORECASE)
-_Y = re.compile(r"\s*(?:,\s*y\s+|,\s*|\s+y\s+|\s+e\s+)", re.IGNORECASE)
+_Y = re.compile(r"\s*(?:,\s*y\s+|,\s*pero\s+|\s+pero\s+|,\s*|\s+y\s+|\s+e\s+)", re.IGNORECASE)
 _VERBO = re.compile(rf"^(?:{_IMPERATIVOS}|dime|averigua|revisa|mira|busca|investiga|cuentame|explicame)\w*\b")
 _DIAGNOSTICO = re.compile(r"^(?:averigua|revisa|mira|investiga|checa|verifica|analiza|diagnostica)\b")
 
@@ -106,17 +107,21 @@ def _clausulas(grupo):
     return salida
 
 
-def planear(texto, resolver=None):
+def planear(texto, resolver=None, permitir=None):
     """Convierte una frase en un `Plan` validado. Cada pedazo se resuelve con `resolver(clausula) → (herramienta,
     args) | None` (por defecto, los atajos del registro). Un diagnóstico del equipo se conserva como encargo
     local; lo que no se entiende queda en `sin_resolver` (se pregunta, no se inventa)."""
     resolver = resolver or _resolver_por_defecto
     pasos, sin, previos, n = [], [], [], 0
+    omitidas = []
     for grupo in _GRUPOS.split(texto.strip(" .¿?¡!")):
         if not grupo.strip():
             continue
         este = []
         for clausula in _clausulas(grupo):
+            if permitir is not None and not permitir(clausula):     # F05: negada, citada o charla: no es un paso
+                omitidas.append(clausula)
+                continue
             n += 1
             ident = f"p{n}"
             plano = plegar(clausula)
@@ -132,7 +137,9 @@ def planear(texto, resolver=None):
             este.append(ident)
         if este:
             previos = este
-    return Plan(pasos, sin).validar() if pasos else Plan([], sin)
+    plan = Plan(pasos, sin).validar() if pasos else Plan([], sin)
+    plan.omitidas = omitidas
+    return plan
 
 
 # ---- F09: ejecutar los pasos en orden, verificando antes de continuar ----------------------------------------------------

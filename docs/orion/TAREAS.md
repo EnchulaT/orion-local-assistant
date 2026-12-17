@@ -869,11 +869,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F14 — Añadir abstención y aclaración
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — F10,F11
 - Procedimiento — Prueba preguntas de aclaración y abstención sin efectos. Repite toda la regresión F con el router elegido.
 - Aceptación — Preguntar cuando la intención sea ambigua
-- Resultado — Pendiente.
+- Resultado — `aclaracion.decidir` elige entre ejecutar, aclarar, abstener o responder sin efectos; los 24 negativos de E05 quedan bien resueltos ([detalle](PROGRESO.md#f14--añadir-abstención-y-aclaración))
 
 ### G01 — Ampliar la cola persistente existente
 
