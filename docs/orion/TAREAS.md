@@ -1093,11 +1093,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H10 — Comprobar disponibilidad de la aplicación oficial de Spotify en Tizen
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Confirma en el televisor modelo, región y disponibilidad de la aplicación oficial. Documenta versión o bloqueo.
 - Aceptación — Compatibilidad documentada
-- Resultado — Pendiente.
+- Resultado — La app oficial de Spotify está instalada en la Samsung UN60AU8000KXZL (Tizen, región CO), versión 2.1.71 ([detalle](PROGRESO.md#h10--comprobar-disponibilidad-de-la-aplicación-oficial-de-spotify-en-tizen))
 
 ### H11 — Evaluar panel manual independiente para Spotify
 
