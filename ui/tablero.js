@@ -49,6 +49,19 @@ function detalle(t) {
   for (const p of t.procesos) el.append(fila(p.nombre, p.rss_mib + " MiB"));
   return el;
 }
+function trabajo(j) {
+  const el = fila(j.tipo + " · " + j.texto, j.estado);
+  const activo = ["pendiente", "esperando", "en curso"].includes(j.estado);
+  if (!activo && !["hecho", "falló", "revisar"].includes(j.estado)) return el;
+  const boton = nodo("button", activo ? "Cancelar" : "Descartar resultado");
+  boton.onclick = async () => {
+    boton.disabled = true;
+    await fetch("/trabajo", {method: "POST", headers: {"Content-Type": "application/json"},
+                             body: JSON.stringify({id: j.id, accion: activo ? "cancelar" : "descartar"})});
+  };
+  el.append(boton);
+  return el;
+}
 function turnos() {
   if (!datos) return;
   const busqueda = porId("filtro").value.toLowerCase();
@@ -128,7 +141,7 @@ async function refrescar() {
     porId("cantidad").textContent = tiempos.length + " turnos con primer audio";
     porId("stt").textContent = formato(mediana(marcas.map(m=>m.stt_listo-m.stt_cierre).filter(Number.isFinite)));
     porId("procesos").replaceChildren(...datos.procesos.sort((a,b)=>b.rss_mib-a.rss_mib).map(p=>fila(p.nombre,p.rss_mib+" MiB")));
-    porId("trabajos").replaceChildren(...(datos.trabajos.length ? datos.trabajos.map(j=>fila(j.tipo+" · "+j.texto,j.estado)) : [nodo("p","Sin trabajos recientes.")]));
+    porId("trabajos").replaceChildren(...(datos.trabajos.length ? datos.trabajos.map(trabajo) : [nodo("p","Sin trabajos recientes.")]));
     agenda();
     recuerdos();
     const clave = JSON.stringify(datos.turnos);

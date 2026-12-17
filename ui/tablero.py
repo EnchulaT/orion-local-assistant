@@ -49,6 +49,23 @@ class Tablero:
             raise KeyError("sin agenda")
         return {"ok": True, "fila": av.editar(self.agenda, ident, version, cambios)}
 
+    def accion_trabajo(self, ident, accion):
+        """R03: cancelar (detiene lo que no empezó; si ya corre, descarta su resultado) o descartar el resultado
+        de uno terminado. Devuelve qué pasó de verdad."""
+        if not self.trabajos:
+            raise KeyError("sin cola de trabajos")
+        ident = int(ident)
+        if accion == "cancelar":
+            r = self.trabajos.cancelar_detallado(ident)
+            if r["resultado"] == "no_existe":
+                raise KeyError(f"no existe el trabajo {ident}")
+            return {"ok": True, **r}
+        if accion == "descartar":
+            if self.trabajos.consultar(ident) is None:
+                raise KeyError(f"no existe el trabajo {ident}")
+            return {"ok": True, "resultado": "descartado" if self.trabajos.descartar_resultado(ident) else "sin_resultado"}
+        raise ValueError("acción desconocida")
+
     def corregir_recuerdo(self, hecho_id, texto):
         if not self.memoria:
             raise KeyError("sin memoria")
@@ -90,7 +107,7 @@ class Tablero:
                 if (self.headers.get("Host") != host or self.headers.get("Origin") != f"http://{host}"
                         or self.headers.get("Content-Type", "").split(";")[0] != "application/json"):
                     return self.send_error(403)
-                if self.path not in ("/recuerdo", "/transcripcion", "/agenda"):
+                if self.path not in ("/recuerdo", "/transcripcion", "/agenda", "/trabajo"):
                     return self.send_error(404)
                 try:
                     n = int(self.headers.get("Content-Length", "0"))
@@ -99,6 +116,8 @@ class Tablero:
                     carga = json.loads(self.rfile.read(n))
                     if self.path == "/recuerdo":
                         respuesta, codigo = tablero.corregir_recuerdo(carga["id"], carga["texto"]), 200
+                    elif self.path == "/trabajo":
+                        respuesta, codigo = tablero.accion_trabajo(carga["id"], carga["accion"]), 200
                     elif self.path == "/agenda":
                         respuesta, codigo = tablero.editar_agenda(carga["id"], carga["version"], carga["cambios"]), 200
                     else:
