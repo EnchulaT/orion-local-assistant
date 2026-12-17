@@ -1405,8 +1405,8 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J21 — Exigir revisión antes de incorporar código generado.
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — J20
 - Procedimiento — Presenta cambios, pruebas, riesgos y reversión para revisión. Comprueba que rechazo o falta de aprobación impidan la incorporación.
 - Aceptación — Presenta cambios, pruebas, riesgos y reversión para revisión. Comprueba que rechazo o falta de aprobación impidan la incorporación.
-- Resultado — Pendiente.
+- Resultado — `core/revision_codigo.py`: nada generado entra sin aprobación explícita, pruebas aisladas y destino permitido ([detalle](PROGRESO.md#j21--exigir-revisión-antes-de-incorporar-código-generado))
