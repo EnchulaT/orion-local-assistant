@@ -677,11 +677,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E18 — llama.cpp CPU con diferentes cantidades de hilos
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E06
 - Procedimiento — Fija modelo y contexto. Barre cantidades de hilos con repeticiones y mide contención.
 - Aceptación — Fija modelo y contexto. Barre cantidades de hilos con repeticiones y mide contención.
-- Resultado — Pendiente.
+- Resultado — Con modelo y contexto fijos, 8–12 hilos dan el mejor primer token (0,38–0,43 s); con carga competidora 16 hilos empeora (0,81 s) ([detalle](PROGRESO.md#e18--hilos-de-llamacpp-en-cpu))
 
 ### E19 — Afinidad entre núcleos de rendimiento y eficiencia
 
