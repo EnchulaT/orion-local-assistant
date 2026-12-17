@@ -317,11 +317,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### C13 — Crear corrección manual de transcripciones en el tablero
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — C02
 - Procedimiento — Vincula corrección a ID y versión en ui/tablero.py. Verifica edición y recarga sin incorporar automáticamente ejemplos de evaluación.
 - Aceptación — Correcciones persistentes y revisables
-- Resultado — Pendiente.
+- Resultado — Cada turno del tablero tiene ID y versión; se corrige con control de versiones y nada pasa al corpus de evaluación ([detalle](PROGRESO.md#c13--corrección-manual-de-transcripciones-en-el-tablero))
 
 ### C14 — Estudiar una segunda transcripción selectiva
 

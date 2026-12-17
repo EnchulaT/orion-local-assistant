@@ -28,6 +28,21 @@ function detalle(t) {
     el.append(fila(a.nombre, [a.permiso, a.resultado, formato(a.ms)].join(" · ")));
     if (Object.keys(a.args).length) el.append(fila("Parámetros", JSON.stringify(a.args)));
   }
+  if (t.id) {
+    const campo = document.createElement("input");
+    campo.value = t.texto_corregido || t.texto || ""; campo.setAttribute("aria-label", "Transcripción corregida");
+    const guardar = nodo("button", "Corregir");
+    const aviso = nodo("small", t.texto_corregido ? "Versión " + t.version : "Sin corregir");
+    let version = t.version || 0;
+    guardar.onclick = async () => {
+      const r = await fetch("/transcripcion", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({id: t.id, version, texto: campo.value})});
+      const c = await r.json().catch(() => ({}));
+      if (c.ok) { version = c.version; aviso.textContent = "Guardado · versión " + c.version; }
+      else aviso.textContent = c.error || "No se pudo guardar";
+    };
+    el.append(fila("Corrección", campo), guardar, aviso);
+  }
   if (t.despertar) el.append(fila("Activación", JSON.stringify(t.despertar.puntajes)));
   el.append(fila("RAM al terminar", ram(t.rss_mib)), nodo("small", "Milisegundos desde " + ("fin_habla" in t.ms ? "el fin del habla" : "el inicio")));
   for (const [nombre, ms] of Object.entries(t.ms).sort((a,b) => a[1]-b[1])) el.append(fila(nombre, ms + " ms"));

@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from core import memoria_tipos as mt
+from core import transcripciones as tr
 from core.bitacora import ultimos
 from core.recursos import procesos
 
@@ -12,11 +13,31 @@ RAIZ = Path(__file__).parent
 
 
 class Tablero:
-    def __init__(self, puerto, ruta, trabajos=None, memoria=None):
+    def __init__(self, puerto, ruta, trabajos=None, memoria=None, transcripciones=None):
         self.puerto, self.ruta, self.trabajos, self.memoria = puerto, ruta, trabajos, memoria
+        self.transcripciones = transcripciones
+
+    def _turnos(self):
+        salida = []
+        for t in ultimos(self.ruta):
+            t = dict(t)
+            t["id"] = tr.id_turno(t)
+            if self.transcripciones:
+                t["version"], t["texto_corregido"] = tr.actual(t["id"], self.transcripciones)
+            salida.append(t)
+        return salida
+
+    def corregir_transcripcion(self, turno_id, version, texto):
+        if not self.transcripciones:
+            raise KeyError("sin transcripciones")
+        original = next((t.get("texto", "") for t in ultimos(self.ruta) if tr.id_turno(t) == turno_id), None)
+        if original is None:
+            raise KeyError(turno_id)
+        nueva = tr.corregir(turno_id, original, texto, version, self.transcripciones)
+        return {"ok": True, "version": nueva}
 
     def datos(self):
-        return {"turnos": ultimos(self.ruta), "procesos": procesos(),
+        return {"turnos": self._turnos(), "procesos": procesos(),
                 "trabajos": self.trabajos.recientes() if self.trabajos else [],
                 "recuerdos": mt.revisables(self.memoria) if self.memoria else [],
                 "memoria_version": mt.version(self.memoria) if self.memoria else 0}
@@ -62,14 +83,19 @@ class Tablero:
                 if (self.headers.get("Host") != host or self.headers.get("Origin") != f"http://{host}"
                         or self.headers.get("Content-Type", "").split(";")[0] != "application/json"):
                     return self.send_error(403)
-                if self.path != "/recuerdo":
+                if self.path not in ("/recuerdo", "/transcripcion"):
                     return self.send_error(404)
                 try:
                     n = int(self.headers.get("Content-Length", "0"))
                     if n > 4096:
                         return self.send_error(413)
                     carga = json.loads(self.rfile.read(n))
-                    respuesta, codigo = tablero.corregir_recuerdo(carga["id"], carga["texto"]), 200
+                    if self.path == "/recuerdo":
+                        respuesta, codigo = tablero.corregir_recuerdo(carga["id"], carga["texto"]), 200
+                    else:
+                        respuesta, codigo = tablero.corregir_transcripcion(carga["id"], carga["version"], carga["texto"]), 200
+                except tr.VersionVieja as exc:
+                    respuesta, codigo = {"ok": False, "error": str(exc)}, 409
                 except (ValueError, KeyError, TypeError) as exc:
                     respuesta, codigo = {"ok": False, "error": str(exc)}, 400
                 cuerpo = json.dumps(respuesta, ensure_ascii=False).encode()

@@ -1078,3 +1078,7 @@ Estados propuesta/confirmada/rechazada/en_conflicto en `preferencias.db`. Solo l
 ## J21 — Exigir revisión antes de incorporar código generado
 
 `proponer` (código, resultado de J20, riesgos, reversión) → `presentar` (texto para el usuario) → `aprobar`/`rechazar` → `incorporar`. Se niega si falta aprobación, hubo rechazo, el código cambió tras la aprobación (huella), las pruebas aisladas fallaron o no se hicieron, o el destino no es un `.py` dentro de `tools/mis_tools/` (se probaron `core/`, `agent.py`, `../`, `.sh` y rutas con `..`). Al incorporar deja una copia `.bak` y `revertir` restaura el archivo anterior o borra el nuevo. Pruebas: `tests/test_revision_codigo.py`. Revertir: borrar módulo y prueba.
+
+## C13 — Corrección manual de transcripciones en el tablero
+
+`core/transcripciones.py`: ID de turno = huella de fecha+texto; `corregir` crea la versión n+1 y rechaza con 409 si se parte de una versión vieja (dos pestañas); historial completo. El tablero expone `id`, `version` y `texto_corregido` por turno, acepta `POST /transcripcion` (mismas protecciones de origen que J03) y la interfaz muestra un campo «Corrección» con Corregir. Corregir no incorpora nada: `para_entrenamiento` solo devuelve lo marcado a mano con `marcar_entrenamiento` y `para_evaluacion` es siempre vacío. Pruebas: `tests/test_transcripciones.py` (servidor real). **Sin verificar en navegador real.** Revertir: quitar el módulo, el POST y el campo.
