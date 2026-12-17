@@ -1034,3 +1034,7 @@ Nuevo `core/monitores.py` con la base común (`Incidente`, `Sostenido`: histére
 ## F09 — Ejecutar pasos dependientes en orden
 
 `ejecutar_plan(plan, ejecutar, esquemas, …)` recorre el orden topológico; antes de cada paso REVALIDA herramienta, argumentos y permiso con `core/validacion` (un permiso que vence mientras el plan corre rechaza el paso, una herramienta inventada también); un paso corre solo si todas sus dependencias quedaron «hecho» y pasaron `verificar` (por defecto: resultado distinto de INVALID_ACTION/SEARCH_ERROR/SEARCH_EMPTY/vacío); tras un fallo los dependientes quedan «bloqueado» sin ejecutarse y los independientes siguen; una excepción del handler no tumba el plan. `Informe` da estado por paso, orden realmente ejecutado y motivos. Probado con dobles. Pruebas: `tests/test_planes.py`. Revertir: quitar `ejecutar_plan`.
+
+## F10 — Detectar órdenes parcialmente resueltas
+
+`resumir(plan, informe, observar)` arma un resumen honesto: los pasos «hecho» se cuentan solo si `observar(paso)` no los desmiente (True/None); si el efecto real no ocurrió es una *discrepancia* (el handler dijo ok pero nada pasó) y se dice «no vi que se completara» en vez de «listo». Los fallidos, bloqueados y cancelados salen en «Faltó:» con su motivo. Textos: «Listo, hice todo…», «No pude hacer nada…», «Hice 3 de 4. Hice: … Faltó: …». Probado inyectando un fallo parcial real y un efecto no observado. Pruebas: `tests/test_planes.py`. Revertir: quitar `resumir` y `Resumen`.

@@ -123,3 +123,39 @@ def test_f09_verificacion_personalizada_y_ya_hechos_no_se_repiten():
     hechos.clear()
     inf = ejecutar_plan(plan2, lambda n, a: hechos.append(n) or "ok", ESQ)
     assert hechos == ["b"] and inf.completo
+
+
+from core.planes import resumir
+
+
+def plan_cuatro():
+    return plan_lineal(("p1", "a", []), ("p2", "b", []), ("p3", "c", ["p1", "p2"]), ("p4", "d", ["p3"]))
+
+
+def test_f10_fallo_parcial_informa_que_falto_y_por_que():
+    plan = plan_cuatro()
+    inf = ejecutar_plan(plan, lambda n, a: "SEARCH_ERROR" if n == "b" else "ok", ESQ)
+    r = resumir(plan, inf)
+    assert [p.id for p in r.hechos] == ["p1"] and [p.id for p, _ in r.faltaron] == ["p2", "p3", "p4"]
+    assert r.parcial and r.texto.startswith("Hice 1 de 4.") and "Faltó:" in r.texto
+    motivos = dict((p.id, m) for p, m in r.faltaron)
+    assert motivos["p2"] == "el resultado no pasó la verificación" and "depende de p2" in motivos["p3"]
+
+
+def test_f10_contrasta_con_los_efectos_realmente_observados():
+    plan = plan_cuatro()
+    inf = ejecutar_plan(plan, lambda n, a: "ok", ESQ)                 # el handler dice «ok» en todos
+    efectos = {"p1": True, "p2": False, "p3": True, "p4": True}      # pero el efecto del p2 nunca ocurrió
+    r = resumir(plan, inf, observar=lambda p: efectos[p.id])
+    assert [p.id for p in r.discrepancias] == ["p2"] and [p.id for p in r.hechos] == ["p1", "p3", "p4"]
+    assert r.parcial and "no vi que se completara" in r.texto and "Hice 3 de 4" in r.texto
+    assert "Listo" not in r.texto
+
+
+def test_f10_todo_bien_nada_y_efectos_no_observables():
+    plan = plan_cuatro()
+    r = resumir(plan, ejecutar_plan(plan, lambda n, a: "ok", ESQ), observar=lambda p: None)
+    assert r.texto == "Listo, hice todo lo que pediste." and not r.parcial
+    plan = plan_cuatro()
+    r = resumir(plan, ejecutar_plan(plan, lambda n, a: "SEARCH_ERROR", ESQ))
+    assert r.texto == "No pude hacer nada de lo que pediste." and not r.parcial

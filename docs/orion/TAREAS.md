@@ -837,11 +837,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F10 — Detectar órdenes parcialmente resueltas
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — F09
 - Procedimiento — Inyecta un fallo parcial y contrasta el resumen con los efectos realmente observados.
 - Aceptación — Informar qué faltó
-- Resultado — Pendiente.
+- Resultado — `planes.resumir` contrasta el informe con los efectos observados y dice qué faltó ([detalle](PROGRESO.md#f10--detectar-órdenes-parcialmente-resueltas))
 
 ### F11 — Permitir cancelación y corrección de planes
 

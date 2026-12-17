@@ -196,3 +196,53 @@ def ejecutar_plan(plan, ejecutar, esquemas, nombre_canonico=lambda n: (n or "").
         if paso.estado == "en_curso":
             paso.estado = "fallo"
     return Informe({p.id: p.estado for p in plan.pasos}, ejecutados, motivos)
+
+
+# ---- F10: órdenes parcialmente resueltas ------------------------------------------------------------------------------
+@dataclass
+class Resumen:
+    hechos: list                  # pasos cuyo efecto se observó (o no es observable y el informe dice «hecho»)
+    faltaron: list                # [(paso, motivo)] fallo, bloqueado o cancelado
+    discrepancias: list           # pasos que el informe da por hechos pero cuyo efecto NO se observó
+    texto: str = ""
+
+    @property
+    def parcial(self):
+        return bool(self.faltaron or self.discrepancias) and bool(self.hechos)
+
+
+_ACCION_HABLADA = {"abrir_spotify": "abrir Spotify", "open_youtube": "abrir YouTube", "get_time": "decir la hora",
+                   "encargar": "el diagnóstico", "abrir_app": "abrir la aplicación"}
+
+
+def _nombre(paso):
+    return _ACCION_HABLADA.get(paso.herramienta) or paso.texto.strip().rstrip(".").lower()
+
+
+def resumir(plan, informe, observar=None):
+    """Resumen honesto de lo que pasó. `observar(paso) → True | False | None` mira el EFECTO real (ventana
+    abierta, archivo creado…); None = no se puede observar. Lo que el informe da por hecho pero no se observó
+    es una discrepancia y NO se cuenta como hecho: no se miente diciendo «listo»."""
+    hechos, faltaron, discrepancias = [], [], []
+    for p in plan.pasos:
+        estado = informe.pasos.get(p.id, p.estado)
+        if estado == "hecho":
+            visto = observar(p) if observar else None
+            if visto is False:
+                discrepancias.append(p)
+            else:
+                hechos.append(p)
+        else:
+            faltaron.append((p, informe.motivos.get(p.id) or estado))
+    total = len(plan.pasos)
+    if len(hechos) == total:
+        texto = "Listo, hice todo lo que pediste."
+    elif not hechos and not discrepancias:
+        texto = "No pude hacer nada de lo que pediste."
+    else:
+        texto = f"Hice {len(hechos)} de {total}."
+        if hechos:
+            texto += " Hice: " + ", ".join(_nombre(p) for p in hechos) + "."
+        falta = [_nombre(p) for p, _ in faltaron] + [_nombre(p) + " (no vi que se completara)" for p in discrepancias]
+        texto += " Faltó: " + ", ".join(falta) + "."
+    return Resumen(hechos, faltaron, discrepancias, texto)
