@@ -918,3 +918,7 @@ Al probar el agente real con `monitor.mode = true` **no sonaba ninguna voz**: el
 ## H01 — Estado de espacios de trabajo
 
 `core/hyprland.py`: `estado_espacios(leer)` analiza `hyprctl workspaces -j` y `monitors -j` (respuesta simulada en las pruebas): cuál espacio está enfocado, cuál se ve en cada monitor y cuántas ventanas tiene. Sesión ausente o JSON roto → `disponible=False` sin excepción; sin monitores lista los espacios sin enfocado; entradas inválidas se ignoran. Pruebas: `tests/test_hyprland.py`. Revertir: borrar el módulo y la prueba.
+
+## H02 — Cambiar de espacio de trabajo
+
+`hyprland.ir_a_espacio(n)` valida el destino (1–10), consulta, despacha `workspace n` y vuelve a consultar: `ok`, `ya_activo` (sin despachar), `invalido`, `sin_hyprland` o `fallo` si tras el cambio no es el activo. Tool `cambiar_escritorio` (`tools/escritorios.py`) con atajo «ve/pasa/cambia al escritorio|espacio de trabajo N» (número en cifra o palabra) y caso TE-068 en el corpus. Pruebas en `tests/test_hyprland.py`. Revertir: quitar la función, el tool, su caso y los contadores.

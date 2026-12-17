@@ -24,6 +24,7 @@ import tools.apps
 import tools.culebrita
 import tools.encargar
 import tools.cerrar
+import tools.escritorios
 import tools.estado_pc
 import tools.charla
 import tools.telephony  # noqa: F401 (estos imports solo registran sus tools)

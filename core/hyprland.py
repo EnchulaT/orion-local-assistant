@@ -76,3 +76,36 @@ def estado_espacios(leer=_hyprctl):
                              activo=visibles.get(mon) == w["id"], enfocado=w["id"] == enfocado))
     lista.sort(key=lambda e: e.id)
     return EstadoEspacios(True, lista, enfocado)
+
+
+# ---- H02: cambiar de espacio de trabajo ----------------------------------------------------------
+MAX_ESPACIO = 10
+
+
+def _despachar(*args):
+    try:
+        r = subprocess.run(["hyprctl", "dispatch", *args], capture_output=True, text=True, timeout=2)
+        return r.stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def ir_a_espacio(destino, leer=_hyprctl, despachar=_despachar):
+    """Pasa al espacio `destino` y vuelve a consultar. → (estado, mensaje); estado ∈
+    {"ok", "ya_activo", "invalido", "sin_hyprland", "fallo"}."""
+    try:
+        n = int(destino)
+    except (TypeError, ValueError):
+        return "invalido", "No entendí a qué escritorio ir."
+    if not 1 <= n <= MAX_ESPACIO:
+        return "invalido", f"Solo tengo escritorios del 1 al {MAX_ESPACIO}."
+    antes = estado_espacios(leer)
+    if not antes.disponible:
+        return "sin_hyprland", "No puedo cambiar de escritorio: Hyprland no responde."
+    if antes.activo == n:
+        return "ya_activo", f"Ya estás en el escritorio {n}."
+    despachar("workspace", str(n))
+    despues = estado_espacios(leer)
+    if despues.disponible and despues.activo == n:
+        return "ok", f"Listo, escritorio {n}."
+    return "fallo", f"No pude pasar al escritorio {n}."

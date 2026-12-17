@@ -1029,11 +1029,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H02 — Cambiar de workspace
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — H01
 - Procedimiento — Valida destino y vuelve a consultar tras cambiar. Prueba destino activo y error.
 - Aceptación — «Ve al escritorio tres»
-- Resultado — Pendiente.
+- Resultado — «Ve al escritorio tres» cambia y verifica el espacio activo ([detalle](PROGRESO.md#h02--cambiar-de-espacio-de-trabajo))
 
 ### H03 — Localizar aplicaciones abiertas
 

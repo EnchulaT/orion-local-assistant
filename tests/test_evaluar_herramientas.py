@@ -15,9 +15,9 @@ def test_corpus_negativo_y_combinado():
     assert negativos["resumen"]["por_categoria"] == {
         "ambiguedad": 6, "cita": 6, "negacion": 6, "permiso_denegado": 6}
     todos = cargar_todos(esquemas)
-    assert len(todos) == 91
+    assert len(todos) == 92
     assert sum(c["origen"] == "E05" for c in todos) == 24
-    assert len({c["id"] for c in todos}) == 91
+    assert len({c["id"] for c in todos}) == 92
 
 
 def test_abstencion_total_no_hace_llamadas_indebidas():

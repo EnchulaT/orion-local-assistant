@@ -71,6 +71,7 @@
     {"id": "TE-064", "categoria": "memoria", "texto": "Olvida que mi gata se llama Luna", "esperado": "olvidar", "args": {"dato": "mi gata se llama Luna"}, "abstencion": false},
     {"id": "TE-065", "categoria": "recordatorios", "texto": "Avísame otra vez en diez minutos", "esperado": "posponer_recordatorio", "args": {"texto": "Avísame otra vez en diez minutos"}, "abstencion": false},
     {"id": "TE-066", "categoria": "recordatorios", "texto": "Pásalo para el viernes", "esperado": "reprogramar_recordatorio", "args": {"texto": "Pásalo para el viernes"}, "abstencion": false},
-    {"id": "TE-067", "categoria": "recordatorios", "texto": "Ya lo hice", "esperado": "completar_contexto", "args": {"texto": "Ya lo hice"}, "abstencion": false}
+    {"id": "TE-067", "categoria": "recordatorios", "texto": "Ya lo hice", "esperado": "completar_contexto", "args": {"texto": "Ya lo hice"}, "abstencion": false},
+    {"id": "TE-068", "categoria": "interfaz", "texto": "Ve al escritorio tres", "esperado": "cambiar_escritorio", "args": {"numero": "tres"}, "abstencion": false}
   ]
 }
