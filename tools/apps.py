@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import unicodedata
 
+from core import hyprland
 from tools.registry import register_tool
 
 CARPETAS = [
@@ -107,6 +108,10 @@ def handle_abrir_app(args=None, context=None):
     if app is None:
         _cache["apps"] = None                     # quizá la instalaste hace poco: se relee la próxima vez
         return f"SAY::No encontré ninguna aplicación que se llame {pedido}."
+    abiertas = hyprland.buscar_ventanas({app[0], app[1], *app[2]}, hyprland.ventanas())
+    if abiertas:                                  # H03: no se abre una segunda copia
+        donde = f" en el escritorio {abiertas[0].espacio}" if abiertas[0].espacio else ""
+        return f"SAY::{app[1]} ya está abierta{donde}."
     if not shutil.which("gtk-launch"):
         return "SAY::No tengo cómo abrir aplicaciones: falta gtk-launch."
     subprocess.Popen(["gtk-launch", app[0]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

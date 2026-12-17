@@ -1037,11 +1037,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H03 — Localizar aplicaciones abiertas
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — H01
 - Procedimiento — Identifica ventanas por clase e ID. Maneja títulos cambiantes y varias instancias.
 - Aceptación — Evitar aperturas duplicadas
-- Resultado — Pendiente.
+- Resultado — Ventanas por clase y dirección; `abrir_app` no abre una segunda copia ([detalle](PROGRESO.md#h03--localizar-aplicaciones-abiertas))
 
 ### H04 — Mover y enfocar ventanas
 

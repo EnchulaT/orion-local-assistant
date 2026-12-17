@@ -109,3 +109,61 @@ def ir_a_espacio(destino, leer=_hyprctl, despachar=_despachar):
     if despues.disponible and despues.activo == n:
         return "ok", f"Listo, escritorio {n}."
     return "fallo", f"No pude pasar al escritorio {n}."
+
+
+# ---- H03: localizar aplicaciones abiertas -------------------------------------------------------
+import re
+import unicodedata
+
+
+@dataclass
+class Ventana:
+    direccion: str        # «0x…»: lo único estable de una ventana (el título cambia, la clase casi nunca)
+    clase: str
+    titulo: str
+    espacio: int | None
+    pid: int | None = None
+    enfocada: bool = False
+
+
+def _plegar(texto):
+    sin = "".join(c for c in unicodedata.normalize("NFD", (texto or "").lower()) if unicodedata.category(c) != "Mn")
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9. ]", " ", sin)).strip()
+
+
+def ventanas(leer=_hyprctl):
+    """Ventanas abiertas (`hyprctl clients -j`), la enfocada primero marcada. [] sin Hyprland."""
+    if not hay_hyprland(leer):
+        return []
+    activa = _json(leer("activewindow", "-j"), {}).get("address")
+    lista = []
+    for c in _json(leer("clients", "-j"), []):
+        if not isinstance(c, dict) or not c.get("address") or c.get("mapped") is False:
+            continue
+        espacio = (c.get("workspace") or {}).get("id")
+        lista.append(Ventana(str(c["address"]), c.get("class") or "", c.get("title") or "",
+                             espacio if isinstance(espacio, int) else None, c.get("pid"),
+                             c["address"] == activa))
+    return lista
+
+
+def nombres_de_clase(clase):
+    """Formas en que una clase puede llamarse: «org.gnome.Calculator» → {«org.gnome.calculator», «calculator»}."""
+    c = _plegar(clase)
+    return {c, c.split(".")[-1]} - {""}
+
+
+def buscar_ventanas(nombres, lista):
+    """Ventanas de la app con esos nombres (ids de .desktop, nombre visible…). Se identifican por CLASE
+    —el título cambia con la pestaña o el documento—; el título solo vale si ninguna clase coincide, y
+    entonces como palabra completa. Varias instancias → todas, la enfocada primero."""
+    qs = {_plegar(n) for n in nombres if n}
+    qs |= {q.split(".")[-1] for q in qs}
+    qs.discard("")
+    por_clase = [v for v in lista if nombres_de_clase(v.clase) & qs]
+    if por_clase:
+        hallazgos = por_clase
+    else:
+        hallazgos = [v for v in lista
+                     if any(re.search(rf"\b{re.escape(q)}\b", _plegar(v.titulo)) for q in qs if len(q) > 2)]
+    return sorted(hallazgos, key=lambda v: (not v.enfocada, v.espacio or 0))

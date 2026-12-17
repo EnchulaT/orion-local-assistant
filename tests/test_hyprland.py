@@ -65,3 +65,51 @@ def test_frase_ve_al_escritorio_tres():
     import tools
     r = tools.match_shortcut("Ve al escritorio tres")
     assert r and r[0] == "cambiar_escritorio" and r[1]["numero"] == "tres"
+
+
+CLIENTES = [
+    {"address": "0xa", "class": "spotify", "title": "Spotify Premium", "workspace": {"id": 2}, "pid": 10, "mapped": True},
+    {"address": "0xb", "class": "google-chrome", "title": "Spotify – Web Player", "workspace": {"id": 1}, "mapped": True},
+    {"address": "0xc", "class": "google-chrome", "title": "Gmail", "workspace": {"id": 3}, "mapped": True},
+    {"address": "0xd", "class": "org.gnome.Calculator", "title": "Calculadora", "workspace": {"id": 1}, "mapped": False},
+    {"address": "0xe", "class": "discord", "title": "x", "workspace": {"id": 4}, "mapped": True},
+]
+
+
+def leer_clientes(activa="0xc"):
+    return lambda *a: json.dumps({"clients": CLIENTES, "activewindow": {"address": activa}}[a[0]])
+
+
+def test_ventanas_ignora_no_mapeadas_y_marca_enfocada():
+    v = h.ventanas(leer_clientes())
+    assert [x.direccion for x in v] == ["0xa", "0xb", "0xc", "0xe"]
+    assert [x.direccion for x in v if x.enfocada] == ["0xc"]
+    assert h.ventanas(lambda *a: "") == []
+
+
+def test_se_identifica_por_clase_aunque_cambie_el_titulo_y_hay_varias_instancias():
+    v = h.ventanas(leer_clientes())
+    r = h.buscar_ventanas({"google-chrome", "Google Chrome"}, v)
+    assert [x.direccion for x in r] == ["0xc", "0xb"]          # enfocada primero
+    # «spotify» coincide por clase con la app, no con la pestaña de Chrome que lo nombra
+    assert [x.direccion for x in h.buscar_ventanas({"spotify"}, v)] == ["0xa"]
+    # ids de .desktop con prefijo: org.gnome.Calculator ↔ «calculator»
+    assert h.buscar_ventanas({"org.gnome.Calculator"}, v) == []      # no mapeada
+    assert [x.direccion for x in h.buscar_ventanas({"discord"}, v)] == ["0xe"]
+
+
+def test_titulo_solo_si_ninguna_clase_coincide():
+    v = h.ventanas(leer_clientes())
+    assert [x.direccion for x in h.buscar_ventanas({"gmail"}, v)] == ["0xc"]
+    assert h.buscar_ventanas({"zoom"}, v) == []
+
+
+def test_abrir_app_no_duplica(monkeypatch):
+    import tools.apps as apps
+    monkeypatch.setattr(apps, "_apps", lambda: [("spotify", "Spotify", {"spotify"}, set())])
+    reales = h.ventanas(leer_clientes())
+    monkeypatch.setattr(apps.hyprland, "ventanas", lambda *a: reales)
+    lanzado = []
+    monkeypatch.setattr(apps.subprocess, "Popen", lambda *a, **k: lanzado.append(a))
+    r = apps.handle_abrir_app({"app": "spotify"})
+    assert "ya está abierta" in r and "escritorio 2" in r and not lanzado

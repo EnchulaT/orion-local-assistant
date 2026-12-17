@@ -922,3 +922,7 @@ Al probar el agente real con `monitor.mode = true` **no sonaba ninguna voz**: el
 ## H02 — Cambiar de espacio de trabajo
 
 `hyprland.ir_a_espacio(n)` valida el destino (1–10), consulta, despacha `workspace n` y vuelve a consultar: `ok`, `ya_activo` (sin despachar), `invalido`, `sin_hyprland` o `fallo` si tras el cambio no es el activo. Tool `cambiar_escritorio` (`tools/escritorios.py`) con atajo «ve/pasa/cambia al escritorio|espacio de trabajo N» (número en cifra o palabra) y caso TE-068 en el corpus. Pruebas en `tests/test_hyprland.py`. Revertir: quitar la función, el tool, su caso y los contadores.
+
+## H03 — Localizar aplicaciones abiertas
+
+`hyprland.ventanas()` lee `clients -j` (ignora no mapeadas, marca la enfocada) y `buscar_ventanas(nombres, lista)` identifica la app por **clase** (`org.gnome.Calculator` ≈ «calculator») y no por título, que cambia con la pestaña; el título solo se usa como palabra completa si ninguna clase coincide. Varias instancias: todas, la enfocada primero. `abrir_app` responde «X ya está abierta en el escritorio N» en vez de lanzar otra copia. Pruebas en `tests/test_hyprland.py`. Revertir: quitar las funciones y el bloque de `tools/apps.py`.
