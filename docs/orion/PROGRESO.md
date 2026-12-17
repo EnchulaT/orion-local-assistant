@@ -1162,3 +1162,11 @@ Topología real (`/sys/devices/cpu_core|cpu_atom`): rendimiento = CPU 0–7 (4 n
 ## E20 — llama.cpp Vulkan con descarga parcial y completa
 
 Backend efectivo: `llama-server --list-devices` → `Vulkan0: Intel(R) Iris(R) Xe Graphics (ADL GT2)`, 17,8 GiB visibles (memoria compartida con la RAM). Esta build **no imprime** cuántas capas fueron a la GPU (y el log del agente filtra las líneas de carga), y la columna «backend» de `llama-bench` dice «Vulkan» incluso con -ngl 0; por eso la prueba de que la GPU trabaja es el cambio de rendimiento. LFM3-1.7B Q4_K_M, 8 hilos: **-ngl 0 (CPU):** prompt 292 t/s, generación 27,5 t/s, primer token 0,41 s. **-ngl 12 (parcial):** 303 / 17,6 t/s, 0,34 s. **-ngl 99 (todo):** **410** / 16,0 t/s, **0,27 s**, RAM del proceso 0,14 GB (los pesos viven en la memoria de la GPU, compartida). Conclusión: la iGPU acelera el prompt (+40 %) pero frena la generación (−40 %); para respuestas cortas de charla gana el primer token, para respuestas largas gana la CPU. Parcial es el peor de los dos mundos. Resultados: `benchmarks/results/e20_vulkan.md/.json` (`barrido_llama.py gpu`).
+
+## E21 — llama.cpp SYCL para Iris Xe
+
+Comprobado el 17 dic 2026: no existen `icpx` ni `sycl-ls`, y `llama.cpp/build/bin` solo trae el backend Vulkan (`libggml-vulkan.so`). Habría que instalar oneAPI Base Toolkit (varios GB, repositorio de Intel) y recompilar llama.cpp con `-DGGML_SYCL=ON`; eso modifica el sistema más allá de las descargas aprobadas (E09–E17), así que no se hizo. La alternativa medida para la iGPU es Vulkan (E20: `Vulkan0 Intel Iris Xe`, prompt +40 %, generación −40 %). Si algún día se quiere, el procedimiento sería: instalar oneAPI, compilar con SYCL, repetir `benchmarks/barrido_llama.py gpu` y descartar toda corrida donde `llama-bench` no muestre el dispositivo SYCL.
+
+## E22 — OpenVINO GenAI en CPU e iGPU
+
+Comprobado el 17 dic 2026: no hay paquete `openvino`/`openvino-genai` en el `venv` del proyecto ni en el sistema. Instalarlo (cientos de MB) y exportar un modelo a IR (`optimum-cli`, descarga de pesos y conversión) no entra en las descargas aprobadas (E09–E17). Queda como idea: exportar LFM3-1.7B o Qwen3.5-2B a OpenVINO INT4, medir CPU e iGPU con `openvino_genai.LLMPipeline` y comparar la fidelidad con las respuestas de llama.cpp sobre el corpus de charla.

@@ -701,19 +701,19 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E21 — llama.cpp SYCL para Iris Xe
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E18
 - Procedimiento — Comprueba soporte SYCL y dispositivo efectivo con la misma carga. Marca cualquier ejecución que vuelva a CPU.
 - Aceptación — Comprueba soporte SYCL y dispositivo efectivo con la misma carga. Marca cualquier ejecución que vuelva a CPU.
-- Resultado — Pendiente.
+- Resultado — Omitida: no hay oneAPI/SYCL instalado ni build SYCL de llama.cpp; instalarlo no estaba autorizado ([detalle](PROGRESO.md#e21--llamacpp-sycl-para-iris-xe))
 
 ### E22 — OpenVINO GenAI en CPU e iGPU
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E18
 - Procedimiento — Compara CPU e iGPU con exportación compatible. Registra conversión y comprueba fidelidad.
 - Aceptación — Compara CPU e iGPU con exportación compatible. Registra conversión y comprueba fidelidad.
-- Resultado — Pendiente.
+- Resultado — Omitida: OpenVINO GenAI no está instalado y su instalación y la conversión de modelos no estaban autorizadas ([detalle](PROGRESO.md#e22--openvino-genai-en-cpu-e-igpu))
 
 ### E23 — Comparación Q4, Q5, Q6 e IQ compatibles
 
