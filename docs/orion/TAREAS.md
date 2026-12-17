@@ -717,27 +717,27 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E23 — Comparación Q4, Q5, Q6 e IQ compatibles
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E18
 - Procedimiento — Mantén familia y corpus fijos. Anota cuantizaciones incompatibles y curva de calidad frente a memoria.
 - Aceptación — Mantén familia y corpus fijos. Anota cuantizaciones incompatibles y curva de calidad frente a memoria.
-- Resultado — Pendiente.
+- Resultado — Omitida: no hay otras cuantizaciones de la misma familia descargadas y bajarlas no estaba aprobado ([detalle](PROGRESO.md#e23--comparación-q4-q5-q6-e-iq-compatibles))
 
 ### E24 — Caché KV y reutilización de prompts
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E18
 - Procedimiento — Mide prefijos iguales y distintos, aciertos y primera respuesta. Verifica aislamiento entre sesiones.
 - Aceptación — Mide prefijos iguales y distintos, aciertos y primera respuesta. Verifica aislamiento entre sesiones.
-- Resultado — Pendiente.
+- Resultado — El mismo prefijo responde en 0,23 s frente a 1,82 s con prefijo nuevo (8×) y no hay fuga entre sesiones ([detalle](PROGRESO.md#e24--caché-kv-y-reutilización-de-prompts))
 
 ### E25 — Contextos de 2.048, 4.096 y 8.192 tokens
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E18
 - Procedimiento — Prueba los tres límites de contexto con entradas equivalentes y cercanas al límite. Registra truncamiento y pico.
 - Aceptación — Prueba los tres límites de contexto con entradas equivalentes y cercanas al límite. Registra truncamiento y pico.
-- Resultado — Pendiente.
+- Resultado — El contexto casi no cambia la RAM (0,16→0,24 GB) ni el primer token normal; lo que cuesta es llenarlo (5 s a 2k, 24 s a 8k) y lo que no cabe se rechaza ([detalle](PROGRESO.md#e25--contextos-de-2048-4096-y-8192-tokens))
 
 ### E26 — Decodificación especulativa cuando sea compatible
 

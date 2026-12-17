@@ -1,0 +1,23 @@
+[
+ {
+  "ctx": 2048,
+  "normal_s": 1.685,
+  "cerca_s": 5.0,
+  "excede": "rechazado (HTTPError)",
+  "rss_gb": 0.16
+ },
+ {
+  "ctx": 4096,
+  "normal_s": 1.712,
+  "cerca_s": 10.14,
+  "excede": "rechazado (HTTPError)",
+  "rss_gb": 0.19
+ },
+ {
+  "ctx": 8192,
+  "normal_s": 1.69,
+  "cerca_s": 24.274,
+  "excede": "rechazado (HTTPError)",
+  "rss_gb": 0.24
+ }
+]

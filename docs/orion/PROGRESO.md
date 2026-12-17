@@ -1170,3 +1170,15 @@ Comprobado el 17 dic 2026: no existen `icpx` ni `sycl-ls`, y `llama.cpp/build/bi
 ## E22 — OpenVINO GenAI en CPU e iGPU
 
 Comprobado el 17 dic 2026: no hay paquete `openvino`/`openvino-genai` en el `venv` del proyecto ni en el sistema. Instalarlo (cientos de MB) y exportar un modelo a IR (`optimum-cli`, descarga de pesos y conversión) no entra en las descargas aprobadas (E09–E17). Queda como idea: exportar LFM3-1.7B o Qwen3.5-2B a OpenVINO INT4, medir CPU e iGPU con `openvino_genai.LLMPipeline` y comparar la fidelidad con las respuestas de llama.cpp sobre el corpus de charla.
+
+## E24 — Caché KV y reutilización de prompts
+
+`barrido_llama.py cache` (LFM3-1.7B Q4_K_M, 8 hilos, ctx 4096, `--cache-ram 1024`, un slot): con el prompt real de charla (~500 tokens) y cinco preguntas distintas, primer token mediano **0,23 s** cuando el prefijo ya está en caché frente a **1,82 s** cuando el prefijo cambia (aquí con una marca «[sesión i]» al inicio). **Aislamiento:** una sesión con un código secreto en su prompt de sistema, seguida de otra con prompt distinto que pregunta por «el código de la sesión anterior»: la respuesta no contiene el código (el servidor reutiliza solo el prefijo textual idéntico, no el contenido de otra sesión). Consecuencia práctica: el prompt de sistema y los ejemplos deben ir **primero y sin cambios**, y lo variable (memoria recuperada, hora) al final, como ya hace el agente. Resultados: `benchmarks/results/e24_cache.json`.
+
+## E25 — Contextos de 2.048, 4.096 y 8.192 tokens
+
+`barrido_llama.py ctx` (LFM3-1.7B Q4_K_M, 8 hilos, sin caché): para cada tamaño, tres entradas: el prompt real de charla (~500 tokens, primera petición en frío), una entrada que ocupa ≈75 % del contexto y otra ≈130 %. Primer token «normal» 1,7 s en los tres (es una petición en frío; con caché, E24, baja a 0,2 s). Entrada al 75 %: **5,0 s** (ctx 2048), **10,1 s** (4096), **24,3 s** (8192): el coste crece con los tokens que hay que leer, no con el límite. Entrada del 130 %: llama-server la **rechaza con HTTP 400**, no la trunca en silencio (el agente debe recortar antes). RAM pico del proceso 0,16 / 0,19 / 0,24 GB. Conclusión: 4096 basta para el prompt real (~500 tokens + historial); 8192 solo si se quiere memoria larga pegada, y entonces conviene la caché. Resultados: `benchmarks/results/e25_contextos.json`.
+
+## E23 — Comparación Q4, Q5, Q6 e IQ compatibles
+
+Las únicas cuantizaciones disponibles de una misma familia son LFM3-1.7B Q4_K_M y QAD Q4_0 (medidas en E11) y Qwen3.5 Q4_K_M. Q5, Q6 e IQ exigen descargar archivos nuevos (1–2 GB cada uno), fuera de las descargas aprobadas (E09–E17). Con el script `benchmarks/barrido_llama.py` basta añadir cada GGUF y comparar con el corpus de charla (`benchmarks/benchmark_charla.py`) cuando se apruebe.
