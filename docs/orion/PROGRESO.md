@@ -1058,3 +1058,7 @@ Columna `procedencia` (migración automática). `memoria_tipos.detalle()` devuel
 ## J03 — Permitir correcciones y revisión desde el tablero
 
 `memoria_tipos.corregir/borrar` cambian el texto reindexando FTS, registran antes/después/autor/hora en `historial_memoria` y suben `version()` (quien guarde una copia de los recuerdos la compara y la descarta). Tablero: `datos()` incluye `recuerdos` y `memoria_version`; nuevo `POST /recuerdo` solo con Host y Origin propios y `application/json` (403 si no; 400 si el id no existe o el texto es vacío/duplicado; máx. 4 KiB); sección «Recuerdos» con campo y Guardar que no pisa lo que se está escribiendo. Los recuerdos corregidos quedan con procedencia «corregido por tablero». Pruebas: `tests/test_tablero_memoria.py` (servidor real en puerto efímero). **Sin verificar en navegador real.** Revertir: quitar el POST y la sección.
+
+## J06 — Aprender preferencias confirmadas y rutinas
+
+Estados propuesta/confirmada/rechazada/en_conflicto en `preferencias.db`. Solo lo confirmado sale en `vigentes()`; una propuesta que contradice una confirmada queda en conflicto y se pregunta (no la pisa); lo rechazado no revive; `corregir` deja el valor del usuario confirmado. `observar(accion)` cuenta días distintos por franja horaria y propone la rutina a los 3 días (sin repetir). Pruebas: `tests/test_preferencias.py`. **No está cableado al agente** (falta el diálogo de confirmación por voz/tablero). Revertir: borrar módulo y prueba.

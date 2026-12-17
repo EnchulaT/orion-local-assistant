@@ -1285,11 +1285,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J06 — Aprender preferencias confirmadas y rutinas habituales.
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — J03
 - Procedimiento — Distingue propuesta de preferencia confirmada. Prueba rechazo, contradicción y corrección.
 - Aceptación — Distingue propuesta de preferencia confirmada. Prueba rechazo, contradicción y corrección.
-- Resultado — Pendiente.
+- Resultado — `core/preferencias.py` separa propuesta de preferencia confirmada y maneja rechazo, contradicción y corrección ([detalle](PROGRESO.md#j06--aprender-preferencias-confirmadas-y-rutinas))
 
 ### J07 — Crear interfaz común de proveedores locales y remotos.
 
