@@ -829,11 +829,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F09 — Ejecutar pasos dependientes en orden
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — F08
 - Procedimiento — Ejecuta con dobles, valida resultados y bloquea dependientes tras fallo. Revalida permisos al actuar.
 - Aceptación — Verificación antes de continuar
-- Resultado — Pendiente.
+- Resultado — `planes.ejecutar_plan` verifica cada paso antes de continuar y bloquea dependientes tras un fallo ([detalle](PROGRESO.md#f09--ejecutar-pasos-dependientes-en-orden))
 
 ### F10 — Detectar órdenes parcialmente resueltas
 

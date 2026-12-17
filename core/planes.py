@@ -133,3 +133,66 @@ def planear(texto, resolver=None):
         if este:
             previos = este
     return Plan(pasos, sin).validar() if pasos else Plan([], sin)
+
+
+# ---- F09: ejecutar los pasos en orden, verificando antes de continuar ----------------------------------------------------
+_FALLOS = ("INVALID_ACTION", "SEARCH_ERROR", "SEARCH_EMPTY")
+
+
+def _exito_por_defecto(paso, resultado):
+    """Un resultado cuenta como bueno salvo los códigos de error del protocolo de tools."""
+    return not (resultado is None or (isinstance(resultado, str) and (resultado in _FALLOS or not resultado.strip())))
+
+
+@dataclass
+class Informe:
+    pasos: dict                                  # id → estado final
+    ejecutados: list                             # ids en el orden en que se ejecutaron de verdad
+    motivos: dict = field(default_factory=dict)  # id → por qué falló o se bloqueó
+
+    @property
+    def completo(self):
+        return all(e == "hecho" for e in self.pasos.values())
+
+
+def ejecutar_plan(plan, ejecutar, esquemas, nombre_canonico=lambda n: (n or "").lower().strip(), autorizaciones=None,
+                  verificar=_exito_por_defecto, cancelado=lambda: False, ya_hechos=None):
+    """Ejecuta `plan` paso a paso. Antes de cada paso REVALIDA herramienta, argumentos y permiso (los permisos
+    caducan mientras el plan corre); un paso solo corre si todas sus dependencias quedaron «hecho» y fueron
+    verificadas con `verificar(paso, resultado)`. Tras un fallo, los dependientes quedan «bloqueado» y no se
+    ejecutan; los independientes siguen. `cancelado()` se consulta entre pasos. `ya_hechos` (ids) no se repiten."""
+    from core.validacion import ejecutar_validado
+    plan.validar()
+    ejecutados, motivos = [], {}
+    ya = set(ya_hechos or ())
+    for paso in plan.orden():
+        if paso.id in ya or paso.estado in ("hecho", "cancelado", "omitido"):
+            continue
+        if cancelado():
+            paso.estado = "cancelado"
+            continue
+        malos = [d for d in paso.depende_de if plan.por_id(d).estado != "hecho"]
+        if malos:
+            paso.estado = "bloqueado"
+            motivos[paso.id] = "depende de " + ", ".join(malos) + " que no terminó bien"
+            continue
+        paso.estado = "en_curso"
+        try:
+            v, resultado = ejecutar_validado(paso.herramienta, paso.args, esquemas, ejecutar, nombre_canonico, autorizaciones)
+        except Exception as exc:                                  # un handler roto no tumba el plan
+            paso.estado, motivos[paso.id] = "fallo", f"{type(exc).__name__}"
+            ejecutados.append(paso.id)
+            continue
+        if not v.ok:
+            paso.estado, motivos[paso.id] = "fallo", f"{v.motivo}: {v.detalle}"
+            continue
+        ejecutados.append(paso.id)
+        paso.resultado = resultado if isinstance(resultado, str) else str(resultado)
+        if verificar(paso, resultado):
+            paso.estado = "hecho"
+        else:
+            paso.estado, motivos[paso.id] = "fallo", "el resultado no pasó la verificación"
+    for paso in plan.pasos:                                       # lo que no se alcanzó
+        if paso.estado == "en_curso":
+            paso.estado = "fallo"
+    return Informe({p.id: p.estado for p in plan.pasos}, ejecutados, motivos)

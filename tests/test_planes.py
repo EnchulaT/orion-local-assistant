@@ -55,3 +55,71 @@ def test_f08_rechaza_ciclos_ids_repetidos_dependencias_y_estados_invalidos():
 def test_f08_resolver_inyectable_y_una_sola_peticion():
     plan = planear("pon música", resolver=lambda c: ("spotify_musica", {"consulta": "música"}))
     assert len(plan.pasos) == 1 and plan.pasos[0].herramienta == "spotify_musica"
+
+
+from core.planes import ejecutar_plan
+from core.validacion import Autorizaciones
+
+ESQ = [{"type": "function", "function": {"name": n, "parameters": {"type": "object", "properties": {
+    "tarea": {"type": "string"}}}}} for n in ("a", "b", "c", "d", "system_shutdown")]
+
+
+def plan_lineal(*pasos):
+    """pasos: (id, herramienta, [deps])"""
+    return Plan([Paso(i, h, {}, i, depende_de=list(d)) for i, h, d in pasos]).validar()
+
+
+def test_f09_orden_correcto_y_verificacion_antes_de_continuar():
+    traza = []
+    plan = plan_lineal(("p1", "a", []), ("p2", "b", ["p1"]), ("p3", "c", ["p2"]))
+    inf = ejecutar_plan(plan, lambda n, a: traza.append(n) or f"ok-{n}", ESQ)
+    assert traza == ["a", "b", "c"] and inf.completo and inf.ejecutados == ["p1", "p2", "p3"]
+    assert plan.por_id("p2").resultado == "ok-b"
+
+
+def test_f09_un_fallo_bloquea_a_los_dependientes_pero_no_a_los_independientes():
+    traza = []
+    def ejecutar(n, a):
+        traza.append(n)
+        return "SEARCH_ERROR" if n == "b" else "ok"
+    plan = plan_lineal(("p1", "a", []), ("p2", "b", ["p1"]), ("p3", "c", ["p2"]), ("p4", "d", ["p1"]))
+    inf = ejecutar_plan(plan, ejecutar, ESQ)
+    assert inf.pasos == {"p1": "hecho", "p2": "fallo", "p3": "bloqueado", "p4": "hecho"}
+    assert traza == ["a", "b", "d"] and "p2" in inf.motivos["p3"] and not inf.completo
+
+
+def test_f09_excepcion_del_handler_no_tumba_el_plan():
+    def ejecutar(n, a):
+        if n == "a":
+            raise RuntimeError("boom")
+        return "ok"
+    plan = plan_lineal(("p1", "a", []), ("p2", "b", ["p1"]), ("p3", "c", []))
+    inf = ejecutar_plan(plan, ejecutar, ESQ)
+    assert inf.pasos == {"p1": "fallo", "p2": "bloqueado", "p3": "hecho"} and inf.motivos["p1"] == "RuntimeError"
+
+
+def test_f09_revalida_herramienta_y_permisos_al_actuar_no_al_planear():
+    t = [0.0]
+    aut = Autorizaciones(reloj=lambda: t[0])
+    aut.conceder("system_shutdown", ttl_s=10)
+    hechos = []
+    def ejecutar(n, a):
+        hechos.append(n)
+        t[0] += 20                                    # el paso 1 tarda y el permiso vence antes del paso 2
+        return "ok"
+    plan = plan_lineal(("p1", "a", []), ("p2", "system_shutdown", ["p1"]), ("p3", "inventada", []))
+    inf = ejecutar_plan(plan, ejecutar, ESQ, autorizaciones=aut)
+    assert hechos == ["a"] and inf.pasos["p2"] == "fallo" and "permiso_vencido" in inf.motivos["p2"]
+    assert inf.pasos["p3"] == "fallo" and "herramienta_inexistente" in inf.motivos["p3"]
+
+
+def test_f09_verificacion_personalizada_y_ya_hechos_no_se_repiten():
+    hechos = []
+    plan = plan_lineal(("p1", "a", []), ("p2", "b", ["p1"]))
+    inf = ejecutar_plan(plan, lambda n, a: hechos.append(n) or "no", ESQ, verificar=lambda p, r: r == "si")
+    assert inf.pasos == {"p1": "fallo", "p2": "bloqueado"} and hechos == ["a"]
+    plan2 = plan_lineal(("p1", "a", []), ("p2", "b", ["p1"]))
+    plan2.por_id("p1").estado = "hecho"
+    hechos.clear()
+    inf = ejecutar_plan(plan2, lambda n, a: hechos.append(n) or "ok", ESQ)
+    assert hechos == ["b"] and inf.completo
