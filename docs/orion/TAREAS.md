@@ -621,11 +621,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E11 — LFM3-1.7B QAD Q4_0
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E09
 - Procedimiento — Repite E09 cambiando cuantización. Compara calidad, RAM y demora.
 - Aceptación — Comparar cuantización
-- Resultado — Pendiente.
+- Resultado — Descargado y verificado; la cuantización QAD Q4_0 no mejora la velocidad frente a Q4_K_M en CPU (primer token más lento), la calidad queda para la calificación a ciegas ([detalle](PROGRESO.md#e11--lfm317b-qad-q40))
 
 ### E12 — Nemotron Bolt E2B
 

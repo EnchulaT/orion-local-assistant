@@ -38,3 +38,6 @@ Estado a 2026-12-16. Lo que no está aquí lo puede hacer el agente solo. Las ta
 - **D23, J03, C13** — Vistas en el tablero (el agente las construye; tú las revisas visualmente).
 - **J17/J18** — Portal instalable y sincronización entre dispositivos: probar desde tu celular.
 - **J14–J16** — Captura de pantalla bajo petición: confirmar permisos del sistema.
+
+## 7. Calificaciones a ciegas de modelos (E09 en adelante)
+- **E09 y E11** — `benchmarks/results/e09 y e11/charla_ciega.md`: puntúa cada respuesta de 1 a 5 sin saber de qué modelo es (la clave está en `charla_clave.json`; no la abras antes). Con eso se decide si LFM3-1.7B reemplaza o no a Tiny Aya como modelo de la charla.
