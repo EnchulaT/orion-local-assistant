@@ -235,3 +235,52 @@ def test_g17_fecha_rota_o_fallo_del_almacen_no_rompen():
     def falla():
         raise RuntimeError
     assert mo.MonitorAgenda(falla, ahora).muestrear() == []
+
+
+def bateria(lecturas, **kw):
+    it = iter(lecturas)
+    return mo.MonitorBateria(leer=lambda: next(it), **kw)
+
+
+def b(pct, cargando=False, hay=True):
+    return {"hay": hay, "pct": pct, "cargando": cargando}
+
+
+def test_g09_avisa_una_vez_al_bajar_del_umbral_y_otra_al_ser_critica():
+    m = bateria([b(50), b(19), b(18), b(9), b(8)])
+    r = [m.muestrear() for _ in range(5)]
+    assert r[0] == [] and r[2] == [] and r[4] == []
+    assert [i.nivel for i in r[1]] == ["aviso"] and [i.nivel for i in r[3]] == ["critico"]
+
+
+def test_g09_cargando_no_avisa_y_conectar_rearma():
+    m = bateria([b(5, cargando=True), b(15), b(15, cargando=True), b(14)])
+    assert m.muestrear() == []
+    assert [i.nivel for i in m.muestrear()] == ["aviso"]
+    assert [i.nivel for i in m.muestrear()] == ["recuperado"]
+    assert [i.nivel for i in m.muestrear()] == ["aviso"]            # rearmada: vuelve a avisar
+
+
+def test_g09_oscilar_en_el_borde_no_repite():
+    m = bateria([b(19), b(21), b(19), b(20), b(19)])
+    assert [bool(m.muestrear()) for _ in range(5)] == [True, False, False, False, False]
+
+
+def test_g09_subir_cinco_puntos_rearma():
+    m = bateria([b(19), b(25), b(19)])
+    assert [i.nivel for i in m.muestrear()] == ["aviso"]
+    assert [i.nivel for i in m.muestrear()] == ["recuperado"]
+    assert [i.nivel for i in m.muestrear()] == ["aviso"]
+
+
+def test_g09_sin_bateria_o_lectura_invalida_no_hay_incidentes():
+    assert bateria([b(None, hay=False), b(None)]).muestrear() == []
+    assert mo.MonitorBateria(leer=lambda: None).muestrear() == []
+    def falla():
+        raise OSError
+    assert mo.MonitorBateria(leer=falla).muestrear() == []
+    assert mo.MonitorBateria(leer=lambda: {"hay": True}).muestrear() == []
+
+
+def test_g09_la_lectura_real_no_rompe():
+    assert isinstance(mo.MonitorBateria().muestrear(), list)

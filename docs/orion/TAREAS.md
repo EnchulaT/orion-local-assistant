@@ -941,11 +941,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G09 — Batería
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Simula descarga, conexión a corriente y equipo sin batería. Comprueba umbral y rearme.
 - Aceptación — Avisar antes de agotarse
-- Resultado — Pendiente.
+- Resultado — Avisa antes de agotarse (20 % y 10 %), una vez por nivel, y se rearma al conectar el cargador o subir 5 puntos ([detalle](PROGRESO.md#g09--batería))
 
 ### G10 — RAM
 

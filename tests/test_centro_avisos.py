@@ -103,6 +103,6 @@ def test_g18_crear_es_opt_in_y_arma_los_seis_monitores():
             return []
     assert ca.crear({}, A(), print) is None
     c = ca.crear({"monitores_activos": True, "monitor_ram_pct": 80}, A(), lambda t: None)
-    assert [m.origen for m in c.monitores] == ["ram", "disco", "cpu", "red", "descargas", "agenda"]
+    assert [m.origen for m in c.monitores] == ["ram", "disco", "cpu", "red", "bateria", "descargas", "agenda"]
     assert c.monitores[0].umbral_pct == 80
     c.revisar()                                                   # lecturas reales: no debe romper

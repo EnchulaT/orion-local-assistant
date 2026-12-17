@@ -95,6 +95,6 @@ def crear(config, almacen, avisar, disponible=lambda: True):
     from core import monitores as mo
     from core.descargas import MonitorDescargas
     lista = [mo.MonitorRAM(float(config.get("monitor_ram_pct", 90))), mo.MonitorDisco(),
-             mo.MonitorCPU(float(config.get("monitor_cpu_pct", 85))), mo.MonitorRed(),
+             mo.MonitorCPU(float(config.get("monitor_cpu_pct", 85))), mo.MonitorRed(), mo.MonitorBateria(),
              MonitorDescargas(), mo.MonitorAgenda(almacen.activos, dt.datetime.now)]
     return CentroAvisos(lista, avisar, disponible, intervalo_s=float(config.get("monitores_intervalo_s", 15)))
