@@ -24,7 +24,7 @@ def test_g16_exito_se_anuncia_una_sola_vez():
     r = m.muestrear()
     assert len(r) == 1 and "Terminó la descarga de peli.mkv" in r[0].mensaje and r[0].detalle["resultado"] == "exito"
     assert m.muestrear() == [] and m.muestrear() == []
-    assert m.eventos(r) == [("descarga_termino", "descarga:/d/peli.mkv.part")]
+    assert m.eventos(r) == [("descarga_termino", "/d/peli.mkv.part#0")]      # el ID es la descarga concreta (ruta + inodo)
 
 
 def test_g16_cancelada_no_es_exito_ni_dispara_evento():
@@ -80,7 +80,8 @@ def test_g16_reinicio_con_el_mismo_id_no_duplica_el_trabajo_condicionado(tmp_pat
         assert cola.notificar(ev, ident) == []            # la misma notificación tras un reinicio
 
 
-def test_g16_frase_cuando_termine_la_descarga_deja_el_encargo_esperando(tmp_path):
+def test_g16_frase_cuando_termine_la_descarga_sin_monitor_no_promete(tmp_path):
+    """R02: sin el monitor de descargas encendido el agente explica en vez de prometer un aviso que no llegará."""
     import tools
     from types import SimpleNamespace
     from core.trabajos import ColaTrabajos
@@ -90,7 +91,5 @@ def test_g16_frase_cuando_termine_la_descarga_deja_el_encargo_esperando(tmp_path
     cola = ColaTrabajos(tmp_path / "c.db", lambda *a: "ok", lambda x: None)
     ctx = SimpleNamespace(trabajos=cola, config={"encargar_activo": True})
     out = enc.handle_encargar(r[1], ctx)
-    assert "cuando termine la descarga" in out
-    t = cola.listar()[0]
-    assert t["estado"] == "esperando" and not cola.paso()
-    assert cola.notificar("descarga_termino", "descarga:/d/f.part") == [t["id"]] and cola.paso()
+    assert "monitor de descargas está apagado" in out and "Listo" not in out
+    assert cola.listar() == []
