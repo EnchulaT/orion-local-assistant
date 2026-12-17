@@ -118,3 +118,82 @@ def renovar(texto, ruta=ml.ARCHIVO, ahora=None):
         ttl = TIPOS.get(fila[1], TIPOS["personal"]).ttl_s
         con.execute("UPDATE hechos SET caduca = ? WHERE id = ?", (None if ttl is None else ahora + ttl, fila[0]))
         return True
+
+
+# ---- J03: corrección y revisión desde el tablero --------------------------------------------------------------------------
+def _preparar_historial(con):
+    con.execute("CREATE TABLE IF NOT EXISTS historial_memoria (id INTEGER PRIMARY KEY, hecho_id INTEGER NOT NULL, "
+                "accion TEXT NOT NULL, antes TEXT, despues TEXT, autor TEXT NOT NULL, cuando REAL NOT NULL)")
+    con.execute("CREATE TABLE IF NOT EXISTS memoria_meta (clave TEXT PRIMARY KEY, valor INTEGER NOT NULL)")
+
+
+def _subir_version(con):
+    con.execute("INSERT INTO memoria_meta(clave, valor) VALUES ('version', 1) "
+                "ON CONFLICT(clave) DO UPDATE SET valor = valor + 1")
+
+
+def version(ruta=ml.ARCHIVO):
+    """Contador que sube con cada corrección: quien guarde una copia de los recuerdos (caché) la compara con este
+    número y la descarta si cambió."""
+    with ml._LOCK, ml._con(ruta) as con:
+        _preparar_historial(con)
+        f = con.execute("SELECT valor FROM memoria_meta WHERE clave = 'version'").fetchone()
+        return f[0] if f else 0
+
+
+def revisables(ruta=ml.ARCHIVO, ahora=None):
+    """Lista para el tablero: [{id, texto, tipo, procedencia, estado, confianza}]."""
+    ahora = time.time() if ahora is None else ahora
+    with ml._LOCK, ml._con(ruta) as con:
+        filas = con.execute("SELECT id, texto, tipo, procedencia, caduca, alcance FROM hechos ORDER BY id").fetchall()
+    return [{"id": i, "texto": t, "tipo": tp, "procedencia": pr or "desconocida",
+             "estado": "vencido" if cad is not None and cad <= ahora else "vigente",
+             "confianza": "alta" if pr else "baja"} for i, t, tp, pr, cad, alc in filas if alc == "global"]
+
+
+def corregir(hecho_id, texto_nuevo, ruta=ml.ARCHIVO, autor="tablero", ahora=None):
+    """Cambia el texto de un recuerdo, deja constancia (antes/después/autor/cuándo), reindexa y sube la versión.
+    → True si cambió. ValueError si el texto queda vacío o ya existe otro igual."""
+    nuevo = (texto_nuevo or "").strip().rstrip(".").strip()
+    if not nuevo:
+        raise ValueError("el recuerdo no puede quedar vacío")
+    ahora = time.time() if ahora is None else ahora
+    with ml._LOCK, ml._con(ruta) as con:
+        _preparar_historial(con)
+        fila = con.execute("SELECT texto FROM hechos WHERE id = ?", (hecho_id,)).fetchone()
+        if not fila:
+            raise KeyError(hecho_id)
+        if fila[0] == nuevo:
+            return False
+        if con.execute("SELECT 1 FROM hechos WHERE texto = ? AND id != ?", (nuevo, hecho_id)).fetchone():
+            raise ValueError("ya existe un recuerdo con ese texto")
+        con.execute("INSERT INTO hechos_fts(hechos_fts, rowid, texto) VALUES ('delete', ?, ?)", (hecho_id, fila[0]))
+        con.execute("UPDATE hechos SET texto = ?, procedencia = ? WHERE id = ?", (nuevo, f"corregido por {autor}", hecho_id))
+        con.execute("INSERT INTO hechos_fts(rowid, texto) VALUES (?, ?)", (hecho_id, nuevo))
+        con.execute("INSERT INTO historial_memoria(hecho_id, accion, antes, despues, autor, cuando) VALUES (?, 'corregir', ?, ?, ?, ?)",
+                    (hecho_id, fila[0], nuevo, autor, ahora))
+        _subir_version(con)
+        return True
+
+
+def borrar(hecho_id, ruta=ml.ARCHIVO, autor="tablero", ahora=None):
+    """Elimina un recuerdo dejando constancia de lo que decía."""
+    ahora = time.time() if ahora is None else ahora
+    with ml._LOCK, ml._con(ruta) as con:
+        _preparar_historial(con)
+        fila = con.execute("SELECT texto FROM hechos WHERE id = ?", (hecho_id,)).fetchone()
+        if not fila:
+            return False
+        con.execute("DELETE FROM hechos WHERE id = ?", (hecho_id,))
+        con.execute("INSERT INTO historial_memoria(hecho_id, accion, antes, despues, autor, cuando) VALUES (?, 'borrar', ?, NULL, ?, ?)",
+                    (hecho_id, fila[0], autor, ahora))
+        _subir_version(con)
+        return True
+
+
+def historial(ruta=ml.ARCHIVO, hecho_id=None):
+    with ml._LOCK, ml._con(ruta) as con:
+        _preparar_historial(con)
+        q = "SELECT hecho_id, accion, antes, despues, autor, cuando FROM historial_memoria"
+        filas = con.execute(q + (" WHERE hecho_id = ?" if hecho_id else "") + " ORDER BY id", (hecho_id,) if hecho_id else ())
+        return [dict(zip(("hecho_id", "accion", "antes", "despues", "autor", "cuando"), f)) for f in filas]

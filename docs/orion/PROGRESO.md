@@ -1054,3 +1054,7 @@ Nuevo `core/monitores.py` con la base común (`Incidente`, `Sostenido`: histére
 ## J02 — Añadir procedencia, fecha y vigencia
 
 Columna `procedencia` (migración automática). `memoria_tipos.detalle()` devuelve `Recuerdo(texto, tipo, origen, procedencia, creado, caduca, estado, confianza)`: estado vigente/vencido según la hora; un recuerdo previo a J02 sale con procedencia «desconocida» y confianza «baja» (no se borra ni se oculta). `renovar()` extiende la vigencia según el tipo. Pruebas: `tests/test_memoria_tipos.py` (vencido, ocultar vencidos, renovar, base antigua). Revertir: quitar `detalle`, `renovar` y el parámetro.
+
+## J03 — Permitir correcciones y revisión desde el tablero
+
+`memoria_tipos.corregir/borrar` cambian el texto reindexando FTS, registran antes/después/autor/hora en `historial_memoria` y suben `version()` (quien guarde una copia de los recuerdos la compara y la descarta). Tablero: `datos()` incluye `recuerdos` y `memoria_version`; nuevo `POST /recuerdo` solo con Host y Origin propios y `application/json` (403 si no; 400 si el id no existe o el texto es vacío/duplicado; máx. 4 KiB); sección «Recuerdos» con campo y Guardar que no pisa lo que se está escribiendo. Los recuerdos corregidos quedan con procedencia «corregido por tablero». Pruebas: `tests/test_tablero_memoria.py` (servidor real en puerto efímero). **Sin verificar en navegador real.** Revertir: quitar el POST y la sección.

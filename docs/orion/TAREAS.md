@@ -1261,11 +1261,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J03 — Permitir correcciones y revisión desde el tablero.
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — J02
 - Procedimiento — Edita un recuerdo en el tablero. Verifica persistencia, trazabilidad e invalidación de caché.
 - Aceptación — Edita un recuerdo en el tablero. Verifica persistencia, trazabilidad e invalidación de caché.
-- Resultado — Pendiente.
+- Resultado — El tablero lista recuerdos y permite editarlos; cada cambio persiste, queda en el historial y sube un contador de versión ([detalle](PROGRESO.md#j03--permitir-correcciones-y-revisión-desde-el-tablero))
 
 ### J04 — Comparar FTS5 con embeddings locales especializados.
 

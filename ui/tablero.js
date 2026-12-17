@@ -42,6 +42,30 @@ function turnos() {
   const nodos = items.map(t=>{const el=detalle(t); el.open=abiertos.has(el.dataset.id); return el;});
   porId("turnos").replaceChildren(...(nodos.length ? nodos : [nodo("p", busqueda ? "Sin coincidencias." : "Todavía no hay turnos registrados.")]));
 }
+let memoriaVista = null;
+function recuerdos() {
+  const editando = document.activeElement && document.activeElement.closest && document.activeElement.closest("#recuerdos");
+  const marca = datos.memoria_version + ":" + datos.recuerdos.length;
+  if (editando || marca === memoriaVista) return;               // no pisar lo que se está escribiendo
+  memoriaVista = marca;
+  const items = datos.recuerdos.map(r => {
+    const el = nodo("div", "", "recuerdo" + (r.estado === "vencido" ? " alerta" : ""));
+    const campo = document.createElement("input");
+    campo.value = r.texto; campo.setAttribute("aria-label", "Recuerdo " + r.id);
+    const guardar = nodo("button", "Guardar");
+    const aviso = nodo("small", r.tipo + " · " + r.procedencia + (r.estado === "vencido" ? " · vencido" : ""));
+    guardar.onclick = async () => {
+      const respuesta = await fetch("/recuerdo", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({id: r.id, texto: campo.value})});
+      const cuerpo = await respuesta.json().catch(() => ({}));
+      aviso.textContent = cuerpo.ok ? "Guardado" : (cuerpo.error || "No se pudo guardar");
+      if (cuerpo.ok) memoriaVista = null;
+    };
+    el.append(campo, guardar, aviso);
+    return el;
+  });
+  porId("recuerdos").replaceChildren(...(items.length ? items : [nodo("p", "Sin recuerdos guardados.")]));
+}
 async function refrescar() {
   if (pausa || ocupado) return;
   ocupado = true;
@@ -61,6 +85,7 @@ async function refrescar() {
     porId("stt").textContent = formato(mediana(marcas.map(m=>m.stt_listo-m.stt_cierre).filter(Number.isFinite)));
     porId("procesos").replaceChildren(...datos.procesos.sort((a,b)=>b.rss_mib-a.rss_mib).map(p=>fila(p.nombre,p.rss_mib+" MiB")));
     porId("trabajos").replaceChildren(...(datos.trabajos.length ? datos.trabajos.map(j=>fila(j.tipo+" · "+j.texto,j.estado)) : [nodo("p","Sin trabajos recientes.")]));
+    recuerdos();
     const clave = JSON.stringify(datos.turnos);
     if (ultima !== clave) { turnos(); ultima = clave; }
     porId("estado").textContent = "En vivo · " + new Date().toLocaleTimeString("es-CO");
