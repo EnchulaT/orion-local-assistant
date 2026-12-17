@@ -223,8 +223,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Audita el corpus de voz sin modificar sus archivos.")
     ap.add_argument("--directorio", default=str(DIR_CORPUS))
     ap.add_argument("--json", action="store_true", help="salida JSON completa")
+    ap.add_argument("--total", type=int, default=TOTAL_ESPERADO,
+                    help="cantidad de WAV esperada (50 = corpus base; con las tomas espontáneas pasa el total real)")
     args = ap.parse_args(argv)
-    informe = auditar_corpus(args.directorio)
+    informe = auditar_corpus(args.directorio, total_esperado=args.total)
     if args.json:
         print(json.dumps(informe, ensure_ascii=False, indent=2))
     else:

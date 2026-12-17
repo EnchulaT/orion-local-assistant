@@ -77,3 +77,9 @@ def test_detecta_faltante_sobrante_e_ilegible(tmp_path):
     assert informe["faltantes"] == ["002_pausa.wav"]
     assert "003_comando.wav" in informe["sobrantes"]
     assert informe["ilegibles"] and informe["ilegibles"][0]["archivo"] == "003_comando.wav"
+
+
+def test_cli_acepta_un_total_esperado_distinto(tmp_path, capsys):
+    from benchmarks import auditar_corpus as ac
+    assert ac.main(["--directorio", str(tmp_path), "--total", "0"]) in (0, 1)
+    assert "WAV: 0" in capsys.readouterr().out
