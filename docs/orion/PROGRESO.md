@@ -1232,3 +1232,7 @@ Revisión del 17 dic 2026 en fuentes oficiales de Spotify for Developers. **Fuen
 ## E09 · E11 · E16 · E28 — Calificación a ciegas y estado «en progreso»
 
 La usuaria calificó las tres hojas (12 frases cada una) el 17 dic 2026. Medias: Tiny Aya 2,33 (24 notas), LFM3-1.7B Q4_K_M 1,88 (24), Bonsai 1,75 (12), LFM3 QAD Q4_0 2,33 (12), Qwen3.5-2B 2,33 (12). Su veredicto: los modelos decepcionan, casi todas las respuestas le disgustaron. Detalle completo con el modelo revelado y las notas por frase en `docs/orion/CALIFICACION-CHARLA.md`. Decisión: E09, E11, E16 y E28 pasan a **en progreso**; no se cambia el modelo de charla actual (Tiny Aya) y un modelo mayor revisará las notas y el prompt. Las tres hojas con las notas quedan versionadas junto a sus claves.
+
+## Referencia con modelos de 4B (17 dic 2026)
+
+`benchmark_charla.py` con el mismo banco (12 frases, CPU, prompt real) sobre Qwen3.5-4B Q4_K_M, Ternary-Bonsai-2-4B Q2_0 y Tiny Aya como ancla, para tener una referencia mayor antes de que un modelo grande revise las notas de `CALIFICACION-CHARLA.md`. Velocidad: Qwen3.5-4B primer token 1,09 s (peor 3,14), 6,3 tok/s, 0,55 GB, 2/12 terminan en pregunta, ninguna cortada por límite; Bonsai-4B 1,28 s, 9,9 tok/s, 0,55 GB, 7/12; Tiny Aya 0,56 s, 11,9 tok/s, 0,68 GB, 8/12. Es decir, el 4B tarda el doble en el primer token y va a casi la mitad de velocidad que Tiny Aya. Resultados en `benchmarks/results/ref4b/` (hoja a ciegas `charla_ciega.md`, clave en `charla_clave.json`); **falta que la usuaria califique la hoja**.

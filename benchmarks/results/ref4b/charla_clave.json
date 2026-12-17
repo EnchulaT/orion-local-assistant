@@ -1,0 +1,62 @@
+{
+ "hola, ¿cómo estás?": {
+  "A": "Qwen3.5-4B-Q4_K_M",
+  "B": "tiny-aya-global-q4_k_m",
+  "C": "Ternary-Bonsai-2-4B-Q2_0"
+ },
+ "hoy estoy cansada, dormí muy poco": {
+  "A": "Qwen3.5-4B-Q4_K_M",
+  "B": "Ternary-Bonsai-2-4B-Q2_0",
+  "C": "tiny-aya-global-q4_k_m"
+ },
+ "acabo de terminar un parcial de cálculo y creo que me fue mal": {
+  "A": "Qwen3.5-4B-Q4_K_M",
+  "B": "Ternary-Bonsai-2-4B-Q2_0",
+  "C": "tiny-aya-global-q4_k_m"
+ },
+ "me gusta mucho la salsa, sobre todo la de Grupo Niche": {
+  "A": "Ternary-Bonsai-2-4B-Q2_0",
+  "B": "Qwen3.5-4B-Q4_K_M",
+  "C": "tiny-aya-global-q4_k_m"
+ },
+ "qué opinas de los gatos": {
+  "A": "Ternary-Bonsai-2-4B-Q2_0",
+  "B": "tiny-aya-global-q4_k_m",
+  "C": "Qwen3.5-4B-Q4_K_M"
+ },
+ "estoy aburrida, cuéntame algo interesante": {
+  "A": "Qwen3.5-4B-Q4_K_M",
+  "B": "tiny-aya-global-q4_k_m",
+  "C": "Ternary-Bonsai-2-4B-Q2_0"
+ },
+ "¿tú qué harías un domingo lluvioso en Cali?": {
+  "A": "Ternary-Bonsai-2-4B-Q2_0",
+  "B": "tiny-aya-global-q4_k_m",
+  "C": "Qwen3.5-4B-Q4_K_M"
+ },
+ "mi hermano no me contesta los mensajes y me preocupa": {
+  "A": "Ternary-Bonsai-2-4B-Q2_0",
+  "B": "tiny-aya-global-q4_k_m",
+  "C": "Qwen3.5-4B-Q4_K_M"
+ },
+ "¿por qué el cielo es azul?": {
+  "A": "tiny-aya-global-q4_k_m",
+  "B": "Qwen3.5-4B-Q4_K_M",
+  "C": "Ternary-Bonsai-2-4B-Q2_0"
+ },
+ "dame un consejo para concentrarme estudiando": {
+  "A": "tiny-aya-global-q4_k_m",
+  "B": "Qwen3.5-4B-Q4_K_M",
+  "C": "Ternary-Bonsai-2-4B-Q2_0"
+ },
+ "¿qué es lo que más te gusta de hablar conmigo?": {
+  "A": "Ternary-Bonsai-2-4B-Q2_0",
+  "B": "Qwen3.5-4B-Q4_K_M",
+  "C": "tiny-aya-global-q4_k_m"
+ },
+ "estoy pensando en aprender a tocar guitarra": {
+  "A": "Qwen3.5-4B-Q4_K_M",
+  "B": "Ternary-Bonsai-2-4B-Q2_0",
+  "C": "tiny-aya-global-q4_k_m"
+ }
+}
