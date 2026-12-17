@@ -14,6 +14,7 @@ import argparse
 import json
 import multiprocessing
 import os
+import re
 import statistics
 import sys
 import time
@@ -151,6 +152,32 @@ def cmd_afinidad(args):
     return resultados
 
 
+def bench(modelo, ngl, hilos):
+    """llama-bench: → {'pp': t/s del prompt, 'tg': t/s generando}. El log del servidor no dice cuántas capas fueron a la GPU
+    (esta build no imprime la carga), y la columna «backend» de llama-bench solo nombra los backends compilados: la prueba
+    de que la GPU trabaja es que `pp` sube y `tg` baja al subir -ngl."""
+    import subprocess
+    servidor = load_config()["llamacpp_server"].replace("llama-server", "llama-bench")
+    salida = subprocess.run([servidor, "-m", str(modelo), "-ngl", str(ngl), "-t", str(hilos), "-p", "128", "-n", "32", "-r", "2", "-o", "md"],
+                            capture_output=True, text=True, timeout=300).stdout
+    r = {}
+    for linea in salida.splitlines():
+        m = re.search(r"\|\s*(pp128|tg32)\s*\|\s*([\d.]+)", linea)
+        if m:
+            r["pp" if m.group(1) == "pp128" else "tg"] = float(m.group(2))
+    return r
+
+
+def cmd_gpu(args):
+    resultados = {}
+    for ngl in args.ngl:
+        r = medir(args.modelo, args.repeticiones, llamacpp_hilos=args.hilos, llamacpp_ctx=args.ctx, llamacpp_ngl=ngl)
+        r.update(bench(args.modelo, ngl, args.hilos))
+        print(f"ngl={ngl}: {r}", flush=True)
+        resultados[ngl] = r
+    return resultados
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -167,7 +194,25 @@ def main(argv=None):
     a.add_argument("--ctx", type=int, default=4096)
     a.add_argument("--repeticiones", type=int, default=4)
     a.add_argument("--salida", type=Path)
+    g = sub.add_parser("gpu", help="E20: llama.cpp Vulkan con 0, parte o todas las capas en la GPU")
+    g.add_argument("--modelo", required=True)
+    g.add_argument("--ngl", type=int, nargs="+", default=[0, 12, 99])
+    g.add_argument("--hilos", type=int, default=8)
+    g.add_argument("--ctx", type=int, default=4096)
+    g.add_argument("--repeticiones", type=int, default=4)
+    g.add_argument("--salida", type=Path)
     args = ap.parse_args(argv)
+    if args.cmd == "gpu":
+        res = cmd_gpu(args)
+        if args.salida:
+            md = [f"# E20 — llama.cpp Vulkan (Iris Xe), descarga parcial y completa\n\nModelo `{Path(args.modelo).name}`, {args.hilos} hilos de CPU, contexto {args.ctx}, "
+                  f"{args.repeticiones - 1} medidas (mediana), {time.strftime('%Y-%m-%d %H:%M')}. Dispositivo Vulkan0 = Intel Iris Xe (ADL GT2) con 17,8 GiB visibles (memoria compartida con la RAM); la fila `-ngl 0` es CPU pura. La columna «prompt/generación» sale de `llama-bench`.\n",
+                  "| -ngl | prompt (t/s, llama-bench) | generación (t/s, llama-bench) | primer token en el servidor (s) | tok/s en el servidor | RAM proceso GB |", "|---|---|---|---|---|---|"]
+            for ngl, r in res.items():
+                md.append(f"| {ngl} | {r.get('pp')} | {r.get('tg')} | {r['ttft_s']} | {r['tok_s']} | {r['rss_gb']} |")
+            args.salida.with_suffix(".md").write_text("\n".join(md) + "\n", encoding="utf-8")
+            args.salida.with_suffix(".json").write_text(json.dumps({str(k): v for k, v in res.items()}, indent=1), encoding="utf-8")
+        return
     if args.cmd == "afinidad":
         res = cmd_afinidad(args)
         if args.salida:

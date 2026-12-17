@@ -693,11 +693,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E20 — llama.cpp Vulkan con descarga parcial y completa
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E18
 - Procedimiento — Verifica backend efectivo y capas transferidas a GPU. Compara parcial y total con CPU y RAM compartida.
 - Aceptación — Verifica backend efectivo y capas transferidas a GPU. Compara parcial y total con CPU y RAM compartida.
-- Resultado — Pendiente.
+- Resultado — Vulkan ve la Iris Xe; con todas las capas en GPU el primer token baja a 0,27 s (CPU 0,41 s) pero la generación cae de ~25 a ~16 tok/s ([detalle](PROGRESO.md#e20--llamacpp-vulkan-con-descarga-parcial-y-completa))
 
 ### E21 — llama.cpp SYCL para Iris Xe
 
