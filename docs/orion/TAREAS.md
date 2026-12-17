@@ -1077,11 +1077,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H08 — Comprobar Spotify Connect en la Samsung AU8000
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Comprueba visibilidad desde el cliente oficial con la AU8000 disponible. Anota dispositivo y resultado sin credenciales.
 - Aceptación — Televisor visible desde la app oficial
-- Resultado — Pendiente.
+- Resultado — La TV aparece en la lista de dispositivos del cliente oficial de Spotify mientras la app de Spotify está abierta en la TV ([detalle](PROGRESO.md#h08--comprobar-spotify-connect-en-la-samsung-au8000))
 
 ### H09 — Validar encendido y disponibilidad del televisor
 
