@@ -1061,11 +1061,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H06 — Distinguir música y vídeo
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — H05
 - Procedimiento — Cruza reproducción, aplicación activa y pantalla completa. Prueba música con otra ventana maximizada, vídeo y pausa. Repite D4 y G08.
 - Aceptación — Política de avisos correcta
-- Resultado — Pendiente.
+- Resultado — `multimedia.situacion` cruza sesiones, ventana activa y pantalla completa; ya hay señal real de voz disponible ([detalle](PROGRESO.md#h06--distinguir-música-y-vídeo))
 
 ### H07 — Mejorar control general del volumen
 

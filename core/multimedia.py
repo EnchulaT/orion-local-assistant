@@ -64,3 +64,58 @@ def sesiones(gdbus=_gdbus):
 def reproduciendo(gdbus=_gdbus):
     """Solo las que están sonando."""
     return [s for s in sesiones(gdbus) if s.sonando]
+
+
+# ---- H06: música o vídeo, y si conviene hablar ----------------------------------------------------
+# Reproductores que solo hacen música: aunque haya otra ventana maximizada, no es vídeo.
+SOLO_MUSICA = {"spotify", "rhythmbox", "strawberry", "clementine", "amarok", "audacious", "mpd", "mopidy",
+               "deadbeef", "lollypop", "elisa", "cmus", "ncspot", "spotifyd", "youtube-music"}
+
+
+def _plegar_clase(c):
+    return re.sub(r"[^a-z0-9]", "", (c or "").lower())
+
+
+def _ventana_es_de(sesion, clase_activa):
+    """¿La ventana activa es del mismo programa que la sesión? («chromium» ↔ «Chromium»,
+    «google-chrome» ↔ sesión «chrome»)."""
+    a, b = _plegar_clase(clase_activa), _plegar_clase(sesion.app)
+    return bool(a and b and (a == b or a.endswith(b) or b.endswith(a) or a in b or b in a))
+
+
+@dataclass
+class Situacion:
+    tipo: str                 # ninguno | musica | video | pausa
+    pantalla_completa: bool
+    sesion: Sesion | None = None
+
+    @property
+    def hablar(self):
+        """¿La voz puede interrumpir? No durante un vídeo ni con pantalla completa (juego, película,
+        presentación): ahí solo sale la notificación y la voz espera."""
+        return self.tipo != "video" and not self.pantalla_completa
+
+
+def situacion(lista, ventana_activa=("", ""), pantalla_completa=False):
+    """Cruza sesiones, ventana activa y pantalla completa.
+    - nada suena, pero hay sesión pausada → «pausa» (se puede hablar);
+    - suena un reproductor solo de música → «musica», aunque haya otra ventana maximizada;
+    - suena un navegador/VLC/mpv: «video» si su ventana es la activa; si está en segundo plano → «musica»."""
+    clase, _titulo = ventana_activa
+    sonando = [s for s in lista if s.sonando]
+    if not sonando:
+        pausas = [s for s in lista if s.estado == "pausado"]
+        return Situacion("pausa" if pausas else "ninguno", pantalla_completa, pausas[0] if pausas else None)
+    for s in sonando:
+        if _plegar_clase(s.app) in SOLO_MUSICA:
+            continue
+        if _ventana_es_de(s, clase):
+            return Situacion("video", pantalla_completa, s)
+    return Situacion("musica", pantalla_completa, sonando[0])
+
+
+def voz_disponible_de(presencia, gdbus=_gdbus):
+    """Función `() -> bool` para el vigilante (D4): consulta la ventana activa de `Presencia` y las sesiones."""
+    def disponible():
+        return situacion(sesiones(gdbus), presencia.ventana, presencia.pantalla_completa).hablar
+    return disponible

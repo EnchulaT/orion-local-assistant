@@ -776,13 +776,15 @@ def iniciar(context):
     if not presencia.disponible:
         print("[RECORDATORIOS] Sin hyprctl: asumo que siempre estás frente al computador.", flush=True)
     decir = reformulador(context)
+    from core.multimedia import voz_disponible_de        # D4/H06: no hablar encima de un vídeo
+    voz_ok = getattr(context, "voz_disponible", None) or voz_disponible_de(presencia)
     def avisar(texto):
         dicho = decir(texto)
         al_sonar = getattr(texto, "al_sonar", None)
         context.avisos.avisar(Aviso(dicho, al_sonar) if al_sonar else dicho)
 
     return Vigilante(_almacen(context), avisar, presencia, confirma=True,
-                     disponible=getattr(context, "voz_disponible", None),
+                     disponible=voz_ok,
                      mostrar=notificar if cfg.get("aviso_visual", True) else None,
                      resumen_del_dia=bool(cfg.get("resumen_del_dia", True)),
                      al_arrancar=bool(cfg.get("resumen_al_arrancar", True))).iniciar()

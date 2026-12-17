@@ -28,6 +28,10 @@ class Presencia:
         self.ventana = ("", "")          # (clase, título) de la ventana activa
         self._pantalla_completa = False
 
+    @property
+    def pantalla_completa(self):
+        return self._pantalla_completa
+
     def marcar_actividad(self):
         self._ultima_actividad = self._reloj()
 
