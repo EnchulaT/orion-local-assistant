@@ -134,6 +134,8 @@ def recortar_nota(cuerpo, consulta, maximo=250):
 
 
 def _buscar(tipo, consulta, region):
+    from core import red
+    red.exigir()                                   # modo sin internet: ni un socket
     with DDGS() as ddgs:
         return list(getattr(ddgs, tipo)(consulta, region=region, max_results=4))
 
@@ -382,6 +384,9 @@ def handle_deep_research(args=None, context=None):
     if not query:
         return "SEARCH_EMPTY"
 
+    from core import red
+    if not red.hay_internet():
+        return "SAY::" + red.MENSAJE
     if DDGS is None:
         return "SEARCH_ERROR"
 
@@ -418,6 +423,7 @@ def handle_deep_research(args=None, context=None):
 
     def _fetch_one(url):
         try:
+            red.exigir()
             resp = requests.get(
                 url,
                 timeout=fetch_timeout,
@@ -533,6 +539,9 @@ def handle_open_youtube(args=None, context=None):
         url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote(query)
     else:
         url = "https://www.youtube.com"
+    from core import red
+    if not red.hay_internet():
+        return "SAY::" + red.MENSAJE
     try:
         opened = webbrowser.open(url)
     except Exception as e:
