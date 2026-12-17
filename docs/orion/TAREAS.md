@@ -813,11 +813,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F07 — Validar herramientas disponibles
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — F01
 - Procedimiento — Comprueba herramienta, argumentos y autorización en el límite de ejecución. Rechaza nombres inventados y permisos vencidos.
 - Aceptación — El modelo no inventa capacidades
-- Resultado — Pendiente.
+- Resultado — `core/validacion` valida herramienta, argumentos y autorización en el límite de ejecución ([detalle](PROGRESO.md#f07--validar-herramientas-disponibles))
 
 ### F08 — Crear planes estructurados de acciones
 
