@@ -245,3 +245,55 @@ def resolver_referencia(texto, lista, foco=None):
             return ok(0)
         return Referencia("ambigua", None, None, "¿Cuál de las " + str(n) + " opciones?")
     return Referencia("sin_referencia", None, None, "")
+
+
+# ---- F04: autocorrecciones («el martes, perdón, el jueves») -----------------------------------------------------
+_MARCADOR = re.compile(r"\s*,?\s*\b(?:perd[oó]n|perdona|digo|mejor\s+dicho|quise\s+decir|o\s+sea|no,?\s+no|no,?\s+mejor|"
+                       r"mejor|me\s+equivoqu[eé])\b\s*,?\s*", re.IGNORECASE)
+_DIAS = r"(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)"
+_DATOS = {
+    "dia": re.compile(rf"\b(?:(?:el|este|el pr[oó]ximo)\s+)?(?:pasado\s+ma[nñ]ana|ma[nñ]ana|hoy|{_DIAS})\b", re.I),
+    "hora": re.compile(r"\b(?:a\s+las?\s+\w+(?:\s+y\s+(?:media|cuarto|\w+))?(?:\s+(?:de\s+la\s+(?:ma[nñ]ana|tarde|noche)|"
+                       r"am|pm))?|al\s+mediod[ií]a|a\s+medianoche|en\s+\w+\s+(?:minutos?|horas?))\b", re.I),
+    "cantidad": re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:minutos?|horas?|grados|por\s*ciento|%|pesos|d[oó]lares)\b", re.I),
+}
+
+
+@dataclass
+class Autocorreccion:
+    texto: str                  # la frase ya corregida (igual a la original si no hubo corrección)
+    cambios: list               # [(tipo, antes, despues)]
+    sin_resolver: list          # correcciones que no se supo aplicar (se pregunta, no se adivina)
+
+
+def _quitar_relleno(t):
+    return re.sub(r"\s+", " ", re.sub(r"\s+,", ",", t)).strip(" ,")
+
+
+def corregir(texto):
+    """Aplica las autocorrecciones del habla sustituyendo SOLO el dato corregido (día, hora, cantidad) y
+    conservando lo demás. Una corrección de un dato que no aparece antes no se aplica a ciegas."""
+    partes = _MARCADOR.split(texto)
+    if len(partes) < 2:
+        return Autocorreccion(texto, [], [])
+    base, cambios, sin = partes[0], [], []
+    for trozo in partes[1:]:
+        primera, coma, resto = trozo.partition(",")
+        aplicado = False
+        for tipo, rx in _DATOS.items():
+            nuevo = rx.search(primera)
+            if not nuevo:
+                continue
+            previos = list(rx.finditer(base))
+            if previos:
+                viejo = previos[-1]
+                cambios.append((tipo, viejo.group(0), nuevo.group(0)))
+                base = base[:viejo.start()] + nuevo.group(0) + base[viejo.end():]
+                aplicado = True
+            else:
+                sin.append(primera.strip())
+        if not aplicado and primera.strip() and not sin[-1:] == [primera.strip()]:
+            sin.append(primera.strip())
+        if coma and resto.strip():
+            base = base.rstrip() + " " + resto.strip()
+    return Autocorreccion(_quitar_relleno(base), cambios, sin)

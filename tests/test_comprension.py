@@ -134,3 +134,39 @@ def test_f03_lo_anterior_el_siguiente_y_el_otro():
 def test_f03_sin_referencia_no_inventa():
     r = rr("pon salsa", LISTA, foco=1)
     assert r.estado == "sin_referencia" and r.elemento is None
+
+
+from core.comprension import corregir
+
+
+def test_f04_el_martes_perdon_el_jueves_cambia_solo_el_dia():
+    r = corregir("Recuérdame el martes a las tres, perdón, el jueves, llamar al médico")
+    assert r.cambios == [("dia", "el martes", "el jueves")] and not r.sin_resolver
+    assert r.texto == "Recuérdame el jueves a las tres llamar al médico"
+
+
+def test_f04_dos_correcciones_en_una_frase_y_se_conservan_los_demas_campos():
+    r = corregir("Ponme una alarma mañana a las seis, digo, el viernes, no, mejor a las siete")
+    assert r.cambios == [("dia", "mañana", "el viernes"), ("hora", "a las seis", "a las siete")]
+    assert r.texto == "Ponme una alarma el viernes a las siete"
+
+
+def test_f04_temporizador_y_cantidad():
+    r = corregir("Ponme un temporizador de 5 minutos, perdón, de 10 minutos")
+    assert r.cambios == [("cantidad", "5 minutos", "10 minutos")] and r.texto == "Ponme un temporizador de 10 minutos"
+
+
+def test_f04_sin_marcador_no_toca_nada():
+    t = "Recuérdame el martes a las tres llamar al médico"
+    r = corregir(t)
+    assert r.texto == t and r.cambios == [] and r.sin_resolver == []
+
+
+def test_f04_correccion_de_un_dato_ausente_no_se_aplica_a_ciegas():
+    r = corregir("Pon música, perdón, el jueves")
+    assert r.cambios == [] and r.sin_resolver == ["el jueves"] and r.texto.startswith("Pon música")
+
+
+def test_f04_correccion_ambigua_se_reporta_sin_adivinar():
+    r = corregir("Abre Spotify, mejor Discord")
+    assert r.cambios == [] and r.sin_resolver == ["Discord"] and r.texto == "Abre Spotify"

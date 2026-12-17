@@ -1010,3 +1010,7 @@ Nuevo `core/monitores.py` con la base común (`Incidente`, `Sostenido`: histére
 ## F03 — Resolver referencias
 
 `comprension.resolver_referencia(texto, lista, foco)` → `Referencia(estado, índice, elemento, pregunta)`: ordinales (primero…décimo), «el número N», «el último/penúltimo», «lo anterior»/«el siguiente» (respecto a `foco`), «el otro» (solo si hay dos) y deícticos («ese», «esa», «eso») con el foco o con una sola opción. Un índice fuera de rango, una lista vacía o dos referentes plausibles («ese» entre tres sin foco) no se adivinan: devuelven `indice_invalido`, `sin_lista` o `ambigua` con la pregunta que corresponde. Pruebas en `tests/test_comprension.py`. Revertir: quitar la función y sus patrones.
+
+## F04 — Detectar autocorrecciones
+
+`comprension.corregir(texto)` → `Autocorreccion(texto, cambios, sin_resolver)`: parte la frase en los marcadores (perdón, digo, mejor dicho, quise decir, no no, no mejor, mejor…), reconoce el tipo del dato corregido (día, hora, cantidad con unidad) y sustituye **solo** la última aparición de ese tipo en lo anterior; lo que sigue a la corrección («…, llamar al médico») se conserva. Probado con dos correcciones en una frase («mañana a las seis, digo, el viernes, no, mejor a las siete» → «el viernes a las siete»), con cantidades y sin marcador (no toca nada). Si el dato corregido no aparece antes («Abre Spotify, mejor Discord») no adivina: lo reporta en `sin_resolver` para preguntar. Pruebas en `tests/test_comprension.py`. Revertir: quitar la función.

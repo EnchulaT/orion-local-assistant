@@ -789,11 +789,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F04 — Detectar autocorrecciones
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — F02
 - Procedimiento — Sustituye solo el dato corregido. Prueba dos correcciones y conservación de los demás campos.
 - Aceptación — «El martes, perdón, el jueves»
-- Resultado — Pendiente.
+- Resultado — «El martes, perdón, el jueves» cambia solo el día; los demás campos se conservan ([detalle](PROGRESO.md#f04--detectar-autocorrecciones))
 
 ### F05 — Bloquear acciones mencionadas o negadas
 
