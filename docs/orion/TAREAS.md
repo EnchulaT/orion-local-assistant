@@ -1349,11 +1349,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J14 — Recuperar captura de pantalla únicamente bajo petición.
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Comprueba rutas presentes antes de recuperar funciones retiradas. Simula permiso denegado y captura puntual solicitada sin almacenamiento continuo.
 - Aceptación — Comprueba rutas presentes antes de recuperar funciones retiradas. Simula permiso denegado y captura puntual solicitada sin almacenamiento continuo.
-- Resultado — Pendiente.
+- Resultado — `core/captura.capturar` toma una captura puntual en memoria, solo con permiso y sin guardar nada ([detalle](PROGRESO.md#j14--captura-de-pantalla-únicamente-bajo-petición))
 
 ### J15 — Añadir OCR y accesibilidad antes de cargar modelos visuales.
 

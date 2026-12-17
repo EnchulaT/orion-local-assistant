@@ -1082,3 +1082,7 @@ Estados propuesta/confirmada/rechazada/en_conflicto en `preferencias.db`. Solo l
 ## C13 — Corrección manual de transcripciones en el tablero
 
 `core/transcripciones.py`: ID de turno = huella de fecha+texto; `corregir` crea la versión n+1 y rechaza con 409 si se parte de una versión vieja (dos pestañas); historial completo. El tablero expone `id`, `version` y `texto_corregido` por turno, acepta `POST /transcripcion` (mismas protecciones de origen que J03) y la interfaz muestra un campo «Corrección» con Corregir. Corregir no incorpora nada: `para_entrenamiento` solo devuelve lo marcado a mano con `marcar_entrenamiento` y `para_evaluacion` es siempre vacío. Pruebas: `tests/test_transcripciones.py` (servidor real). **Sin verificar en navegador real.** Revertir: quitar el módulo, el POST y el campo.
+
+## J14 — Captura de pantalla únicamente bajo petición
+
+Se comprobó antes qué hay: `grim`, `tesseract` (con idioma `spa`) y Wayland están presentes; `ver_pantalla`/gemma4 siguen retirados y NO se restauraron. `captura.capturar(config)` exige `captura_permitida` (apagado por defecto → `CapturaNoPermitida` sin ejecutar nada), lanza `grim -t png -` (PNG por stdout: sin archivo, sin carpeta de capturas), una vez por llamada, y valida que el resultado sea una imagen; fallos y timeouts → `CapturaFallo`. `rutas_presentes()` informa disponibilidad real. Una prueba verifica que el módulo no tiene bucles, hilos, `open` ni archivos temporales. Pruebas: `tests/test_captura.py`. Revertir: borrar módulo y prueba.
