@@ -629,35 +629,35 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E12 — Nemotron Bolt E2B
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E08
 - Procedimiento — Justifica primero el coste. Mide diálogo y capacidad visual por separado con datos de prueba.
 - Aceptación — Calidad conversacional y capacidades multimodales
-- Resultado — Pendiente.
+- Resultado — Omitida por falta de justificación: no aporta nada que hoy falte (la visión está retirada y la charla ya tiene candidatos) ([detalle](PROGRESO.md#e12--nemotron-bolt-e2b))
 
 ### E13 — Olala mini 7A1B
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E08
 - Procedimiento — Mide planes válidos, tiempo de carga bajo demanda y liberación posterior.
 - Aceptación — Planificación bajo demanda
-- Resultado — Pendiente.
+- Resultado — Omitida por falta de justificación: la planificación ya es determinista (F08) y un modelo de ese tamaño no cabe junto al resto sin evidencia de necesidad ([detalle](PROGRESO.md#e13--olala-mini-7a1b))
 
 ### E14 — Salamandra 7B FC
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E08
 - Procedimiento — Ejecuta E04 y E05 en español. Desglosa nombre, argumentos y abstención.
 - Aceptación — Evaluación de herramientas en español
-- Resultado — Pendiente.
+- Resultado — Omitida por falta de justificación: el router actual y los atajos eligen herramientas dentro del presupuesto de tiempo; un 7B no cabría en él ([detalle](PROGRESO.md#e14--salamandra-7b-fc))
 
 ### E15 — Aion 2.3B
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E08
 - Procedimiento — Compara resúmenes con hechos anotados y penaliza invenciones.
 - Aceptación — Resúmenes y memoria
-- Resultado — Pendiente.
+- Resultado — Omitida: solo hay cuantizaciones de terceros, cuya procedencia no se puede verificar según E2, y los resúmenes actuales no fallan por el modelo ([detalle](PROGRESO.md#e15--aion-23b))
 
 ### E16 — Qwen3.5-2B Conversational
 
@@ -669,11 +669,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E17 — ZONOS3-Mini
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E08
 - Procedimiento — Usa frases idénticas y mide inteligibilidad, tiempo al primer audio y velocidad.
 - Aceptación — Calidad y velocidad de voz
-- Resultado — Pendiente.
+- Resultado — Omitida: no hay un problema de voz que justifique el consumo y el juicio de calidad de la voz es de oído ([detalle](PROGRESO.md#e17--zonos3mini))
 
 ### E18 — llama.cpp CPU con diferentes cantidades de hilos
 

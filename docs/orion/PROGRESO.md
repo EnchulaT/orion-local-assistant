@@ -1118,3 +1118,23 @@ La clave entra por la entrada estándar al guardar y sale por la salida estánda
 ## E16 — Qwen3.5-2B Conversational
 
 **Verificación E2:** la búsqueda de «Qwen3.5-2B Conversational» solo devolvió los GGUF genéricos de Qwen3.5-2B (unsloth, lmstudio-community, bartowski); no hay una variante «Conversational» distinta, así que **no se descargó nada** y se usó el `Qwen3.5-2B-Q4_K_M.gguf` que ya estaba en `models/llm/` (sin descarga). **Medición** con el banco de charla (CPU, 12 frases, `benchmarks/results/e16`) junto a Tiny Aya como referencia en la misma pasada: Qwen3.5-2B arranca en 2,3 s, primer token 0,44 s (peor 0,67), 16,1 tok/s, 0,31 GB, y **ninguna** respuesta termina en pregunta (Tiny Aya: 0,64 s, 9,4 tok/s, 0,67 GB, 5/12). Respuestas muy cortas, de una frase, fluidas pero con inventos («Grupo Niche tiene una receta…») y sin hacer preguntas de vuelta, lo que en una charla se nota seca. Veredicto de naturalidad: **te toca la calificación a ciegas** (`benchmarks/results/e16/charla_ciega.md`). Revertir: borrar la carpeta `e16`.
+
+## E12 — Nemotron Bolt E2B
+
+Criterio de la guía E2: «E12–E17 se ejecutarán únicamente cuando aporten una capacidad o mejora potencial que justifique el consumo». **Decisión: no se descargó ni se midió.** Su atractivo sería multimodal y la visión está retirada a propósito; J14/J15 resuelven leer la pantalla con accesibilidad y OCR local sin cargar un modelo visual, y J16 compara candidatos visuales solo si eso no basta. Para diálogo ya hay tres candidatos medidos (E09, E11, E16). Reabrir si J15 muestra pantallas que el OCR no resuelve, o si la calificación a ciegas deja a todos los candidatos de charla por debajo de Tiny Aya.
+
+## E13 — Olala mini 7A1B
+
+Criterio E2: solo si aporta una capacidad que justifique el consumo. **Decisión: no se descargó ni se midió.** La «planificación bajo demanda» que cubriría ya la hace `core/planes.py` (F08–F11, F14) de forma determinista y con pruebas, y los encargos largos los hace el trabajador Qwen3.5-4B. Un modelo de unos 7 000 M de parámetros competiría por memoria con el reconocimiento de voz, la voz y los demás modelos (E27 mide justo esa competencia, todavía pendiente) y no hay un caso real que hoy falle por falta de planificación. Reabrir si F08 deja órdenes que no sabe partir y el corpus lo demuestra.
+
+## E14 — Salamandra 7B FC
+
+Criterio E2. **Decisión: no se descargó ni se midió.** Sí existe (`BSC-LT/salamandra-7b-fc-2607-GGUF`, oficial, pensado para llamadas a herramientas en español), pero elegir herramienta tiene que costar menos de un segundo y hoy se hace con atajos de regex (determinista) más el router propio (`router-bmo-q8_0.gguf`) más la validación de F07; un modelo denso de ~7 000 M de parámetros en CPU no entra en ese presupuesto ni en la memoria compartida con los demás motores. Reabrir si E28 o el corpus de herramientas (E04/E05) muestran que el router se queda por debajo de lo exigido; entonces conviene medirlo como candidato con el mismo corpus (`benchmarks/evaluar_herramientas.py`).
+
+## E15 — Aion 2.3B
+
+Criterio E2 (licencia, formato, procedencia y hash). **Decisión: no se descargó ni se midió.** El índice solo muestra reempaquetados GGUF de terceros (`AtomicChat/Aion-1.0-Instruct-2.3B-GGUF`, `SandLogicTechnologies/…`, una variante «Uncensored»); el original es de Microsoft y no se encontró un GGUF oficial, así que no hay una procedencia que cumpla E2. Para resúmenes y memoria ya se usa Bonsai 2B / Qwen3.5-4B y la memoria automática (`core/memoria_auto.py`) guarda la frase tal cual; no hay un fallo de resúmenes demostrado por el modelo. Reabrir si aparece un GGUF oficial y `benchmarks/benchmark_memoria.py` muestra que mejora los resúmenes.
+
+## E17 — ZONOS3-Mini
+
+Criterio E2. **Decisión: no se descargó ni se midió.** La voz actual (Piper) ya suena (confirmado por el usuario) y la clonación de voz quedó descartada como camino en pruebas anteriores (`benchmarks/results/tts_clonacion.md`); además la calidad de un TTS se decide escuchando (I10/I13 están en *LO-QUE-TE-TOCA*), no con una métrica que yo pueda dar. Reabrir cuando I13 (TTS alternativos) se haga con el usuario.
