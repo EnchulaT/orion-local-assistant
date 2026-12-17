@@ -765,11 +765,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F01 — Separar conversación, consulta, orden y encargo
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — E04,E05
 - Procedimiento — Crea matriz por clase con casos limítrofes y registra confusiones sin ejecutar efectos.
 - Aceptación — Clasificación verificable
-- Resultado — Pendiente.
+- Resultado — `core/comprension.clasificar` y matriz de confusión sobre 64 casos (16 por clase, 10 limítrofes) ([detalle](PROGRESO.md#f01--separar-conversación-consulta-orden-y-encargo))
 
 ### F02 — Crear contexto de última intención
 

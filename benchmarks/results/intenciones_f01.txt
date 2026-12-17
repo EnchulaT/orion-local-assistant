@@ -1,0 +1,6 @@
+Exactitud 100.0% en 64 casos
+real \ predicha:  conver  consul   orden  encarg
+    conversacion:      16       0       0       0
+        consulta:       0      16       0       0
+           orden:       0       0      16       0
+         encargo:       0       0       0      16

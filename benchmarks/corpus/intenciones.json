@@ -1,0 +1,390 @@
+{
+ "version": 1,
+ "descripcion": "F01: frases por clase de intención (conversación, consulta, orden, encargo) con casos limítrofes. Se clasifican sin ejecutar nada.",
+ "casos": [
+  {
+   "id": "IN-001",
+   "texto": "Pon música de salsa",
+   "clase": "orden",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-002",
+   "texto": "Apaga la tele",
+   "clase": "orden",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-003",
+   "texto": "Abre Spotify",
+   "clase": "orden",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-004",
+   "texto": "Sube el volumen",
+   "clase": "orden",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-005",
+   "texto": "Recuérdame mañana a las tres llamar a mi mamá",
+   "clase": "orden",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-006",
+   "texto": "Oye Orión, cierra Discord",
+   "clase": "orden",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-007",
+   "texto": "Prende la luz del cuarto",
+   "clase": "orden",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-008",
+   "texto": "Pausa la canción",
+   "clase": "orden",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-009",
+   "texto": "Ve al escritorio tres",
+   "clase": "orden",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-010",
+   "texto": "Mándale un mensaje a Juan",
+   "clase": "orden",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-011",
+   "texto": "Por favor, apágame el computador",
+   "clase": "orden",
+   "limitrofe": true
+  },
+  {
+   "id": "IN-012",
+   "texto": "¿Puedes abrir Spotify?",
+   "clase": "orden",
+   "limitrofe": true
+  },
+  {
+   "id": "IN-013",
+   "texto": "¿Podrías bajar un poquito el volumen?",
+   "clase": "orden",
+   "limitrofe": true
+  },
+  {
+   "id": "IN-014",
+   "texto": "Ponme un temporizador de diez minutos",
+   "clase": "orden",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-015",
+   "texto": "Silencia el micrófono",
+   "clase": "orden",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-016",
+   "texto": "Despiértame a las seis",
+   "clase": "orden",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-017",
+   "texto": "¿Qué hora es?",
+   "clase": "consulta",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-018",
+   "texto": "¿Cuánto cuesta un dólar hoy?",
+   "clase": "consulta",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-019",
+   "texto": "¿Quién ganó el partido de ayer?",
+   "clase": "consulta",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-020",
+   "texto": "Dime cuánta RAM me queda",
+   "clase": "consulta",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-021",
+   "texto": "¿Qué tengo pendiente para mañana?",
+   "clase": "consulta",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-022",
+   "texto": "Busca recetas de arepa",
+   "clase": "consulta",
+   "limitrofe": true
+  },
+  {
+   "id": "IN-023",
+   "texto": "¿Cuánto es veinticinco por cuarenta?",
+   "clase": "consulta",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-024",
+   "texto": "¿Sigue lloviendo en Cali?",
+   "clase": "consulta",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-025",
+   "texto": "¿Puedes decirme qué hora es?",
+   "clase": "consulta",
+   "limitrofe": true
+  },
+  {
+   "id": "IN-026",
+   "texto": "¿Podrías buscar el clima de mañana?",
+   "clase": "consulta",
+   "limitrofe": true
+  },
+  {
+   "id": "IN-027",
+   "texto": "Cuéntame las noticias de hoy",
+   "clase": "consulta",
+   "limitrofe": true
+  },
+  {
+   "id": "IN-028",
+   "texto": "¿Dónde queda la farmacia más cercana?",
+   "clase": "consulta",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-029",
+   "texto": "Explícame cómo funciona un motor",
+   "clase": "consulta",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-030",
+   "texto": "¿Cuál es la capital de Perú?",
+   "clase": "consulta",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-031",
+   "texto": "¿Hay algo en mi agenda?",
+   "clase": "consulta",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-032",
+   "texto": "Traduce gracias al inglés",
+   "clase": "consulta",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-033",
+   "texto": "Hola, ¿cómo estás?",
+   "clase": "conversacion",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-034",
+   "texto": "Gracias, Orión",
+   "clase": "conversacion",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-035",
+   "texto": "Estoy muy cansado hoy",
+   "clase": "conversacion",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-036",
+   "texto": "Qué día tan largo",
+   "clase": "conversacion",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-037",
+   "texto": "Cuéntame un chiste",
+   "clase": "conversacion",
+   "limitrofe": true
+  },
+  {
+   "id": "IN-038",
+   "texto": "¿Tú qué opinas del fútbol?",
+   "clase": "conversacion",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-039",
+   "texto": "Me parece que va a llover",
+   "clase": "conversacion",
+   "limitrofe": true
+  },
+  {
+   "id": "IN-040",
+   "texto": "Buenas noches",
+   "clase": "conversacion",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-041",
+   "texto": "Qué pereza levantarme temprano",
+   "clase": "conversacion",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-042",
+   "texto": "Ya veo",
+   "clase": "conversacion",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-043",
+   "texto": "Jajaja qué bueno",
+   "clase": "conversacion",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-044",
+   "texto": "Estoy aburrido",
+   "clase": "conversacion",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-045",
+   "texto": "Hoy me fue muy bien en el trabajo",
+   "clase": "conversacion",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-046",
+   "texto": "¿Cómo te llamas?",
+   "clase": "conversacion",
+   "limitrofe": true
+  },
+  {
+   "id": "IN-047",
+   "texto": "Perfecto, listo",
+   "clase": "conversacion",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-048",
+   "texto": "Me siento un poco triste",
+   "clase": "conversacion",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-049",
+   "texto": "Encárgate de revisar el disco",
+   "clase": "encargo",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-050",
+   "texto": "Revisa cuánto disco queda y me avisas",
+   "clase": "encargo",
+   "limitrofe": true
+  },
+  {
+   "id": "IN-051",
+   "texto": "Avísame cuando termine la descarga",
+   "clase": "encargo",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-052",
+   "texto": "Vigila la memoria y dime si se llena",
+   "clase": "encargo",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-053",
+   "texto": "Mira qué procesos gastan más y luego me cuentas",
+   "clase": "encargo",
+   "limitrofe": true
+  },
+  {
+   "id": "IN-054",
+   "texto": "Encárgate de buscar cuánta RAM libre hay",
+   "clase": "encargo",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-055",
+   "texto": "Averigua qué archivos pesan más y me dices después",
+   "clase": "encargo",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-056",
+   "texto": "Cuando termines de revisar la red me avisas",
+   "clase": "encargo",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-057",
+   "texto": "Revisa los recordatorios vencidos y me cuentas",
+   "clase": "encargo",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-058",
+   "texto": "Estate pendiente de la batería y avísame si baja",
+   "clase": "encargo",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-059",
+   "texto": "Hazlo en segundo plano y me avisas",
+   "clase": "encargo",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-060",
+   "texto": "Mantenme al tanto de la descarga",
+   "clase": "encargo",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-061",
+   "texto": "Revisa si hay actualizaciones y me avisas",
+   "clase": "encargo",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-062",
+   "texto": "Encárgate de ordenar la lista de pendientes",
+   "clase": "encargo",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-063",
+   "texto": "Vigílame el uso del procesador",
+   "clase": "encargo",
+   "limitrofe": false
+  },
+  {
+   "id": "IN-064",
+   "texto": "Mira el espacio libre y me dices luego",
+   "clase": "encargo",
+   "limitrofe": false
+  }
+ ]
+}
