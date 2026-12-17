@@ -1,0 +1,50 @@
+{
+ "hola, ¿cómo estás?": {
+  "A": "tiny-aya-global-q4_k_m",
+  "B": "gemma-4-E2B_q4_0-it"
+ },
+ "hoy estoy cansada, dormí muy poco": {
+  "A": "tiny-aya-global-q4_k_m",
+  "B": "gemma-4-E2B_q4_0-it"
+ },
+ "acabo de terminar un parcial de cálculo y creo que me fue mal": {
+  "A": "tiny-aya-global-q4_k_m",
+  "B": "gemma-4-E2B_q4_0-it"
+ },
+ "me gusta mucho la salsa, sobre todo la de Grupo Niche": {
+  "A": "tiny-aya-global-q4_k_m",
+  "B": "gemma-4-E2B_q4_0-it"
+ },
+ "qué opinas de los gatos": {
+  "A": "tiny-aya-global-q4_k_m",
+  "B": "gemma-4-E2B_q4_0-it"
+ },
+ "estoy aburrida, cuéntame algo interesante": {
+  "A": "gemma-4-E2B_q4_0-it",
+  "B": "tiny-aya-global-q4_k_m"
+ },
+ "¿tú qué harías un domingo lluvioso en Cali?": {
+  "A": "gemma-4-E2B_q4_0-it",
+  "B": "tiny-aya-global-q4_k_m"
+ },
+ "mi hermano no me contesta los mensajes y me preocupa": {
+  "A": "gemma-4-E2B_q4_0-it",
+  "B": "tiny-aya-global-q4_k_m"
+ },
+ "¿por qué el cielo es azul?": {
+  "A": "gemma-4-E2B_q4_0-it",
+  "B": "tiny-aya-global-q4_k_m"
+ },
+ "dame un consejo para concentrarme estudiando": {
+  "A": "gemma-4-E2B_q4_0-it",
+  "B": "tiny-aya-global-q4_k_m"
+ },
+ "¿qué es lo que más te gusta de hablar conmigo?": {
+  "A": "tiny-aya-global-q4_k_m",
+  "B": "gemma-4-E2B_q4_0-it"
+ },
+ "estoy pensando en aprender a tocar guitarra": {
+  "A": "gemma-4-E2B_q4_0-it",
+  "B": "tiny-aya-global-q4_k_m"
+ }
+}

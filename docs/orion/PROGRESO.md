@@ -1373,3 +1373,13 @@ La híbrida RRF **empeora** la paráfrasis (8–12/30) y no se adopta. Los contr
 - R19.b (Gemma 4 E2B contra Tiny Aya, Qwen3.5-2B/4B, LFM3-1.7B y la hoja a ciegas) en cuanto aparezca «completo y verificado»; no se cambia el modelo sin mejora demostrada. No se descargó E4B ni nada más.
 - R14 sigue bloqueada (PipeWire y pruebas físicas); R16–R18, R20 y R22 siguen por orden de dependencias.
 - Probar tú: confirmar/negar DeepSeek por voz, modo sin internet, memoria semántica con frases tuyas, panel de Spotify en 8766.
+
+## R19.b — Gemma 4 E2B, texto primero (17 dic 2026)
+`gemma-4-E2B_q4_0-it.gguf` terminó y verificó (3 349 516 256 bytes, «completo y verificado» 17:03:27). Se corrió `benchmark_charla.py` (mismo `PROMPT_CHARLA`, 12 frases, CPU `ngl=0`) contra Tiny Aya: [charla_gemma4.md](../../benchmarks/results/charla_gemma4.md).
+
+| modelo | arranque s | TTFT mediana s | tok/s | terminan en «?» |
+|---|---|---|---|---|
+| Gemma 4 E2B Q4_0 | 21,9 | 0,51 | 6,9 | 1/12 |
+| Tiny Aya Global 3B | 3,1 | 0,77 | 10,0 | 8/12 |
+
+Lectura: Gemma contesta con más naturalidad y casi sin la pregunta de cierre; es ~30 % más lenta por token y arranca 7 veces más lento. **Limitaciones**: se midió con la descarga del proyector compitiendo por CPU/disco; la columna RAM (VmRSS ~0,34 GB) subestima porque el GGUF va mapeado en memoria, no vale para decidir; falta la calificación a ciegas ([hoja](../../benchmarks/results/charla_gemma4_ciega.md), te toca) y la prueba conjunta con el resto de Orión. **No se cambia `charla_modelo`**: Gemma queda como candidata. Sin ensayar herramientas, trabajador ni proyector.
