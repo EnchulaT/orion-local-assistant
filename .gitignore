@@ -90,3 +90,9 @@ benchmarks/results/orion-privado/
 
 # Habla espontánea grabada (C04): tu voz
 benchmarks/corpus/espontaneo/
+
+# J19: fallos depurados del agente
+fallos.db*
+preferencias.db*
+deepseek_uso.json*
+sincronizacion.db*

@@ -39,6 +39,10 @@ pantalla incluso con voz verificada.
   Probá la hora por texto y después por voz dando permiso al micrófono.
   En el menú del navegador elegí añadir a inicio si aparece la opción.
   Si falla HTTPS, verificá la conexión y la vigencia del certificado.
+- Panel manual de Spotify (`./venv/bin/python -m panel_spotify`, aparte del agente): escucha en
+  `http://127.0.0.1:8766` (el tablero de Orión usa el 8765). En el panel de desarrolladores de Spotify
+  registra como dirección de retorno exactamente `http://127.0.0.1:8766/callback`. Si usas otro puerto
+  (`ORION_SPOTIFY_PUERTO`), registra también esa dirección; el panel se niega a usar el 8765.
 - Para Spotify iniciá sesión en la app de escritorio y probá «abre Spotify».
   Comprobá por separado que haya sonido al pedir música. Para el televisor
   empezá con «sube el volumen de la tele» y comprobá el cambio en el Samsung.

@@ -1,6 +1,6 @@
-# Orión · Punto de reanudación
+# Archivo de mediciones de Orión · 14 y 15 de diciembre de 2026
 
-Guardado el 15 de diciembre de 2026. El alcance parte del [plan de Orión](../orion-plan-para-gpt-astra.md) y cubre las fases compatibles con funcionamiento local.
+Conservado como fuente del catálogo de modelos. Para continuar abre la [guía vigente](../ORION-2.0-GUIA-DE-IMPLEMENTACION.md).
 
 ## Podés probar ahora
 
@@ -115,12 +115,3 @@ La sesión de las 07:34 registró 31 turnos y 17 activaciones de voz. Hubo 22 tu
 - Ajuste de prueba con umbral 0,85, cuatro fragmentos de 80 ms y pico mínimo 0,024. Durante el habla se conserva 0,96. Al volver al reposo, los 1,28 s de preparación proceden del anillo de audio en memoria. Sus picos no habilitan el disparo.
 - [Simulación con bloques de 512 muestras](../logs/orion/validar-sin-pitido.log) usando los positivos de entrenamiento sin el aviso inicial y fragmentos de fondo. Aciertos por posición de 19/20 a 50 cm, 18/20 a 1,5 m, 20/20 a 3 m, 18/20 lejos y 18/20 en voz baja. Hubo disparos en 4/50 frases, 13/100 palabras parecidas y 8/95 falsos históricos. El candidato sigue en prueba. No hay estimación independiente de aciertos ni de falsas activaciones por hora para este modelo.
 - Para volver al modelo previo, quitar las claves locales `wake_word_orion`, `wake_word_frames` y `wake_word_pico_min`, y restaurar `wake_word_orion_threshold` a 0,65. Reiniciar para aplicar cualquier cambio.
-
-## Al retomar
-
-1. Medir una sesión larga sin reinicios y probar interrupciones deliberadas mientras habla. Revisar la conversación con las nuevas instrucciones de tono.
-2. Validar intenciones con nuevas frases independientes y preservar las barreras de permisos. Probar celular, Spotify y Samsung Tizen en los dispositivos reales.
-3. Reservar grabaciones nuevas con `--evaluacion` y evaluar con `benchmarks/probar_orion.py` según la [guía de grabación](orion-uso.md#grabar-la-palabra-orión). Completar los 150 audios del corpus y volver a medir WER antes de valorar ajustes de vocabulario o adapters.
-4. Gmail y Calendar requieren habilitar ambas APIs, guardar un cliente OAuth de escritorio en `~/.config/orion/google-client.json` y ejecutar `venv/bin/python scripts/vincular_google.py` desde la sesión del usuario. La autorización queda en el llavero. Las consultas están probadas con datos simulados.
-
-El árbol ya tenía cambios locales antes de empezar. Conservá los archivos existentes y la configuración privada. Las claves TLS, informes locales, conjuntos de audio y demo generada están fuera de Git.

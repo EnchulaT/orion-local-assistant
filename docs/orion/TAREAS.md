@@ -1,19 +1,39 @@
-# Seguimiento de tareas
+# Estado de Orión 2.0
 
-Los criterios por fase y los archivos de partida están en la [guía de implementación](../../ORION-2.0-GUIA-DE-IMPLEMENTACION.md).
+Consulta la [hoja de ruta y sus pruebas de salida](../../ORION-2.0-GUIA-DE-IMPLEMENTACION.md#hoja-de-ruta). Este es el único registro de estado. Las filas R agrupan trabajo sobre las fichas A–J. No las sumes al total original. Elige la primera elegible, conserva la evidencia anterior y sustituye el guion por el avance, bloqueo o enlace al resultado.
 
-> **Relevo nocturno del 15 de diciembre de 2026.** A09 requiere una sesión de audio física con
-> música/vídeo y voz cercana, así que queda bloqueada mientras el usuario no esté disponible. A10–A12
-> dependen de A09 y B01–B14 de A12/B02; quedan en espera y se preservan sus fichas. La agenda
-> (D01–D07) sí puede avanzar, como permite la guía mientras se espera la sesión de audio.
->
-> C03 (grabar 150 frases) y C04 (estrato espontáneo real) requieren tomas del usuario; quedan
-> bloqueadas. C05 se completó con las referencias existentes; C06–C08 hechas; C09–C11 siguen.
-> E09–E17 requieren descargas (varias >300 MB) y autorización explícita; no se descargó nada.
+| ID | Alcance | Estado | Avance y evidencia |
+|---|---|---|---|
+| R01 | P0 · J20/J21 | verificada (no integrada) | 2026-12-17. `core/aislamiento.py` ahora exige bubblewrap (`--unshare-all`, sin red, `/usr`+código de solo lectura, `/tmp` y `/work` en tmpfs con tope, sin HOME ni secretos); el import corre dentro del sandbox; sin bwrap no se ejecuta nada (`sin_aislamiento`). J21: el `Informe` lleva la huella del código probado y `aislado`; `incorporar` rechaza informes de otro código o sin aislamiento real. Evidencia: [PROGRESO](PROGRESO.md#r01--aislamiento-seguro-de-herramientas). |
+| R02 | P0 · G07/G16 | integrada y verificada (pruebas con archivos reales; falta prueba con descarga de navegador real) | 2026-12-17. `agregar_condicionado` inserta directo en `esperando` (una sola sentencia; prueba con 2 hilos, clave repetida y reinicio). El monitor da a cada descarga un ID estable (ruta+inodo); `CentroAvisos` tiene `suscriptores` y `crear(..., trabajos=cola)` publica éxito (libera solo ese encargo, una vez) y cancelación (cancela ese encargo); estancada solo avisa. `encargar` explica sin promesa si el monitor está apagado, no hay descargas o hay varias sin nombre. Evidencia: [PROGRESO](PROGRESO.md#r02--encargos-condicionados-y-descargas). |
+| R03 | G02/G03 | integrada y verificada (voz y tablero; sin prueba de voz real) | 2026-12-17. `cancelar_detallado` (BEGIN IMMEDIATE) distingue detenido / descartado (ya corría) / terminado / ya cancelado; `resolver` por ID, «último» o único activo, y pregunta si hay varios; nuevos tools `cancelar_encargo` y `descartar_encargo` (permiso: voz verificada o pantalla); `estado_trabajos` ya no revienta con `esperando`/`cancelado`; botón y `POST /trabajo` en el tablero. Evidencia: [PROGRESO](PROGRESO.md#r03--consulta-y-cancelación-de-trabajos). |
+| R04 | G05/G06/G08/G18 | integrada y verificada (recibo real de `ColaTTS` probado; falta oírlo con voz real) | 2026-12-17. `ColaTrabajos.entregar` usa `Aviso` con recibo: pendiente→enviando→entregado solo si el aviso sonó COMPLETO; cortado/fallo conserva el resultado y reintenta (`entrega_max`, espera); caída en «enviando» → entrega incierta y el aviso lo dice; resultado+entrega pendiente en la misma sentencia; encargo sin resultado = falló, no éxito. `CentroAvisos(con_recibo=True)`: el incidente solo pasa a activo cuando suena; reintentos y agotados. `ColaTTS` distingue completo de «cortado». Evidencia: [PROGRESO](PROGRESO.md#r04--entrega-con-recibo). |
+| R05 | D03/D12–D16/D21/D23 | integrada y verificada (simulación; falta probarlo con ausencia/vídeo reales) | 2026-12-17. El evento «volviste»/«abriste la app» se guarda en el recordatorio (`entregas["regreso"|"app"]=pendiente`, SQLite) en cuanto ocurre y se entrega cuando la voz puede hablar: sobrevive a vídeo, silencio, fallo de TTS y reinicio, sin una segunda ausencia. «Eso» (`ultimos`) solo se fija cuando el aviso SONÓ. `rev` en la agenda: un recibo viejo no pisa una edición, aplazo o reprogramación. `completar_contexto`/`posponer`/`reprogramar` en REVERSIBLES. Evidencia: [PROGRESO](PROGRESO.md#r05--evento-de-regreso-y-recibos-de-recordatorios). |
+| R06 | D07/D17/D18 | integrada y verificada (procesador real con modelo simulado; falta probarlo con el trabajador real) | 2026-12-17. La revisión con modelo recibía SIEMPRE `repetir=""` (`actual.repetir` no existe; el campo real es `repite`): ahora `repetir_de(repite)` da «», «diaria», «semanal» o «mensual:<día>» y entra al esquema (enum de un solo valor: el modelo no puede cambiar la serie). `agregar_siguiente` (SQLite en una transacción, JSON bajo candado) hace atómico comprobar+añadir la siguiente ocurrencia. Evidencia: [PROGRESO](PROGRESO.md#r06--series-y-revisión-con-modelo). |
+| R07 | G04/E27 | integrada y medida (modelos reales del repo; falta una conversación real con un encargo real) | 2026-12-17. Un encargo/revisión ya iniciado cede ante la voz: `ColaTrabajos.paso_cedible` congela el llama-server del trabajador (SIGSTOP) cuando `ocupado()` o hay charla, lo suelta tras `liberar_tras_s` (RAM) y repite SOLO el paso de modelo en vuelo al volver (herramientas de solo lectura: ningún efecto se duplica); cancelación mientras cede; sin inanición (`pausa_max_s`, `retencion_max_s`). Medido con STT+TTS+charla reales: turnos de voz p50 6,11→3,33 s, p95 8,70→3,57 s, pérdidas 1→0; el encargo tarda +21 s. Evidencia: [PROGRESO](PROGRESO.md#r07--ceder-ante-la-voz-con-un-encargo-ya-iniciado). |
+| R08 | F05/F07/G y privacidad | integrada y verificada con pruebas (falta repetir tras R09–R12 y probar con voz ajena/teléfono reales) | 2026-12-17. Puerta única `Permisos.autorizar` (existencia, esquema, alcance, origen, voz, internet) usada por `BotGUI.execute_action_and_get_result` (atajos, router, LLM, teléfono, multimedia); antes `core/validacion` solo lo usaban los planes. Atajos normalizan números; 70/70 llamadas del corpus y 60 atajos pasan. Hallazgo corregido: `es_mencion` no reconocía citas/relatos. Evidencia: [PROGRESO](PROGRESO.md#r08--puerta-única-de-efectos-y-privacidad). |
+| R09 | F01–F07/F14 | integrada y verificada con pruebas (sin voz real; falta repetir R08 tras R10–R12) | 2026-12-17. Nuevo manejador `_turno_comprension` en `BotGUI.chat_and_respond` (antes de `mencion` y `atajo`): contexto de intención y seguimiento «¿y mañana?» (clima), referencias «el segundo/el último» sobre los recordatorios oídos, autocorrección que cambia solo el dato corregido, orden afirmada junto a una negada, abstención ante citas/negaciones y pregunta de aclaración antes de adivinar. Corpus E05: llamadas indebidas 2/24 → 0/24; atajos positivos 60/60 intactos. Corregidos dos fallos de F03/F05 al medir («prende la tele» pedía referente; «ya no quiero charlar» contaba como negación). Evidencia: [PROGRESO](PROGRESO.md#r09--comprensión-en-la-ruta-real-del-agente). |
+| R10 | F08–F11 | integrada y verificada con pruebas (dobles en dispositivos; sin voz real; falta repetir R08 tras R11–R12) | 2026-12-17. `BotGUI._turno_plan` convierte una frase con ≥2 peticiones en un `Plan` y lo corre con `EjecucionPlan` por la ruta real: cada paso pasa por la puerta única de R08 (`PuertaPermisos` no concede nada; decide `Permisos.autorizar` al actuar), se verifica, un fallo bloquea solo a los dependientes, cancelar/barge-in deja lo hecho y anota lo pendiente, «mejor…» corrige solo lo pendiente sin repetir efectos, y se dice lo que faltó o no se entendió. La frase de §8 daba antes 2 acciones (YouTube y la hora se perdían); ahora son 4 pasos con el diagnóstico como `encargar`. Evidencia: [PROGRESO](PROGRESO.md#r10--planes-en-la-ejecución-múltiple-del-agente). |
+| R11 | D/G/H | integrada y verificada con pruebas (señales simuladas; sin equipo real, sin D23 ni suspensión real) | 2026-12-17. Migración D09 comprobada contra la base real: 17 de 17, 155 campos iguales, mismo orden, JSON intacto. Las siete situaciones D4 probadas con reloj y señales simuladas; faltaba el modo silencio explícito (nadie podía pedirlo): `core/silencio.py` + `tools/silencio.py` («no me hables por una hora», «ya puedes hablar»; vuelve solo, tope 12 h) conectado a `Vigilante.disponible`. G09–G18 recorridos desde `centro_avisos.crear`: un aviso por incidente, recuperación, rearme, voz no disponible, recibo fallido. Fallo hallado y corregido: un aviso de batería (19 %) que escala a crítico (9 %) se descartaba porque la clave ya estaba anunciada. Evidencia: [PROGRESO](PROGRESO.md#r11--dgh-agenda-avisos-y-monitores). |
+| R12 | J01–J03/J06/J07/J09/J14/J15/J17–J19 y C13 | integrada y verificada con pruebas, salvo J07 (implementada, sin integrar: no hay proveedor remoto que gobernar) y lo que exige navegador/celular reales | 2026-12-17. Se comprobó qué módulos tenían uso real: J06, J07, J09, J14/J15, J18 y J19 eran módulo + pruebas sin cablear. Ahora: J19 registra los fallos atrapados del agente, tools, router, vigilante y monitores; J09 avisa al arrancar de credenciales en la configuración (solo la ruta); J14/J15 tienen el tool `leer_pantalla` («qué dice la pantalla»: pide permiso cada vez, captura única, OCR antes de visión, sin permiso solo el título); J06 propone rutinas tras 3 días y las confirma/rechaza por voz (`tools/rutinas.py`); J18 expone `/sincronizar` en el portal y crea una sola vez pendientes/encargos; J02: lo que guarda el agente ya nace con procedencia (antes «desconocida»). Evidencia: [PROGRESO](PROGRESO.md#r12--memoria-preferencias-pantalla-sincronización-y-fallos-en-las-entradas-reales). |
+| R13 | Aceptación integrada | integrada y verificada con pruebas (voz y celular simulados, agenda real en SQLite; sin equipo real) | 2026-12-17. `tests/test_aceptacion_integrada.py` recorre un día: recordatorio por voz que sobrevive a dos reinicios y suena una vez (el envío sin recibo se repite avisando «no sé si alcanzaste a oírme»; avisar no completa la tarea), silencio pedido por voz, ausencia y regreso, celular sin poder apagar, plan sin saltarse permisos, encargo a la cola y un tool que falla (el turno sigue y J19 lo registra depurado). R08 repetida (35 pruebas) y D4 comprobado tras R09–R12: sin regresiones. Evidencia: [PROGRESO](PROGRESO.md#r13--aceptación-integrada). |
+| R14 | A09–A12 | bloqueada: exige tu autorización para tocar PipeWire y pruebas con oído y equipo real | 2026-12-17. Perfil funcional conservado: la configuración instalada y la del repositorio son idénticas, con `monitor.mode = false` (la versión con monitor rechazó 39/49 dB pero dejó sin voz a PortAudio por `pulse` y ya estaba revertida). 26 pruebas de bus, flujos y recuperación pasan (dispositivos simulados). No se avanzó más a propósito: comparar rutas de salida con reproducción real, retorno tras desconexión física y los 60 min con Spotify, YouTube, juegos y auriculares necesitan a la persona y un cambio en PipeWire. Detalle: [PROGRESO](PROGRESO.md#r14--audio-estado-y-bloqueo). |
+| R15 | C01–C08 | verificada con el corpus real (200 principales + 30 espontáneas utilizables); queda una decisión tuya sobre la reserva | 2026-12-17. `auditar_corpus --perfil 50\|200` (el 200 se coteja con `orion.tsv`, `frases.txt` solo cubre las 50 primeras), manifiesto de particiones contrastado con la huella PCM de cada WAV y estrato espontáneo contado aparte. El manifiesto estaba desactualizado (50 de 200): se regeneró con `particionar_corpus --escribir` → 50 entrenamiento + 150 validación (una sesión). **Hallazgo:** la reserva repite el caso R09 «no apagues el computador» con el caso 200 del plan; no se tocó (decides tú). Evidencia: [PROGRESO](PROGRESO.md#r15--auditoría-del-corpus-de-50-y-de-200). |
+| R16 | C09–C17 | pendiente | — |
+| R17 | B01–B14 | pendiente | — |
+| R18 | I01–I15 | pendiente | — |
+| R19 | E09/E11/E16/E28 | en progreso: R19.a (viabilidad) hecha como investigación; R19.d (gestor de descargas fiable) implementada y verificada; R19.b espera a que el `.gguf` de Gemma 4 E2B termine y verifique su SHA-256 (descarga en curso, ~77 %) | 2026-12-17. Gemma 4 E2B/E4B IT QAT Q4_0 verificados en el repositorio oficial de Google (Apache 2.0, sin gating; E2B 3,35 GB, E4B 5,15 GB, proyectores 987/992 MB); `llama.cpp` `c1d3746` tiene la arquitectura, la plantilla `peg-gemma4` y el audio `gemma4a`, pero **no se ha cargado ningún GGUF**. Estimación (no medida): E2B cabe como sustituto de la charla; E4B solo condicional; 12B/26B/31B fuera de §1. No se descargó nada. Evidencia: [PROGRESO](PROGRESO.md#r19a--viabilidad-de-gemma-4-e2be4b-solo-investigación). R19.d: `core/descargador.py` (Range/206/Content-Range, servidor que ignora Range, SHA-256, flock, backoff, conexión medida, presupuesto diario, velocidad/ETA, prioridades, pausa) con 17 pruebas contra servidor HTTP local; `scripts/cola_descargas_r21.py` reescrito pero **sin lanzar**: sigue corriendo la instancia original (pid 611004) y no se toca. |
+| R20 | F12/F13 | pendiente | — |
+| R21 | J04/J05/J08/J10–J13/J16 y H14 opcional | en progreso: J08, J10–J13 integradas y verificadas con transporte simulado; J04 medido con EmbeddingGemma y BGE-M3; J05 integrada (EmbeddingGemma + retorno a FTS5) y verificada con simulados y modelo real, sin validar con el agente vivo; J16 medida (LFM3-VL-2B 9/10 frente a OCR 7/10), no integrada; H14 con puerto propio 8766 | 2026-12-17. `core/deepseek.py` + `_turno_deepseek` en el agente; apagado por defecto (`deepseek_activo`), clave solo en el llavero, un cuerpo mínimo (una pregunta) verificado por huella, límites diarios. 64 pruebas nuevas; **ninguna llamada real** (haría falta tu petición expresa y una clave). Evidencia: [PROGRESO](PROGRESO.md#r21--deepseek-j08-j10j13-con-transporte-simulado). Reabierta (auditoría 2, 2026-12-17): consentimiento DeepSeek estricto, modo sin internet global (`core/red.py`), descargas que terminan durante el apagado (`core/descargas.py`), puerto del panel de Spotify. Detalle en [PROGRESO](PROGRESO.md#auditoría-2-y-r21--j04j05j16-17-dic-2026). |
+| R22 | Entrega | pendiente | — |
+
+## Estados y fichas
+
+Usa **pendiente**, **en progreso**, **bloqueada** (indica qué falta), **implementada** (módulo), **integrada** (ruta real), **verificada** (pruebas del recorrido), **validada** (criterio completo acreditado) o **descartada** (justificación y alternativa). **Reabierta** indica una corrección o comprobación señalada por la auditoría. **Cierre anterior** conserva la declaración previa sin certificarla de nuevo. Verifica su evidencia cuando sea dependencia. Los resultados anteriores siguen como antecedentes, incluso si una ficha volvió a abrirse.
 
 ### A01 — Inventariar dispositivos y rutas PipeWire
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Captura con wpctl status y pactl info la ruta predeterminada y con pactl list short sources los monitores. Dibuja entrada → filtros → consumidor y salida → dispositivo. Indica herramientas ausentes.
 - Aceptación — Informe reproducible de entradas, salidas y filtros
@@ -21,7 +41,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### A02 — Registrar frecuencias, latencias y búferes efectivos
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — A01
 - Procedimiento — Compara tasa solicitada con la negociada, frames, latencia y capacidad de cola. Marca desconocidos y comprueba el arranque sin micrófono.
 - Aceptación — Diagnóstico disponible al iniciar
@@ -29,7 +49,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### A03 — Contabilizar pérdidas y desbordamientos de audio
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — A02
 - Procedimiento — Inyecta status de desbordamiento y cola llena por separado en AudioBus._callback. Distingue pérdidas de entrada y descartes por suscriptor. Verifica muestras intactas y evita E/S en el callback.
 - Aceptación — Simulación con errores detectados correctamente
@@ -37,7 +57,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### A04 — Reproducir el fallo ALSA de forma controlada
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — A03
 - Procedimiento — Repite abrir, reproducir, cambiar salida y cerrar por separado. Correlaciona hora y operación con el error ALSA. Registra intentos sin fallo.
 - Aceptación — Identificar la operación asociada o documentar que no se reproduce
@@ -45,7 +65,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### A05 — Limitar mensajes repetitivos y tamaño de registros nuevos
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — A04
 - Procedimiento — Agrupa mensajes por causa y rota registros nuevos. Fuerza una ráfaga y verifica límite, resumen y conservación de errores distintos.
 - Aceptación — Ningún registro nuevo crece indefinidamente
@@ -53,7 +73,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### A06 — Crear prueba con Orión cerrado, abierto e inactivo
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — A03
 - Procedimiento — Fija pista, volumen, ruta y duración. Compara cerrado, activo y en espera con RMS en pausas, picos, pérdidas por minuto y escucha humana.
 - Aceptación — Medición comparable del ruido
@@ -61,7 +81,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### A07 — Comparar captura con y sin cancelación de eco
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — A06
 - Procedimiento — Cambia solo AEC y repite A06. Guarda diferencias y devuelve el ajuste inicial.
 - Aceptación — Determinar si AEC introduce estática
@@ -69,7 +89,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### A08 — Comparar captura nativa a 48 kHz y conversión a 16 kHz
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — A06
 - Procedimiento — Usa la misma señal a 48 kHz y remuestreada a 16 kHz. Verifica duración, continuidad entre bloques y carga.
 - Aceptación — Elegir configuración con menos pérdidas y ruido
@@ -77,7 +97,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### A09 — Evaluar referencia de reproducción del sistema para AEC
 
-- Estado — completada
+- Estado — reabierta
 - Dependencias — A07,A08
 - Procedimiento — Contrasta monitor y referencia física sin reenviar la captura a la salida. Mide eco residual con música y vídeo, conserva voz cercana y revierte si hay realimentación.
 - Aceptación — Medir rechazo de música y vídeos
@@ -85,7 +105,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### A10 — Separar el audio de entrada, síntesis y efectos
 
-- Estado — completada
+- Estado — reabierta
 - Dependencias — A09
 - Procedimiento — Traza propietarios y cierre de captura, TTS y efectos. Solapa los tres y verifica que parar uno conserva los demás.
 - Aceptación — Ningún flujo interfiere con otro
@@ -93,7 +113,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### A11 — Implementar recuperación controlada del dispositivo
 
-- Estado — completada
+- Estado — reabierta
 - Dependencias — A10
 - Procedimiento — Simula desconexión, retorno y fallo persistente con stream_factory. Limita reintentos, aplica espera y prueba parada durante recuperación sin hilos duplicados.
 - Aceptación — Recuperación sin ciclos infinitos
@@ -221,7 +241,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### C01 — Auditar los 50 audios existentes
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Cuenta archivos legibles, referencias, tasas, duración y duplicados. Informa discrepancias con los 50 previstos sin modificar originales.
 - Aceptación — Referencias y metadatos comprobados
@@ -229,7 +249,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### C02 — Separar entrenamiento, validación y evaluación independiente
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — C01
 - Procedimiento — Asigna grupos por sesión y huella a particiones estables. Haz fallar la validación si se repite contenido al agregar datos.
 - Aceptación — Ningún audio compartido entre conjuntos
@@ -237,7 +257,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### C03 — Completar las 150 frases pendientes
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — C02,A12
 - Procedimiento — Solicita al usuario las tomas faltantes mediante el grabador existente. Reanuda por ID, revisa cada referencia y verifica el total real.
 - Aceptación — Corpus inicial de 200 grabaciones
@@ -245,7 +265,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### C04 — Añadir frases espontáneas de español colombiano
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — C02
 - Procedimiento — Añade un estrato espontáneo con vacilaciones y correcciones reales. Conserva literal y normalización por separado.
 - Aceptación — Cobertura de muletillas y autocorrecciones
@@ -253,7 +273,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### C05 — Incorporar nombres de aplicaciones, artistas y servicios
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — C02
 - Procedimiento — Etiqueta términos de la lista prioritaria y cuenta ejemplos por categoría y partición.
 - Aceptación — Conjunto de términos personales
@@ -261,7 +281,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### C06 — Medir WER, nombres propios, números y negaciones
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — C03,C04,C05
 - Procedimiento — Fija normalización y versión del motor. Mide en validación WER como (sustituciones + omisiones + inserciones) / palabras de referencia. Desglosa aciertos por categoría.
 - Aceptación — Línea base reproducible
@@ -269,7 +289,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### C07 — Implementar tokenización compatible con Nemotron
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — C06
 - Procedimiento — Verifica tokens contra el vocabulario del modelo instalado. Ensaya acentos, espacios y términos desconocidos con Sherpa.
 - Aceptación — Palabras personalizadas aceptadas por Sherpa
@@ -277,7 +297,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### C08 — Comparar búsqueda greedy y beam de 2 y 4 caminos
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — C07
 - Procedimiento — Compara las tres búsquedas con idéntico audio, hilos y calentamiento. Registra errores y latencia por frase.
 - Aceptación — Informe de precisión y latencia
@@ -317,7 +337,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### C13 — Crear corrección manual de transcripciones en el tablero
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — C02
 - Procedimiento — Vincula corrección a ID y versión en ui/tablero.py. Verifica edición y recarga sin incorporar automáticamente ejemplos de evaluación.
 - Aceptación — Correcciones persistentes y revisables
@@ -357,7 +377,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D01 — Crear pruebas con los errores de la última sesión
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Busca los tres casos reales en evidencia local permitida. Anonimiza y reproduce cada alta con almacén temporal. Si faltan, distingue pruebas sintéticas y deja pendiente la reproducción real.
 - Aceptación — Tres creaciones incorrectas reproducidas
@@ -365,7 +385,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D02 — Exigir evidencia de intención de crear un recordatorio
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — D01
 - Procedimiento — Exige intención afirmativa antes de escribir desde cualquier ruta. Prueba los tres negativos, una cita y una petición válida con una sola alta.
 - Aceptación — Las tres frases dejan de activar la herramienta
@@ -373,7 +393,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D03 — Separar avisado y completado
 
-- Estado — completada
+- Estado — reabierta
 - Dependencias — D02
 - Procedimiento — Sigue las escrituras de avisado y hecho desde Vigilante hasta Almacen. Emite dos avisos y comprueba pendiente hasta completar explícitamente.
 - Aceptación — Un aviso nunca completa la tarea
@@ -381,7 +401,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D04 — Mantener visibles los recordatorios vencidos
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — D03
 - Procedimiento — Avanza el reloj al día siguiente. Comprueba pendientes, vencidos y exclusión de completados tras recarga.
 - Aceptación — Aparecen en las consultas pendientes
@@ -389,7 +409,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D05 — Corregir el disparador «cuando vuelva a hablar»
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — D03
 - Procedimiento — Rastrea usuario_hablo desde agent.py. Mueve el disparador al turno aceptado y prueba silencio, rechazo, eco y voz válida.
 - Aceptación — Solo se activa después de aceptar voz válida
@@ -397,7 +417,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D06 — Conservar contexto de agenda
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — D02
 - Procedimiento — Conserva tema y periodo en la sesión. Prueba el seguimiento aprobado y un cambio de tema sin escrituras.
 - Aceptación — «¿Y mañana?» sigue consultando recordatorios
@@ -405,7 +425,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D07 — Proteger fechas, cifras y negaciones del reformulador
 
-- Estado — completada
+- Estado — reabierta
 - Dependencias — D02
 - Procedimiento — Compara datos protegidos antes y después de reformular. Si cambian, conserva el original. Inyecta fechas, cifras y negaciones alteradas.
 - Aceptación — Ningún dato importante alterado
@@ -413,7 +433,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D08 — Crear almacenamiento SQLite de agenda
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — D03,D04
 - Procedimiento — Define operaciones compatibles con Almacen, esquema versionado y transacciones. Ejecuta las mismas pruebas contra JSON temporal y SQLite temporal.
 - Aceptación — Identificadores y estados persistentes
@@ -421,7 +441,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D09 — Crear importación idempotente del JSON
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — D08
 - Procedimiento — Importa una copia en transacción con clave de origen estable. Repite, interrumpe y reintenta. Compara IDs, campos y estados uno a uno. Conserva el JSON intacto.
 - Aceptación — Los 17 registros históricos se conservan
@@ -429,7 +449,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D10 — Añadir revisión de históricos
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — D09
 - Procedimiento — Presenta históricos sin reactivarlos. Restaura uno seleccionado y verifica aislamiento frente a los demás.
 - Aceptación — Recuperación manual de tareas antiguas
@@ -437,7 +457,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D11 — Incorporar historial de cambios
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — D09
 - Procedimiento — Registra transición y motivo en la misma transacción. Fuerza rollback y comprueba que tampoco quede historial ficticio.
 - Aceptación — Cada modificación queda registrada
@@ -445,7 +465,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D12 — Registrar entregas visuales y habladas por separado
 
-- Estado — completada
+- Estado — reabierta
 - Dependencias — D11
 - Procedimiento — Guarda estado por ocurrencia y canal. Simula fallo antes y después de confirmar entrega. Usa deduplicación y reconcilia envíos inciertos antes de repetir.
 - Aceptación — Reinicios sin avisos duplicados
@@ -453,7 +473,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D13 — Recuperar vencimientos tras suspensión o reinicio
 
-- Estado — hecha
+- Estado — reabierta
 - Dependencias — D12
 - Procedimiento — Simula suspensión cruzando varios plazos y dos reinicios. Agrupa lo pendiente y ejecuta D4 con señales simuladas.
 - Aceptación — Ninguna tarea desaparece
@@ -461,7 +481,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D14 — Posponer recordatorios
 
-- Estado — hecha
+- Estado — reabierta
 - Dependencias — D13
 - Procedimiento — Pospón una ocurrencia identificada. Verifica que el plazo original deja de dispararse y el nuevo avisa una vez.
 - Aceptación — «Avísame otra vez en diez minutos»
@@ -469,7 +489,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D15 — Cambiar fecha y hora
 
-- Estado — hecha
+- Estado — reabierta
 - Dependencias — D13
 - Procedimiento — Resuelve fecha con reloj fijo y conserva campos no solicitados. Pregunta ante varios destinos.
 - Aceptación — «Pásalo para el viernes»
@@ -477,7 +497,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D16 — Completar mediante contexto
 
-- Estado — hecha
+- Estado — reabierta
 - Dependencias — D13
 - Procedimiento — Vincula la respuesta al último referente inequívoco. Con dos candidatos exige aclaración y conserva ambos.
 - Aceptación — «Ya lo hice»
@@ -485,7 +505,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D17 — Repetición diaria y semanal
 
-- Estado — hecha
+- Estado — reabierta
 - Dependencias — D13
 - Procedimiento — Genera la siguiente ocurrencia con identidad propia. Prueba cruces de semana y reinicio sin duplicados.
 - Aceptación — «Todos los lunes»
@@ -493,7 +513,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D18 — Repetición mensual
 
-- Estado — hecha
+- Estado — reabierta
 - Dependencias — D17
 - Procedimiento — Define con el usuario la regla para días inexistentes si afecta al resultado. Prueba febrero bisiesto y cambio de año.
 - Aceptación — «El cinco de cada mes»
@@ -501,7 +521,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D19 — Consulta por periodo
 
-- Estado — hecha
+- Estado — cierre anterior
 - Dependencias — D04
 - Procedimiento — Filtra por intervalos locales con inicio incluido y fin excluido. Prueba medianoche y límites semanales.
 - Aceptación — «¿Qué tengo esta semana?»
@@ -509,7 +529,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D20 — Consulta de atrasados
 
-- Estado — hecha
+- Estado — cierre anterior
 - Dependencias — D19
 - Procedimiento — Consulta pendientes anteriores a ahora y separa los que vencen justo ahora. Repite tras reinicio.
 - Aceptación — «¿Qué me falta por hacer?»
@@ -517,7 +537,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D21 — Recordatorios por aplicación
 
-- Estado — hecha
+- Estado — reabierta
 - Dependencias — D13
 - Procedimiento — Detecta transición de cerrada a abierta con proveedor simulado. Varias lecturas seguidas deben producir un solo aviso.
 - Aceptación — «Cuando abra Steam»
@@ -525,7 +545,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D22 — Resumen inicial configurable
 
-- Estado — hecha
+- Estado — cierre anterior
 - Dependencias — D13
 - Procedimiento — Prueba resumen desactivado, primer arranque y segundo arranque del día con acumulados.
 - Aceptación — Pendientes y agenda del día
@@ -533,7 +553,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### D23 — Añadir vista de agenda al tablero
 
-- Estado — completada
+- Estado — reabierta
 - Dependencias — D14–D22
 - Procedimiento — Conecta listado y edición al mismo almacén. Verifica actualización tras recarga, conflictos y las siete situaciones de D4. Repite con H06 cuando esté disponible.
 - Aceptación — Edición, estado y vencimientos visibles
@@ -541,7 +561,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E01 — Inventariar modelos instalados y benchmarks anteriores
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Lista artefactos locales y resultados en benchmarks/results. Identifica equivalencias por versión y huella antes de descargar.
 - Aceptación — Evitar descargas duplicadas
@@ -549,7 +569,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E02 — Crear catálogo de modelos y cuantizaciones
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — E01
 - Procedimiento — Registra formato, origen, licencia, cuantización, tamaño y motor. Señala datos no comprobados.
 - Aceptación — Tamaño, licencia, motor y procedencia
@@ -557,7 +577,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E03 — Construir corpus conversacional independiente
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — E01
 - Procedimiento — Etiqueta diálogos independientes por tema y contexto. Separa ejemplos de ajuste y evaluación.
 - Aceptación — Español colombiano y contexto
@@ -565,7 +585,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E04 — Construir corpus de ejecución de herramientas
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — E01
 - Procedimiento — Extrae esquemas de tools/registry.py. Define herramienta y argumentos esperados o abstención con ejecutores simulados.
 - Aceptación — Acciones, argumentos y abstención
@@ -573,7 +593,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E05 — Incorporar casos negativos y órdenes ambiguas
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — E04
 - Procedimiento — Añade citas, negaciones, ambigüedad y permisos denegados. Cuenta llamadas indebidas además de errores de argumentos.
 - Aceptación — Detección de acciones inventadas
@@ -581,7 +601,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E06 — Medir memoria, CPU y latencias completas
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — E01
 - Procedimiento — Instrumenta arranque frío y caliente, CPU, memoria del conjunto y latencias extremo a extremo. Reporta tamaño de muestra y percentiles.
 - Aceptación — p50, p95 y consumo máximo
@@ -589,7 +609,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E07 — Crear comparador de respuestas a ciegas
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — E03
 - Procedimiento — Mezcla respuestas con semilla registrada. Guarda la clave aparte hasta cerrar puntuaciones y prueba reconstrucción.
 - Aceptación — Evaluación sin identificar el modelo
@@ -597,7 +617,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E08 — Automatizar informe comparativo
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — E05,E06,E07
 - Procedimiento — Genera informe por función con la tabla E. Normaliza a una escala común con mayor puntuación para mejores resultados. Prueba descartes y empates.
 - Aceptación — Clasificación por función y recursos
@@ -614,7 +634,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E10 — Cohere Transcribe Nano
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — E02
 - Procedimiento — Verifica formato de entrada e integración STT con una frase conocida antes de C12. Documenta si el artefacto no existe o es incompatible.
 - Aceptación — Competidor de STT para C12
@@ -631,7 +651,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E12 — Nemotron Bolt E2B
 
-- Estado — completada
+- Estado — descartada
 - Dependencias — E08
 - Procedimiento — Justifica primero el coste. Mide diálogo y capacidad visual por separado con datos de prueba.
 - Aceptación — Calidad conversacional y capacidades multimodales
@@ -639,7 +659,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E13 — Olala mini 7A1B
 
-- Estado — completada
+- Estado — descartada
 - Dependencias — E08
 - Procedimiento — Mide planes válidos, tiempo de carga bajo demanda y liberación posterior.
 - Aceptación — Planificación bajo demanda
@@ -647,7 +667,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E14 — Salamandra 7B FC
 
-- Estado — completada
+- Estado — descartada
 - Dependencias — E08
 - Procedimiento — Ejecuta E04 y E05 en español. Desglosa nombre, argumentos y abstención.
 - Aceptación — Evaluación de herramientas en español
@@ -655,7 +675,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E15 — Aion 2.3B
 
-- Estado — completada
+- Estado — descartada
 - Dependencias — E08
 - Procedimiento — Compara resúmenes con hechos anotados y penaliza invenciones.
 - Aceptación — Resúmenes y memoria
@@ -672,7 +692,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E17 — ZONOS3-Mini
 
-- Estado — completada
+- Estado — descartada
 - Dependencias — E08
 - Procedimiento — Usa frases idénticas y mide inteligibilidad, tiempo al primer audio y velocidad.
 - Aceptación — Calidad y velocidad de voz
@@ -680,7 +700,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E18 — llama.cpp CPU con diferentes cantidades de hilos
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — E06
 - Procedimiento — Fija modelo y contexto. Barre cantidades de hilos con repeticiones y mide contención.
 - Aceptación — Fija modelo y contexto. Barre cantidades de hilos con repeticiones y mide contención.
@@ -688,7 +708,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E19 — Afinidad entre núcleos de rendimiento y eficiencia
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — E18
 - Procedimiento — Detecta topología real. Compara afinidad por proceso y predeterminada, restaura al terminar.
 - Aceptación — Detecta topología real. Compara afinidad por proceso y predeterminada, restaura al terminar.
@@ -696,7 +716,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E20 — llama.cpp Vulkan con descarga parcial y completa
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — E18
 - Procedimiento — Verifica backend efectivo y capas transferidas a GPU. Compara parcial y total con CPU y RAM compartida.
 - Aceptación — Verifica backend efectivo y capas transferidas a GPU. Compara parcial y total con CPU y RAM compartida.
@@ -704,7 +724,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E21 — llama.cpp SYCL para Iris Xe
 
-- Estado — completada
+- Estado — descartada
 - Dependencias — E18
 - Procedimiento — Comprueba soporte SYCL y dispositivo efectivo con la misma carga. Marca cualquier ejecución que vuelva a CPU.
 - Aceptación — Comprueba soporte SYCL y dispositivo efectivo con la misma carga. Marca cualquier ejecución que vuelva a CPU.
@@ -712,7 +732,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E22 — OpenVINO GenAI en CPU e iGPU
 
-- Estado — completada
+- Estado — descartada
 - Dependencias — E18
 - Procedimiento — Compara CPU e iGPU con exportación compatible. Registra conversión y comprueba fidelidad.
 - Aceptación — Compara CPU e iGPU con exportación compatible. Registra conversión y comprueba fidelidad.
@@ -720,7 +740,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E23 — Comparación Q4, Q5, Q6 e IQ compatibles
 
-- Estado — completada
+- Estado — descartada
 - Dependencias — E18
 - Procedimiento — Mantén familia y corpus fijos. Anota cuantizaciones incompatibles y curva de calidad frente a memoria.
 - Aceptación — Mantén familia y corpus fijos. Anota cuantizaciones incompatibles y curva de calidad frente a memoria.
@@ -728,7 +748,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E24 — Caché KV y reutilización de prompts
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — E18
 - Procedimiento — Mide prefijos iguales y distintos, aciertos y primera respuesta. Verifica aislamiento entre sesiones.
 - Aceptación — Mide prefijos iguales y distintos, aciertos y primera respuesta. Verifica aislamiento entre sesiones.
@@ -736,7 +756,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E25 — Contextos de 2.048, 4.096 y 8.192 tokens
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — E18
 - Procedimiento — Prueba los tres límites de contexto con entradas equivalentes y cercanas al límite. Registra truncamiento y pico.
 - Aceptación — Prueba los tres límites de contexto con entradas equivalentes y cercanas al límite. Registra truncamiento y pico.
@@ -744,7 +764,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E26 — Decodificación especulativa cuando sea compatible
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — E18
 - Procedimiento — Comprueba compatibilidad del borrador. Compara tasa de aceptación, velocidad neta y memoria adicional.
 - Aceptación — Comprueba compatibilidad del borrador. Compara tasa de aceptación, velocidad neta y memoria adicional.
@@ -752,7 +772,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### E27 — Competencia entre STT, TTS, conversación y trabajador
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — E18
 - Procedimiento — Solapa transcripción, síntesis, chat y encargo. Mide pérdidas, p95 y pico conjunto.
 - Aceptación — Solapa transcripción, síntesis, chat y encargo. Mide pérdidas, p95 y pico conjunto.
@@ -769,7 +789,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F01 — Separar conversación, consulta, orden y encargo
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — E04,E05
 - Procedimiento — Crea matriz por clase con casos limítrofes y registra confusiones sin ejecutar efectos.
 - Aceptación — Clasificación verificable
@@ -777,7 +797,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F02 — Crear contexto de última intención
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — F01
 - Procedimiento — Guarda intención, entidades y alcance de sesión. Prueba continuidad, cambio de tema y reinicio.
 - Aceptación — «¿Y mañana?» conserva el tema
@@ -785,7 +805,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F03 — Resolver referencias
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — F02
 - Procedimiento — Resuelve referencias sobre lista ordenada. Prueba índice inválido y dos referentes plausibles.
 - Aceptación — «Ese», «el segundo», «lo anterior»
@@ -793,7 +813,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F04 — Detectar autocorrecciones
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — F02
 - Procedimiento — Sustituye solo el dato corregido. Prueba dos correcciones y conservación de los demás campos.
 - Aceptación — «El martes, perdón, el jueves»
@@ -801,7 +821,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F05 — Bloquear acciones mencionadas o negadas
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — F01
 - Procedimiento — Evalúa polaridad por cláusula y prueba una orden positiva junto a una negada con espías.
 - Aceptación — Ningún efecto accidental
@@ -809,7 +829,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F06 — Priorizar información local del computador
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — F01
 - Procedimiento — Resuelve métricas del equipo con proveedor local. Bloquea red en la prueba y verifica cero intentos.
 - Aceptación — Consultas de RAM permanecen locales
@@ -817,7 +837,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F07 — Validar herramientas disponibles
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — F01
 - Procedimiento — Comprueba herramienta, argumentos y autorización en el límite de ejecución. Rechaza nombres inventados y permisos vencidos.
 - Aceptación — El modelo no inventa capacidades
@@ -825,7 +845,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F08 — Crear planes estructurados de acciones
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — F03–F07
 - Procedimiento — Representa pasos con ID, argumentos, dependencias y estado. Exige cuatro pasos en el ejemplo F y rechaza ciclos.
 - Aceptación — Todos los pasos quedan identificados
@@ -833,7 +853,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F09 — Ejecutar pasos dependientes en orden
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — F08
 - Procedimiento — Ejecuta con dobles, valida resultados y bloquea dependientes tras fallo. Revalida permisos al actuar.
 - Aceptación — Verificación antes de continuar
@@ -841,7 +861,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F10 — Detectar órdenes parcialmente resueltas
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — F09
 - Procedimiento — Inyecta un fallo parcial y contrasta el resumen con los efectos realmente observados.
 - Aceptación — Informar qué faltó
@@ -849,7 +869,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F11 — Permitir cancelación y corrección de planes
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — F09
 - Procedimiento — Cancela entre pasos y corrige los pendientes. Verifica una sola ejecución de cada efecto previo.
 - Aceptación — Sin repetir acciones completadas
@@ -873,7 +893,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### F14 — Añadir abstención y aclaración
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — F10,F11
 - Procedimiento — Prueba preguntas de aclaración y abstención sin efectos. Repite toda la regresión F con el router elegido.
 - Aceptación — Preguntar cuando la intención sea ambigua
@@ -881,7 +901,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G01 — Ampliar la cola persistente existente
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Reabre una cola de prueba anterior. Verifica conservación de IDs y orden estable al empatar prioridades.
 - Aceptación — Identificadores y prioridades
@@ -889,7 +909,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G02 — Consultar todos los encargos
 
-- Estado — completada
+- Estado — verificada (R03); reabierta solo para la prueba con voz real
 - Dependencias — G01
 - Procedimiento — Compara consulta por ID con listado completo en cola vacía, mixta y terminada.
 - Aceptación — Estado individual y conjunto
@@ -897,7 +917,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G03 — Cancelar encargos
 
-- Estado — completada
+- Estado — verificada (R03); reabierta solo para la prueba con voz real
 - Dependencias — G01
 - Procedimiento — Cancela antes y durante ejecución. Reabre y verifica que no se reactive ni se anuncie éxito ficticio.
 - Aceptación — Cancelación persistente y segura
@@ -905,7 +925,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G04 — Pausar trabajo pesado durante una conversación
 
-- Estado — completada
+- Estado — verificada (R07); reabierta solo para una conversación real
 - Dependencias — G01
 - Procedimiento — Simula inicio y fin de conversación. Mide carga y latencia antes y después de pausar y reanudar.
 - Aceptación — Menor competencia por recursos
@@ -913,7 +933,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G05 — Registrar resultados verificables
 
-- Estado — completada
+- Estado — verificada (R04); reabierta solo para la prueba con voz real
 - Dependencias — G01
 - Procedimiento — Asocia resultado con ID y comprobante mínimo sin secretos. Prueba fallos y resultados incompletos.
 - Aceptación — Evidencia de ejecución
@@ -921,7 +941,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G06 — Recuperar trabajos después de reiniciar
 
-- Estado — completada
+- Estado — verificada (R04); reabierta solo para la prueba con voz real
 - Dependencias — G03,G05
 - Procedimiento — Interrumpe antes y después del efecto. Reconcilia estado externo antes de reintentar y retén casos inciertos.
 - Aceptación — Sin efectos duplicados
@@ -929,7 +949,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G07 — Permitir encargos condicionados a eventos
 
-- Estado — completada
+- Estado — reabierta
 - Dependencias — G06
 - Procedimiento — Persiste condición y evento consumido. Repite la notificación tras reinicio y exige un único trabajo.
 - Aceptación — «Cuando termine la descarga»
@@ -937,7 +957,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G08 — Entregar resultados según disponibilidad
 
-- Estado — completada
+- Estado — verificada (R04); reabierta solo para la prueba con voz real
 - Dependencias — G05,D12
 - Procedimiento — Aplica D4 a resultados acumulados. Prueba vídeo, pausa y reanudación sin aviso doble.
 - Aceptación — Sin interrumpir vídeos
@@ -945,7 +965,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G09 — Batería
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Simula descarga, conexión a corriente y equipo sin batería. Comprueba umbral y rearme.
 - Aceptación — Avisar antes de agotarse
@@ -953,7 +973,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G10 — RAM
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Simula pico y presión sostenida. Identifica procesos y verifica que solo se proponga intervenir.
 - Aceptación — Detectar presión sostenida e identificar procesos
@@ -961,7 +981,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G11 — Almacenamiento
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Usa espacio libre por volumen y prueba cruce y recuperación del umbral sin borrar archivos.
 - Aceptación — Advertir sobre espacio insuficiente
@@ -969,7 +989,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G12 — CPU
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Inyecta carga sostenida y proceso desaparecido durante la lectura. Verifica aviso sin cierre.
 - Aceptación — Detectar procesos con consumo anómalo sostenido
@@ -977,7 +997,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G13 — Red
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Simula desconexiones transitorias, persistentes y recuperación sin generar tráfico de prueba no autorizado.
 - Aceptación — Informar de pérdidas persistentes de conexión
@@ -985,7 +1005,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G14 — Jellyfin
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Usa comprobación de lectura autorizada. Distingue tiempo agotado, acceso denegado y servicio caído sin reiniciar.
 - Aceptación — Consultar disponibilidad autorizada
@@ -993,7 +1013,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G15 — Servicios domésticos
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — G14
 - Procedimiento — Prueba lista de servicios permitidos y rechazo fuera de lista con dobles.
 - Aceptación — Comprobar estado mediante interfaces permitidas
@@ -1001,7 +1021,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G16 — Descargas y trabajos
 
-- Estado — completada
+- Estado — reabierta
 - Dependencias — G07
 - Procedimiento — Detecta transición a finalizado. Distingue error, cancelación y éxito sin anuncios repetidos.
 - Aceptación — Informar al finalizar
@@ -1009,7 +1029,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G17 — Agenda
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — D13
 - Procedimiento — Lee próximas y vencidas con reloj simulado. Evita duplicar entregas del vigilante.
 - Aceptación — Detectar tareas próximas y vencidas
@@ -1017,7 +1037,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### G18 — Centro de avisos
 
-- Estado — completada
+- Estado — verificada (R04); reabierta solo para la prueba con voz real
 - Dependencias — G08–G17
 - Procedimiento — Agrupa por origen e incidente, prioriza y rearma al recuperarse. Verifica reposo sin llamadas al modelo y niveles de autonomía de G.
 - Aceptación — Agrupar, priorizar y evitar repeticiones
@@ -1025,7 +1045,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H01 — Consultar espacios de trabajo de Hyprland
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Analiza respuesta simulada de hyprctl en JSON. Maneja sesión ausente y varios monitores.
 - Aceptación — Estado actual
@@ -1033,7 +1053,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H02 — Cambiar de workspace
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — H01
 - Procedimiento — Valida destino y vuelve a consultar tras cambiar. Prueba destino activo y error.
 - Aceptación — «Ve al escritorio tres»
@@ -1041,7 +1061,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H03 — Localizar aplicaciones abiertas
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — H01
 - Procedimiento — Identifica ventanas por clase e ID. Maneja títulos cambiantes y varias instancias.
 - Aceptación — Evitar aperturas duplicadas
@@ -1049,7 +1069,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H04 — Mover y enfocar ventanas
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — H03
 - Procedimiento — Mueve o enfoca el ID seleccionado y verifica el resultado. Prueba cierre concurrente.
 - Aceptación — Control de aplicaciones
@@ -1057,7 +1077,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H05 — Consultar aplicaciones multimedia activas
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Simula sesiones multimedia activas, pausadas, ausentes y simultáneas.
 - Aceptación — Detección de reproducción
@@ -1065,7 +1085,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H06 — Distinguir música y vídeo
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — H05
 - Procedimiento — Cruza reproducción, aplicación activa y pantalla completa. Prueba música con otra ventana maximizada, vídeo y pausa. Repite D4 y G08.
 - Aceptación — Política de avisos correcta
@@ -1073,7 +1093,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H07 — Mejorar control general del volumen
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Lee volumen antes y después en la salida correcta. Prueba límites, silencio y cambio de dispositivo.
 - Aceptación — Confirmación del nivel real
@@ -1081,7 +1101,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H08 — Comprobar Spotify Connect en la Samsung AU8000
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Comprueba visibilidad desde el cliente oficial con la AU8000 disponible. Anota dispositivo y resultado sin credenciales.
 - Aceptación — Televisor visible desde la app oficial
@@ -1089,7 +1109,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H09 — Validar encendido y disponibilidad del televisor
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Consulta estado antes de continuar. Verifica apagada, disponible y sin respuesta con tiempos acotados.
 - Aceptación — Estado confirmado antes de continuar
@@ -1097,7 +1117,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H10 — Comprobar disponibilidad de la aplicación oficial de Spotify en Tizen
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Confirma en el televisor modelo, región y disponibilidad de la aplicación oficial. Documenta versión o bloqueo.
 - Aceptación — Compatibilidad documentada
@@ -1105,7 +1125,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H11 — Evaluar panel manual independiente para Spotify
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — H10
 - Procedimiento — Revisa política vigente en fuente oficial y registra fecha y alcance. Mantén el panel manual aislado de voz y herramientas.
 - Aceptación — Cumplimiento de la política vigente
@@ -1113,7 +1133,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H12 — Verificar reproducción en TV y retorno al computador desde Spotify Connect
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — H08–H10
 - Procedimiento — Usa el cliente oficial para transferir y regresar. Verifica destino audible en ambos sentidos y registra prueba física.
 - Aceptación — Prueba física documentada
@@ -1121,7 +1141,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H13 — Mejorar control local de YouTube y aplicaciones del televisor
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — H09
 - Procedimiento — Prueba controles locales autorizados, verifica aplicación activa y maneja desconexión sin afirmar éxito.
 - Aceptación — Resultados comprobables
@@ -1129,11 +1149,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H14 — Panel manual de Spotify con la Web API (credencial aislada del agente)
 
-- Estado — pendiente
+- Estado — implementada y verificada con transporte simulado; sin uso real (falta el Client ID del usuario)
 - Dependencias — H11
 - Procedimiento — El usuario (Premium) crea su propio Client ID en Spotify for Developers (nivel Personal) y guarda el token en un archivo que el agente no puede leer (permisos del sistema o bloqueo explícito en las reglas de Claude Code). El panel lo usa el usuario con clics; el agente solo escribe y prueba el código con respuestas simuladas, sin ver credenciales. El panel es solo manual (clics del usuario): no recibe órdenes de voz ni lo invoca el agente, porque la Developer Policy III.03 prohíbe asistentes y control por voz con la Web API; no comparte módulos, herramientas ni contexto con la voz ni con el LLM.
 - Aceptación — El panel muestra dispositivos y transfiere la reproducción con credenciales que el agente nunca lee; una prueba comprueba que ningún módulo de voz ni de herramientas lo importa.
-- Resultado — Pendiente. Reglas vigentes y alcance en [H11](PROGRESO.md#h11--evaluar-panel-manual-independiente-para-spotify).
+- Resultado — Hecha el 17 dic 2026 en `panel_spotify/` (ver PROGRESO, «H14»). Reglas vigentes y alcance en [H11](PROGRESO.md#h11--evaluar-panel-manual-independiente-para-spotify).
 
 ### I01 — Crear controlador de sesión independiente
 
@@ -1257,7 +1277,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J01 — Separar memoria conversacional, personal, episódica y operativa.
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Define propietario, caducidad y alcance de cada tipo. Prueba aislamiento entre sesiones.
 - Aceptación — Define propietario, caducidad y alcance de cada tipo. Prueba aislamiento entre sesiones.
@@ -1265,7 +1285,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J02 — Añadir procedencia, fecha y vigencia de recuerdos.
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — J01
 - Procedimiento — Añade metadatos y prueba recuerdos vencidos y antiguos sin procedencia conocida.
 - Aceptación — Añade metadatos y prueba recuerdos vencidos y antiguos sin procedencia conocida.
@@ -1273,7 +1293,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J03 — Permitir correcciones y revisión desde el tablero.
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — J02
 - Procedimiento — Edita un recuerdo en el tablero. Verifica persistencia, trazabilidad e invalidación de caché.
 - Aceptación — Edita un recuerdo en el tablero. Verifica persistencia, trazabilidad e invalidación de caché.
@@ -1281,23 +1301,23 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J04 — Comparar FTS5 con embeddings locales especializados.
 
-- Estado — pendiente
+- Estado — en progreso: banco y referencia medidos; falta el candidato especializado (necesita descarga autorizada)
 - Dependencias — J02
 - Procedimiento — Compara aciertos entre los primeros resultados, latencia y RAM en consultas etiquetadas idénticas.
 - Aceptación — Compara aciertos entre los primeros resultados, latencia y RAM en consultas etiquetadas idénticas.
-- Resultado — Pendiente.
+- Resultado — `benchmarks/benchmark_recuperacion.py`: FTS5 30/30 literales y 1/30 paráfrasis a 0,3 ms; tres LLM usados como embeddings 0–10/30 en paráfrasis y 10–20/30 en literales a 1–5 s ([resultados](../../benchmarks/results/recuperacion.md), [detalle](PROGRESO.md#r21--j04j05-fts5-contra-embeddings))
 
 ### J05 — Incorporar recuperación semántica si existe una mejora medible.
 
-- Estado — pendiente
+- Estado — bloqueada por J04: ningún candidato supera a FTS5 de forma reproducible y aceptable; el índice alternativo no se activa
 - Dependencias — J04
 - Procedimiento — Activa el índice alternativo solo con mejora reproducible. Simula índice ausente y retorno a búsqueda local.
 - Aceptación — Activa el índice alternativo solo con mejora reproducible. Simula índice ausente y retorno a búsqueda local.
-- Resultado — Pendiente.
+- Resultado — Sin cambios en `memoria_larga.buscar` (sigue FTS5). Ver [detalle](PROGRESO.md#r21--j04j05-fts5-contra-embeddings)
 
 ### J06 — Aprender preferencias confirmadas y rutinas habituales.
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — J03
 - Procedimiento — Distingue propuesta de preferencia confirmada. Prueba rechazo, contradicción y corrección.
 - Aceptación — Distingue propuesta de preferencia confirmada. Prueba rechazo, contradicción y corrección.
@@ -1305,7 +1325,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J07 — Crear interfaz común de proveedores locales y remotos.
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — ninguna
 - Procedimiento — Define contrato común con proveedor local por defecto. Simula indisponibilidad y verifica cero conexiones externas.
 - Aceptación — Define contrato común con proveedor local por defecto. Simula indisponibilidad y verifica cero conexiones externas.
@@ -1313,15 +1333,15 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J08 — Integrar la [API oficial de DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/).
 
-- Estado — pendiente
+- Estado — integrada y verificada con transporte simulado (sin uso real)
 - Dependencias — J07
 - Procedimiento — Verifica documentación oficial enlazada en J. Implementa adaptador inactivo con transporte falso y prueba errores, límites y tiempos de espera.
 - Aceptación — Verifica documentación oficial enlazada en J. Implementa adaptador inactivo con transporte falso y prueba errores, límites y tiempos de espera.
-- Resultado — Pendiente.
+- Resultado — `core/deepseek.py` (`DeepSeek`, proveedor remoto de J07): endpoint `POST https://api.deepseek.com/chat/completions`, modelo `deepseek-flash`, documentación oficial revisada el 2026-12-17; transporte inyectable, errores y tiempos probados ([detalle](PROGRESO.md#r21--deepseek-j08-j10j13-con-transporte-simulado))
 
 ### J09 — Guardar credenciales en el llavero del sistema.
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — J07
 - Procedimiento — Simula llavero cerrado y clave ausente. Comprueba que configuración, errores y registros no contengan la clave.
 - Aceptación — Simula llavero cerrado y clave ausente. Comprueba que configuración, errores y registros no contengan la clave.
@@ -1329,39 +1349,39 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J10 — Incorporar activación explícita mediante «consulta esto con DeepSeek».
 
-- Estado — pendiente
+- Estado — integrada y verificada con transporte simulado (sin uso real)
 - Dependencias — J08,J09
 - Procedimiento — Habilita solo la consulta explícita del turno actual. Prueba frase citada, negativa y turno posterior con transporte falso.
 - Aceptación — Habilita solo la consulta explícita del turno actual. Prueba frase citada, negativa y turno posterior con transporte falso.
-- Resultado — Pendiente.
+- Resultado — `deepseek.detectar` + `BotGUI._turno_deepseek`: solo «consulta esto con DeepSeek, …» al inicio del turno; cita, negativa y turno posterior no activan ([detalle](PROGRESO.md#r21--deepseek-j08-j10j13-con-transporte-simulado))
 
 ### J11 — Añadir vista previa de información sensible antes del envío.
 
-- Estado — pendiente
+- Estado — integrada y verificada con transporte simulado (sin uso real)
 - Dependencias — J10
 - Procedimiento — Muestra contenido mínimo, permite omitir datos y cancelar. Comprueba el cuerpo exacto contra el aprobado antes de transmitir.
 - Aceptación — Muestra contenido mínimo, permite omitir datos y cancelar. Comprueba el cuerpo exacto contra el aprobado antes de transmitir.
-- Resultado — Pendiente.
+- Resultado — `Propuesta`/`Aprobado`: vista previa, datos sensibles omitidos salvo «completo», cancelar y verificación SHA-256 del cuerpo exacto antes de transmitir ([detalle](PROGRESO.md#r21--deepseek-j08-j10j13-con-transporte-simulado))
 
 ### J12 — Registrar consumo y establecer límites.
 
-- Estado — pendiente
+- Estado — integrada y verificada con transporte simulado (sin uso real)
 - Dependencias — J10
 - Procedimiento — Aplica límites antes de enviar y registra uso agregado tras responder. Prueba presupuesto agotado y reinicio.
 - Aceptación — Aplica límites antes de enviar y registra uso agregado tras responder. Prueba presupuesto agotado y reinicio.
-- Resultado — Pendiente.
+- Resultado — `Presupuesto`: tope de consultas y tokens por día y por consulta antes de enviar, uso agregado después, sobrevive a reinicios ([detalle](PROGRESO.md#r21--deepseek-j08-j10j13-con-transporte-simulado))
 
 ### J13 — Confirmar funcionamiento completamente local sin credenciales.
 
-- Estado — pendiente
+- Estado — integrada y verificada con transporte simulado (sin uso real)
 - Dependencias — J11,J12
 - Procedimiento — Ejecuta sin claves y con red interceptada. Exige operación local completa y cero llamadas remotas implícitas.
 - Aceptación — Ejecuta sin claves y con red interceptada. Exige operación local completa y cero llamadas remotas implícitas.
-- Resultado — Pendiente.
+- Resultado — Pruebas con `socket.connect` y el llavero prohibidos: apagado y sin clave todo sigue local y no hay llamadas remotas ([detalle](PROGRESO.md#r21--deepseek-j08-j10j13-con-transporte-simulado))
 
 ### J14 — Recuperar captura de pantalla únicamente bajo petición.
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Comprueba rutas presentes antes de recuperar funciones retiradas. Simula permiso denegado y captura puntual solicitada sin almacenamiento continuo.
 - Aceptación — Comprueba rutas presentes antes de recuperar funciones retiradas. Simula permiso denegado y captura puntual solicitada sin almacenamiento continuo.
@@ -1369,7 +1389,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J15 — Añadir OCR y accesibilidad antes de cargar modelos visuales.
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — J14
 - Procedimiento — Prueba texto accesible y OCR local en pantallas sintéticas. Evita cargar visión cuando basten.
 - Aceptación — Prueba texto accesible y OCR local en pantallas sintéticas. Evita cargar visión cuando basten.
@@ -1385,7 +1405,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J17 — Evolucionar el portal privado actual a aplicación web instalable.
 
-- Estado — completada
+- Estado — cierre anterior
 - Dependencias — ninguna
 - Procedimiento — Conserva el acceso privado. Verifica instalación, actualización y caché sin contenido personal ni credenciales.
 - Aceptación — Conserva el acceso privado. Verifica instalación, actualización y caché sin contenido personal ni credenciales.
@@ -1393,7 +1413,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J18 — Sincronizar pendientes y encargos entre dispositivos.
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — J17,D13,G06
 - Procedimiento — Sincroniza por ID y versión. Simula conflicto, desconexión y reenvío sin duplicar tareas ni efectos.
 - Aceptación — Sincroniza por ID y versión. Simula conflicto, desconexión y reenvío sin duplicar tareas ni efectos.
@@ -1401,7 +1421,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J19 — Registrar fallos recurrentes y generar propuestas de mejora.
 
-- Estado — completada
+- Estado — implementada
 - Dependencias — ninguna
 - Procedimiento — Agrupa errores depurados por causa. Comprueba que solo se generen propuestas revisables.
 - Aceptación — Agrupa errores depurados por causa. Comprueba que solo se generen propuestas revisables.
@@ -1409,7 +1429,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J20 — Probar nuevas herramientas en aislamiento.
 
-- Estado — completada
+- Estado — verificada (R01); falta integrar con el agente
 - Dependencias — J19
 - Procedimiento — Prueba herramientas con entradas sintéticas, recursos limitados y sin efectos reales. Verifica aislamiento ante error.
 - Aceptación — Prueba herramientas con entradas sintéticas, recursos limitados y sin efectos reales. Verifica aislamiento ante error.
@@ -1417,7 +1437,7 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J21 — Exigir revisión antes de incorporar código generado.
 
-- Estado — completada
+- Estado — verificada (R01); falta integrar con el agente
 - Dependencias — J20
 - Procedimiento — Presenta cambios, pruebas, riesgos y reversión para revisión. Comprueba que rechazo o falta de aprobación impidan la incorporación.
 - Aceptación — Presenta cambios, pruebas, riesgos y reversión para revisión. Comprueba que rechazo o falta de aprobación impidan la incorporación.

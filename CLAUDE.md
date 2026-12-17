@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-**Trabajo pendiente y reglas para retomar: `docs/superpowers/PENDIENTES.md` (léelo primero; los planes de `docs/superpowers/plans/` son solo contexto).**
+**Para continuar Orión abre [la guía vigente](ORION-2.0-GUIA-DE-IMPLEMENTACION.md) y [el registro de estado](docs/orion/TAREAS.md). Sigue la primera fila R elegible. Los documentos de BMO y los informes históricos solo aportan antecedentes.**
 
 Proyecto: asistente de voz local (antes «BMO»; el personaje se quitó, el nombre sigue en carpetas y código) (wake word → Nemotron STT → llama.cpp/Ollama con tool calling → TTS) con GUI tkinter animada. Fork personal de brenpoly/be-more-agent, adaptado a Linux x86_64 + Vulkan. Código, comentarios, commits y README están en español: mantener ese idioma.
 

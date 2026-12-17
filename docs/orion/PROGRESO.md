@@ -1,5 +1,7 @@
 # Progreso de Orión 2.0
 
+> Historial cronológico. Las decisiones y próximos pasos antiguos pueden haber cambiado. Consulta la [guía vigente](../../ORION-2.0-GUIA-DE-IMPLEMENTACION.md) y el [estado por ID](TAREAS.md). Añade los relevos nuevos al final.
+
 ## A01 — Inventario de audio
 
 Captura del 15 de diciembre de 2026, 20:20 (Bogotá), en la sesión local. PipeWire 1.6.12, WirePlumber y servidor de compatibilidad PulseAudio. La tarjeta ALSA es `alsa_card.pci-0000_00_1f.3`. Los números de nodo pueden cambiar tras un reinicio.
@@ -43,278 +45,10 @@ Contrastar los asteriscos de WirePlumber con la fuente y el destino predetermina
 
 ### Verificación y relevo
 
-- Revisión de partida — `9d6fa3cdbe40d4908ffd2ed9c8edf570cbfd3ca5`. Ya había modificaciones, eliminaciones y archivos nuevos. La preparación añadió PLAN.md, TAREAS.md y este relevo.
+- Revisión de partida — `9d6fa3cdbe40d4908ffd2ed9c8edf570cbfd3ca5`. Ya había modificaciones, eliminaciones y archivos nuevos. Se inició el seguimiento.
 - Pruebas específicas — `./venv/bin/python -m pytest tests/test_bus.py tests/test_cola_tts.py -q`: 14 aprobadas en la sesión local (3,81 s). Se interrumpió la ejecución aislada que seguía pendiente.
 - Suite de partida — `./venv/bin/python -m pytest tests -q` en el entorno aislado dio 729 aprobadas y dos fallos por permisos de sockets en control local y HTTPS. Repetida con acceso a la sesión, dio **731 aprobadas**, dos advertencias y cero omitidas en 27,91 s.
 - El inventario es de solo lectura. Para repetirlo basta con volver a consultar la sesión. Para retirar esta entrega se pueden revertir únicamente los tres documentos de seguimiento.
-- Siguiente tarea — **A02**. Registrar la frecuencia solicitada y negociada al abrir el bus, los tamaños de bloque, la latencia y la capacidad de cola, y comprobar el arranque sin micrófono.
-
-<details>
-<summary>Estado inicial de Git antes de crear el seguimiento</summary>
-
-```text
- M .gitignore
- M CLAUDE.md
- M agent.py
- M audio/__init__.py
- M audio/barge_in.py
- M audio/bus.py
- M audio/cola_tts.py
- M audio/fast_recorder.py
- M audio/fast_tts.py
- M audio/fast_wakeword.py
- M audio/hablante.py
- M audio/stt_nemotron.py
- M audio/stt_parakeet.py
-D  audio/stt_whisper.py
- M audio/transcripcion.py
- M audio/wakeword_head.py
- M benchmarks/benchmark_models.py
- M benchmarks/benchmark_stt_corpus.py
- M benchmarks/benchmark_tools.py
-D  benchmarks/benchmark_whisper.py
- M benchmarks/calibrar_hablante.py
- M benchmarks/entrenar_wakeword.py
- M benchmarks/evaluar_wakeword.py
-D  benchmarks/exploratorio/wake_transcribir.py
- M benchmarks/grabar_corpus.py
- M benchmarks/grabar_wakeword.py
- M benchmarks/metricas.py
- M benchmarks/revisar_turnos.py
-D  benchmarks/tts_inteligibilidad.py
-D  benchmarks/tts_parecido.py
-D  benchmarks/vc_meanvc2.py
- M benchmarks/wer_turnos.py
- D cara/cliente.py
- M cara/hyprland.conf
- D cara/ventana.py
- D cara/web/bmo.js
- D cara/web/index.html
- M check_tools.py
- M config.json
- M core/alucinaciones.py
- D core/camara.py
- M core/config.py
- M core/corpus_turnos.py
- M core/latency.py
- M core/memoria_larga.py
- D core/pantalla.py
- M core/recordatorios.py
- M core/turnos.py
- M docs/superpowers/PENDIENTES.md
- D "faces/capturing/capturing 01.png"
- D "faces/error/error 01.png"
- D "faces/idle/idle 01.png"
- D "faces/listening/listen 01.png"
- D "faces/listening/listen 02.png"
- D "faces/speaking/speaking 01.png"
- D "faces/speaking/speaking 02.png"
- D "faces/speaking/speaking 03.png"
- D "faces/thinking/thinking 01.png"
- D "faces/thinking/thinking 02.png"
- D "faces/thinking/thinking 03.png"
- D "faces/thinking/thinking 04.png"
- D "faces/warmup/warmup 01.png"
- D gui/ventana_tk.py
- M instalar.sh
- M llm/client.py
- M llm/contexto.py
- M llm/opciones.py
- M llm/prompts.py
- M llm/stream_hablado.py
- M requirements.txt
- M scripts/descargar_modelos.sh
- D sounds/ack_sounds/got_it.wav
- D sounds/ack_sounds/okay.wav
- D sounds/ack_sounds/on_it.wav
- D sounds/greeting_sounds/hello_ready.wav
- D sounds/greeting_sounds/online.wav
- D sounds/greeting_sounds/systems_go.wav
- D sounds/greeting_sounds/videogames.wav
- D sounds/thinking_sounds/checking_banks.wav
- D sounds/thinking_sounds/computing.wav
- D sounds/thinking_sounds/let_me_think.wav
- D sounds/thinking_sounds/one_second.wav
- D sounds/thinking_sounds/processing.wav
- M start_agent.sh
- M tests/test_agent.py
- M tests/test_alucinaciones.py
- M tests/test_barge_in.py
- M tests/test_bus.py
- M tests/test_busqueda.py
- D tests/test_camara.py
- D tests/test_cara.py
- M tests/test_charla.py
- M tests/test_cola_tts.py
- M tests/test_control_tv.py
- M tests/test_entrenar_wakeword.py
- M tests/test_evaluar_wakeword.py
-D  tests/test_examen_voz.py
-D  tests/test_extraer_bmo.py
- M tests/test_grabar_corpus.py
- M tests/test_memoria_larga.py
- M tests/test_recordatorios.py
- M tests/test_resultados.py
- M tests/test_stream_hablado.py
- M tests/test_system_tools.py
- M tests/test_transcripcion.py
- M tests/test_turnos.py
- M tests/test_vad.py
- M tests/test_varios.py
- D tests/test_ventana_bmo.py
-D  tests/test_voz_bmo.py
- M tests/test_wakeword_feeder.py
- M tests/test_wakeword_head.py
- M tools/__init__.py
- M tools/apps.py
- M tools/charla.py
- M tools/decorator.py
- M tools/mis_tools/control_tv.py
- M tools/recordatorios.py
- M tools/registry.py
- M tools/resultados.py
- M tools/system_tools.py
- D tools/ventana_bmo.py
- D tools/vision.py
- M tools/web_search.py
- D voices/bmo-custom.onnx
- D voices/bmo-custom.onnx.json
-D  voz_bmo/README.md
-D  voz_bmo/autorevisar.py
-D  voz_bmo/calidad.py
-D  voz_bmo/ciclo.sh
-D  voz_bmo/empaquetar_kaggle.sh
-D  voz_bmo/entrenar_colab.ipynb
-D  voz_bmo/entrenar_kaggle.ipynb
-D  voz_bmo/examen.py
-D  voz_bmo/examen_frases.txt
-D  voz_bmo/examen_metricas.py
-D  voz_bmo/exportar.py
-D  voz_bmo/extraer_bmo.py
-D  voz_bmo/heredar_revision.py
-D  voz_bmo/kaggle.sh
-D  voz_bmo/preparar.py
-D  voz_bmo/revisar.py
-D  voz_bmo/separar_kaggle.ipynb
-D  voz_bmo/separar_voz.py
-D  voz_bmo/sinteticas/__init__.py
-D  voz_bmo/sinteticas/comparar.py
-D  voz_bmo/sinteticas/escuchar.sh
-D  voz_bmo/sinteticas/frases.py
-D  voz_bmo/sinteticas/frases.txt
-D  voz_bmo/sinteticas/generar.py
-D  voz_bmo/sinteticas/qwen.py
-D  voz_bmo/sinteticas/referencia.py
-?? .claude/
-?? .codebuddy/
-?? .cursorrules
-?? .gemini/
-?? .github/
-?? .kiro/
-?? .mcp.json
-?? .qoder/
-?? .vscode/
-?? .windsurfrules
-?? AGENTS.md
-?? CODEBUDDY.md
-?? GEMINI.md
-?? ORION-2.0-GUIA-DE-IMPLEMENTACION.md
-?? QODER.md
-?? audio/ding_dong.py
-?? audio/oyente_cola.py
-?? audio/tts_phonon.py
-?? benchmarks/benchmark_arranque_llm.py
-?? benchmarks/benchmark_charla.py
-?? benchmarks/benchmark_eleccion_tools.py
-?? benchmarks/benchmark_memoria.py
-?? benchmarks/benchmark_resumen.py
-?? benchmarks/benchmark_router.py
-?? benchmarks/cola_nemotron.py
-?? benchmarks/contraste_voz.py
-?? benchmarks/corpus/charla_contexto.txt
-?? benchmarks/corpus/orion.tsv
-?? benchmarks/corpus/orion_reserva.tsv
-?? benchmarks/culebrita/
-?? benchmarks/interfaz_orion.cjs
-?? benchmarks/interfaz_orion.py
-?? benchmarks/memoria_es.py
-?? benchmarks/perfil_orion.py
-?? benchmarks/pila_orion.py
-?? benchmarks/probar_orion.py
-?? benchmarks/results/charla.md
-?? benchmarks/results/charla_ciega.md
-?? benchmarks/results/charla_clave.json
-?? benchmarks/results/eleccion_tools.md
-?? benchmarks/results/llm_cache_disco.md
-?? benchmarks/results/memoria.md
-?? benchmarks/results/resumen.md
-?? benchmarks/results/resumen_gpu.md
-?? benchmarks/results/router.md
-?? benchmarks/results/wakeword_oriel.md
-?? benchmarks/router_orion.py
-?? benchmarks/sesion_orion.py
-?? core/animo.py
-?? core/bitacora.py
-?? core/estilo.py
-?? core/google_lectura.py
-?? core/memoria_auto.py
-?? core/numeros_habla.py
-?? core/permisos.py
-?? core/recursos.py
-?? core/servidor_casa.py
-?? core/trabajador.py
-?? core/trabajos.py
-?? docs/orion-progreso.md
-?? docs/orion-servidor.md
-?? docs/orion-uso.md
-?? gui/vista_consola.py
-?? llm/llamacpp.py
-?? llm/router.py
-?? llm/router_fg.py
-?? opencode.jsonc
-?? orion-plan-para-gpt-astra.md
-?? remoto/
-?? router_bmo/
-?? scripts/certificado_tailscale.py
-?? scripts/comprobar_casa.py
-?? scripts/demo_orion.py
-?? scripts/servidor/
-?? scripts/vincular_google.py
-?? sounds/ack_sounds/tono.wav
-?? tests/datos/
-?? tests/test_animo.py
-?? tests/test_benchmarks_orion.py
-?? tests/test_cerrar_estado_pc.py
-?? tests/test_control.py
-?? tests/test_correcciones_router.py
-?? tests/test_culebrita.py
-?? tests/test_ding_dong.py
-?? tests/test_encargar.py
-?? tests/test_estilo.py
-?? tests/test_google_lectura.py
-?? tests/test_llamacpp.py
-?? tests/test_memoria_auto.py
-?? tests/test_numeros_habla.py
-?? tests/test_oyente_cola.py
-?? tests/test_permisos_orion.py
-?? tests/test_remoto.py
-?? tests/test_router.py
-?? tests/test_servidor_casa.py
-?? tests/test_trabajos_orion.py
-?? tests/test_tts_phonon.py
-?? tests/test_youtube_tv.py
-?? tools/agenda_google.py
-?? tools/casa.py
-?? tools/cerrar.py
-?? tools/culebrita.py
-?? tools/encargar.py
-?? tools/estado_pc.py
-?? tools/multimedia.py
-?? tools/paginas.py
-?? ui/
-```
-
-</details>
 
 ## A02 — Diagnóstico del bus al arrancar
 
@@ -1137,7 +871,7 @@ Criterio E2 (licencia, formato, procedencia y hash). **Decisión: no se descarg�
 
 ## E17 — ZONOS3-Mini
 
-Criterio E2. **Decisión: no se descargó ni se midió.** La voz actual (Piper) ya suena (confirmado por el usuario) y la clonación de voz quedó descartada como camino en pruebas anteriores (`benchmarks/results/tts_clonacion.md`); además la calidad de un TTS se decide escuchando (I10/I13 están en *LO-QUE-TE-TOCA*), no con una métrica que yo pueda dar. Reabrir cuando I13 (TTS alternativos) se haga con el usuario.
+Criterio E2. **Decisión: no se descargó ni se midió.** La voz actual (Piper) ya suena (confirmado por el usuario) y la clonación de voz quedó descartada como camino en pruebas anteriores (`benchmarks/results/tts_clonacion.md`); además la calidad de un TTS se decide escuchando (I10/I13 están en la sesión de escucha de R18), no con una métrica que yo pueda dar. Reabrir cuando I13 (TTS alternativos) se haga con el usuario.
 
 ## E10 — Cohere Transcribe Nano
 
@@ -1240,3 +974,402 @@ La usuaria calificó las tres hojas (12 frases cada una) el 17 dic 2026. Medias:
 ## C08 — Búsqueda voraz contra beam de 2 y 4 caminos
 
 17 dic 2026. `benchmarks/comparar_busqueda_stt.py`: mismo audio, 4 hilos, norm-1, un calentamiento por reconocedor, partición de validación (150 tomas, 812 palabras). **Voraz** WER 6,40 % (35 sustituciones, 15 omisiones, 2 inserciones; idéntico a la línea base de C06); **beam de 2** 6,53 % (35/17/1); **beam de 4** 7,76 % (35/27/1; sobre todo más omisiones). Acierto de nombres propios: 87,5 % / 90,0 % / 82,5 % (de 40 palabras: una palabra de diferencia, es ruido). Latencia medida en las primeras 40 tomas con la máquina sin otra carga (decodificar la toma entera): voraz 0,71 s, beam2 1,05 s, beam4 1,13 s. La corrida de 150 tomas coincidió con otras tareas y su latencia no sirve (se guarda marcada). Conclusión: beam no aporta precisión por sí solo y cuesta ~0,35–0,4 s más, así que el agente sigue en voraz; beam solo hace falta cuando se use una lista de palabras clave (C09). Informe: `benchmarks/results/stt_busqueda.json` (solo números). Pruebas: `tests/test_comparar_busqueda_stt.py`. Revertir: borrar script, prueba e informe.
+
+## 17 de diciembre de 2026 · Inicio de la estabilización
+
+Auditoría estática sobre `c1e676f`. Se reorganizaron la guía y las fichas. No se han ejecutado correcciones técnicas ni pruebas físicas en este paso documental. El registro R determina la siguiente unidad. Al empezar R01, toma la línea base de la suite y comprueba el orden de importación y aislamiento con un caso sintético. Los resultados históricos de A09 incluyen una reversión y los de C08 corrigen el sondeo previo sobre beam.
+
+
+## R01 — Aislamiento seguro de herramientas
+
+Fecha: 2026-12-17. Estado: verificada (pruebas); **no integrada**: ningún flujo del agente llama aún a `aislamiento.probar` ni a `revision_codigo` (solo sus pruebas).
+
+**Hallazgo verificado:** `_aislado_hijo.py` importaba el módulo ANTES de aplicar los bloqueos, los bloqueos eran parches de Python (evitables con `ctypes`) y no había restricción de lectura (se veían `$HOME`, `config.local.json`, tokens). Línea base antes de tocar: 1306 pruebas pasan.
+
+**Cambios:** `core/aislamiento.py` (bubblewrap: `--unshare-all --die-with-parent --new-session --clearenv`, `/usr` y las carpetas de código `core tools llm audio gui remoto ui cara venv` en solo lectura, `/tmp` y `/work` tmpfs de 64 MB, herramienta copiada a un directorio de preparación que se borra; límites de CPU/FSIZE/memoria, tiempo de pared, salida a archivo aparte con tope; sin bwrap → `abortado="sin_aislamiento"`, no se ejecuta nada), `core/_aislado_hijo.py` (descarta stdout/stderr de la herramienta, escribe el resultado en archivo; los parches de Python quedan como segunda capa), `core/revision_codigo.py` (J21: `proponer` exige `informe.aislado` y que `informe.huella` == huella del código; `incorporar` lo vuelve a comprobar).
+
+**Pruebas:** `tests/test_aislamiento.py` (+8: import malicioso sin secretos ni escritura, `connect` crudo por ctypes falla, sin bwrap no se ejecuta, salida excesiva, valor enorme recortado, huella, limpieza tras tiempo agotado, uso legítimo importando el proyecto) y `tests/test_revision_codigo.py` (+3). Suite completa: 1317 pasan.
+
+**Limitaciones:** la herramienta puede escribir su propio archivo de resultado (puede falsear su veredicto; no afecta al host, y J21 exige además aprobación humana de la huella). `RLIMIT_AS` ya no está en el padre, sigue dentro del hijo. Sin integración con J19 (propuestas) todavía.
+
+**Reversión:** `git checkout core/aislamiento.py core/_aislado_hijo.py core/revision_codigo.py tests/test_aislamiento.py tests/test_revision_codigo.py`.
+
+**Siguiente elegible:** R02 (G07/G16).
+
+
+## R02 — Encargos condicionados y descargas
+
+Fecha: 2026-12-17. Estado: integrada y verificada con archivos `.part` temporales; **no validada** con una descarga real de navegador.
+
+**Hallazgos verificados:** (1) `agregar_condicionado` insertaba `pendiente` y luego actualizaba (ventana de carrera: un hilo trabajador podía tomarlo). (2) Nada en producción llamaba a `ColaTrabajos.notificar`: `MonitorDescargas.eventos` solo se usaba en pruebas. (3) El evento era genérico (`descarga_termino`), así que una descarga liberaba todos los encargos, y `encargar` prometía «te aviso» aunque el monitor estuviera apagado (`monitores_activos` es false por defecto). (4) Una cancelación dejaba el encargo esperando para siempre.
+
+**Cambios:** `core/trabajos.py` (`_insertar` atómico, `agregar_condicionado`, `cancelar_esperando`, `cancelar` ahora acepta `esperando`), `core/descargas.py` (ID de descarga ruta+inodo, `en_curso`, `resolver`, `evento_de`, `publicar_en_cola`), `core/centro_avisos.py` (`suscriptores`, `crear(trabajos=)`), `agent.py` (pasa `self.trabajos` al centro), `tools/encargar.py` (`_esperar_descarga`, sin promesas falsas, clave `encargo-descarga:<id>`).
+
+**Pruebas:** nuevo `tests/test_descargas_integradas.py` (11: dos descargas simultáneas con solo la correcta liberada una vez vía `CentroAvisos.revisar`, cancelación, estancamiento, varias sin nombre, ninguna, petición repetida, reinicio, cableado de `crear` y de `agent.py`, inserción atómica con 2 hilos, reinicio de la cola). `test_g16_frase_cuando_termine…` se reescribió porque codificaba el comportamiento erróneo (prometer sin monitor). Suite: 1328 pasan (un fallo de latencia de `test_turn` por CPU ocupada; pasa al repetir).
+
+**Limitaciones:** el monitor mira cada `monitores_intervalo_s` (15 s); si el agente estaba apagado cuando terminó la descarga, el encargo queda esperando (no hay reconciliación al arrancar). Para usarlo hay que poner `"monitores_activos": true` (decisión tuya: el monitor puede hablar solo). Falta probar con una descarga real de Firefox/Chrome.
+
+**Reversión:** `git checkout core/trabajos.py core/descargas.py core/centro_avisos.py agent.py tools/encargar.py tests/test_descargas.py` y borrar `tests/test_descargas_integradas.py`.
+
+**Siguiente elegible:** R03.
+
+
+## R03 — Consulta y cancelación de trabajos
+
+Fecha: 2026-12-17. Estado: integrada (tools de voz + tablero) y verificada con pruebas; sin prueba hablada real.
+
+**Hallazgos verificados:** `ColaTrabajos.cancelar` existía pero ningún tool ni el tablero lo exponía; `estado_trabajos` lanzaba `KeyError` con los estados `esperando`, `cancelado` o `revisar`; solo veía el último encargo; no se distinguía detener de descartar.
+
+**Cambios:** `core/trabajos.py` (`cancelar_detallado` en transacción `BEGIN IMMEDIATE`: detenido / descartado / terminado / ya_cancelado / no_existe; `descartar_resultado`; `activos`; `resolver`), `tools/encargar.py` (`cancelar_encargo`, `descartar_encargo`, `estado_trabajos` completo con IDs), `core/permisos.py` (ambos en REVERSIBLES: voz verificada o confirmación en pantalla; desde REMOTO/COLA nunca por voz), `ui/tablero.py` y `ui/tablero.js` (`POST /trabajo`, mismos requisitos de Origin/JSON que el resto), corpus de herramientas (+2 casos, TE-075/076).
+
+**Semántica:** un trabajo que ya corre no se puede abortar a la mitad (corre dentro de `paso`); se dice con franqueza y su resultado se descarta sin anunciarlo. «El último» es el último encargo pedido, esté en el estado que esté (nunca cancela uno más viejo por error). Sin número y con varios activos, pregunta.
+
+**Pruebas:** `tests/test_cancelacion_trabajos.py` (15: frases, pendiente/espera, doble cancelación, cancelar durante la ejecución, cancelar tras terminar, carrera cancelar-vs-finalizar ×25, evento tardío, reinicio, resolución sin adivinar, estado, permisos, HTTP). Se actualizaron conteos fijos de `test_corpus_herramientas` (74→76 casos, 62→64 tools, 68→70 llamadas) y `test_evaluar_herramientas` (98→100) por las dos herramientas nuevas; no se debilitó ninguna aserción. Suite: 1342 pasan.
+
+**Limitaciones:** falta decirlo por voz de verdad (el router de Bonsai puede no elegir estos tools; los atajos regex sí). `benchmarks/results/herramientas_esquemas.json` no se regeneró.
+
+**Reversión:** `git checkout core/trabajos.py core/permisos.py tools/encargar.py ui/tablero.py ui/tablero.js benchmarks/corpus/herramientas_ejecucion.json tests/test_corpus_herramientas.py tests/test_evaluar_herramientas.py`; borrar `tests/test_cancelacion_trabajos.py`.
+
+**Siguiente elegible:** R04.
+
+
+## R04 — Entrega con recibo
+
+Fecha: 2026-12-17. Estado: integrada y verificada con pruebas (incluida `ColaTTS` real con streams simulados); sin prueba con altavoz real.
+
+**Hallazgos verificados:** (1) `ColaTrabajos.entregar` marcaba `entregado=1` ANTES de decirlo, sin recibo de voz: si el aviso fallaba o se cortaba, el resultado se perdía. (2) `paso()` guardaba el resultado y ponía `entregado=0` en dos transacciones (una caída entre ambas dejaba un «hecho» silencioso). (3) Un encargo con resultado vacío quedaba «hecho» y se anunciaba «Ya terminé…». (4) `CentroAvisos` marcaba el incidente como anunciado antes de que sonara. (5) `ColaTTS` entregaba recibo `True` también al cortar la usuaria el audio a mitad (no distinguía «completo»).
+
+**Cambios:** `core/trabajos.py` (estados de entrega 0 pendiente · 2 enviando · 1 entregado · 3 incierta · 4 agotada; columnas `entrega_intentos/entrega_desde/entrega_inicio`; `entregar` en transacción inmediata con recibo ligado al intento; `recuperar` deja lo «enviando» incierto; `entrega_pendiente`), `core/avisos_entrega.py` (`recibo` traduce «cortado» para receptores antiguos salvo `distingue_cortes`), `audio/cola_tts.py` (manda «cortado» al interrumpir), `core/centro_avisos.py` (`con_recibo`, envío en vuelo, reintentos, agotados, vencimiento del envío, recuperación mientras suena). D12 de recordatorios no cambia (sigue tratando un corte como oído).
+
+**Pruebas:** `tests/test_entrega_recibos.py` (17): recibo, guardado conjunto, fallo/corte con espera, reintentos limitados, recibo tardío, caída en «enviando», reinicio en cada transición, vencimiento, grupo y vídeo, resultado vacío, `avisar` que lanza, `ColaTTS` real, centro (activo solo al sonar, agotado, tardío, recuperación en vuelo, `crear`). Suite: 1359 pasan.
+
+**Limitaciones:** `avisar` debe llevar el `Aviso` hasta la cola de voz (lo hace `BotGUI._decir_aviso`); un `avisar` sin recibo dejaría el trabajo «enviando» y tras `enviando_max_s` (600 s) se repetiría como incierto. Los incidentes del centro viven en memoria (tras un reinicio los monitores los vuelven a detectar). El tablero aún no muestra el estado de entrega. La ruta remota (celular) no emite recibo.
+
+**Reversión:** `git checkout core/trabajos.py core/avisos_entrega.py audio/cola_tts.py core/centro_avisos.py`; borrar `tests/test_entrega_recibos.py` (las columnas nuevas de SQLite son inocuas).
+
+**Siguiente elegible:** R05.
+
+
+## R05 — Evento de regreso y recibos de recordatorios
+
+Fecha: 2026-12-17. Estado: integrada y verificada con pruebas (Vigilante real con presencia/voz simuladas); sin prueba con ausencia, vídeo ni altavoz reales.
+
+**Hallazgos verificados:** (1) `Vigilante.revisar` calculaba `volvio` como un borde de un solo ciclo y salía antes si la voz no estaba disponible: un regreso durante un vídeo o el modo silencio se perdía, y nada de eso estaba en disco. (2) La app abierta usaba un `set` en memoria (se perdía al reiniciar). (3) `_estado["ultimos"]` («eso» de «ya lo hice»/«pospón»/«pásalo») se fijaba al ENVIAR el aviso, no al sonar. (4) Un recibo de voz viejo podía marcar `avisado` sobre un recordatorio editado, porque `_anotar` solo comparaba `cuando` (los de regreso/app tienen `cuando=None`).
+
+**Cambios:** `tools/recordatorios.py` (`_marcar_evento` guarda `entregas["regreso"|"app"]="pendiente"` antes de las compuertas de presencia/voz; `revisar` entrega mientras esté pendiente; `_anotar(..., rev=)` ignora recibos de una versión anterior; `_vigente`; `ultimos` se fija en `al_sonar` y solo si la versión sigue vigente, en `_decir` y `_decir_grupo`), `core/agenda_sqlite.py` (`rev` sube al editar texto/cuando/app/al_volver/al_hablar/repite; no al marcar entregas, avisado ni hecho), `core/permisos.py` (`completar_contexto`, `posponer_recordatorio`, `reprogramar_recordatorio`, `completar_recordatorio` en REVERSIBLES: voz verificada o pantalla; desde REMOTO/COLA nunca por voz).
+
+**Pruebas:** `tests/test_regreso_recordatorios.py` (10): persistencia en disco y tras reinicio, regreso durante vídeo → entrega al pausar sin segunda ausencia, fallo de voz con reintento sin repetir tras sonar, sin regreso no avisa, edición con aviso en vuelo no es pisada, `rev` solo con ediciones, «ya lo hice» no ve un aviso que no sonó, permisos. Con el código anterior fallan 6 de 9 de las de comportamiento. Se ajustaron 4 pruebas existentes (`test_completar_contexto`, `test_posponer`, `test_reprogramar`) para que el aviso suene (`al_sonar(True)`) antes de «ya lo hice»; ese es el contrato nuevo, no se debilitó ninguna aserción. Suite: 1369 pasan.
+
+**Limitaciones:** sin probar con presencia real (`hyprctl`), vídeo ni voz; el aviso «de la app» comparte el mecanismo pero tiene menos pruebas que el de regreso; con avisos agrupados todos comparten recibo.
+
+**Reversión:** `git checkout tools/recordatorios.py core/agenda_sqlite.py core/permisos.py tests/test_completar_contexto.py tests/test_posponer.py tests/test_reprogramar.py`; borrar `tests/test_regreso_recordatorios.py` (`rev` en el JSON de la agenda es inocuo).
+
+**Siguiente elegible:** R06.
+
+
+## R06 — Series y revisión con modelo
+
+Fecha: 2026-12-17. Estado: integrada y verificada con `Procesador` real y modelo simulado; sin probar con el trabajador (Qwen3.5-4B) real.
+
+**Hallazgos verificados:** (1) `Procesador` leía `actual.repetir`, que no existe en `Recordatorio` (es un `dict` con `.get`): la revisión siempre veía `repetir=""` aunque la serie fuese diaria, semanal o mensual. (2) `Vigilante._encadenar` comprobaba y añadía la siguiente ocurrencia bajo un candado de proceso: dos vigilantes (o procesos) a la vez podían duplicarla.
+
+**Cambios:** `core/recordatorios.py` (`repetir_de`: representación canónica «» / «diaria» / «semanal» / «mensual:N»; el día de la semana sale de `cuando`; `Almacen.agregar_siguiente` bajo candado), `core/agenda_sqlite.py` (`agregar_siguiente` en una transacción `BEGIN IMMEDIATE`), `core/trabajos.py` (usa `repetir_de(actual.repite)`), `tools/recordatorios.py` (`_encadenar` usa la operación atómica). `resumir` sigue tocando solo `texto`: `repite`, `cuando` y `serie` no cambian.
+
+**Pruebas:** `tests/test_serie_revision.py` (10): la serie llega al modelo y al esquema (diaria, semanal, mensual:31, sin serie) y se conserva tras revisar; un modelo que devuelve otra serie se rechaza sin tocar nada; negaciones, números y hora sobreviven; 31 → 28 de febrero → 31 de marzo; ocho hilos con dos vigilantes sobre SQLite y sobre JSON dejan exactamente una ocurrencia nueva. Suite: 1379 pasan.
+
+**Limitaciones:** el modelo real no se probó; el modelo solo puede elegir entre opciones que acortan muletillas al principio de la nota. La repetición no es editable por el modelo (decisión de seguridad).
+
+**Reversión:** `git checkout core/recordatorios.py core/agenda_sqlite.py core/trabajos.py tools/recordatorios.py`; borrar `tests/test_serie_revision.py`.
+
+**Siguiente elegible:** R07.
+
+
+## R07 — Ceder ante la voz con un encargo ya iniciado
+
+Fecha: 2026-12-17. Estado: integrada y medida con STT (Nemotron), TTS (Piper) y llama-server reales; sin una conversación real con un encargo real.
+
+**Hallazgo verificado (medición previa):** G04 solo retenía los encargos NUEVOS durante 45 s de charla. Uno ya iniciado seguía corriendo un paso de modelo de 9 s a 70 s compitiendo con la voz. Con un encargo en marcha al entrar la voz, los turnos (STT→charla→TTS) pasaron de p50 3,38 s / p95 4,01 s (voz sola) a **p50 6,11 s / p95 8,70 s**, 1 pérdida y solo 5 turnos en la misma ventana en vez de 7.
+
+**Cambios:** `llm/llamacpp.py` (`Servidor.congelar/descongelar` con SIGSTOP/SIGCONT; `detener` despierta antes de terminar), `core/trabajos.py` (`debe_ceder`, `punto_de_pausa`, `cediendo`, `paso_cedible`, `TrabajoCancelado`; `liberar_tras_s=20`, `pausa_max_s=600`, `retencion_max_s=900`; `pesados` incluye «recordatorio», que también carga el modelo del trabajador; `ColaTrabajos` se enlaza con su `Procesador`; el encargo usa `paso_cedible` en cada paso de modelo), `core/trabajador.py` (`trabajar(..., pausa=)` antes de cada herramienta), `benchmarks/competencia_recursos.py` (`--voz-entra`, el mismo código de la cola; en el agente `ocupado()` vale desde el wake word hasta el cierre del turno, así que cubre grabación, STT y TTS).
+
+**Comportamiento:** entra voz → se congela el servidor del trabajador (sin CPU, conserva el estado) → si acaba pronto se descongela y el paso sigue donde iba; si la charla pasa de 20 s se detiene (suelta la RAM) y al volver se repite ese mismo paso (el resultado de un paso no se usa hasta que termina; las herramientas son de solo lectura y no se ejecutan dos veces). Cancelar mientras cede lo detiene sin anunciar nada. Un trabajo cede como mucho 10 min en total y uno retenido arranca tras 15 min aunque haya charla.
+
+**Medición (`benchmarks/results/r07_voz_entra.md`, 30 s de voz, 3 pasos de 60 tokens, charla con LFM3-1.7B como en E27):**
+
+| escenario | turnos | p50 (s) | p95 (s) | pérdidas | encargo terminó (s) | RAM pico / al acabar la voz (GB) |
+|---|---|---|---|---|---|---|
+| voz sola | 7 | 3,38 | 4,01 | 0 | — | 1,95 / — |
+| sin ceder | 5 | 6,11 | 8,70 | 1 | 51,7 | 1,99 / 1,94 |
+| cediendo | 7 | 3,33 | 3,57 | 0 | 73,3 | 2,04 / 1,62 |
+
+La voz con el encargo cediendo queda igual que sola; el encargo paga +21 s. Al soltar el modelo la RAM baja ~0,3 GB (RSS; el resto del modelo está mapeado).
+
+**Pruebas:** `tests/test_ceder_a_la_voz.py` (10): voz a mitad de un paso lo congela y lo reanuda sin repetir ni detener; charla larga suelta el modelo y repite solo el paso (1 herramienta, sin duplicar); cancelar mientras cede; `punto_de_pausa` bloquea y cuenta; lo ligero no cede; recordatorio cuenta como pesado; sin inanición (tope de cesión y retención); SIGSTOP/SIGCONT sobre un proceso real. La prueba de tope encontró un fallo propio (el tope solo se contaba al terminar la espera): corregido. Suite: 1389 pasan.
+
+**Limitaciones:** medido con el modelo de charla de E27 (LFM3-1.7B), no con Tiny Aya/Bonsai de producción; un solo encargo de prueba y 30 s de voz; no se probó con un encargo real ni con Hyprland. `liberados` cuenta una vez en `punto_de_pausa` y otra en `cediendo`. Si el servidor se mata a mano mientras está congelado, el paso falla y se reintenta como cualquier fallo. «Otros trabajos que carguen modelos»: hoy solo encargo y revisión de recordatorios cargan el modelo del trabajador; memoria y avisos no.
+
+**Reversión:** `git checkout llm/llamacpp.py core/trabajos.py core/trabajador.py benchmarks/competencia_recursos.py`; borrar `tests/test_ceder_a_la_voz.py` y `benchmarks/results/r07_voz_entra.*`.
+
+**Siguiente elegible:** R08.
+
+
+## R08 — Puerta única de efectos y privacidad
+
+**Hallazgos (verificados en el código):** `core/validacion.py` (esquema, alcance, autorizaciones) solo lo usaban `core/planes.py` y las pruebas; el camino real (`BotGUI.execute_action_and_get_result`) iba de `nombre_canonico` a `permisos.decidir` y al handler sin validar argumentos: un nombre inventado, un argumento de más, un tipo equivocado o un texto de 5000 caracteres llegaban al handler. `es_mencion` no cubría citas ni relatos: «dijiste reinicia el computador» propuesto por el router llegaba hasta `system_reboot`.
+
+**Cambios:** `core/validacion.py` (`coaccionar`: «20»→20 solo si el esquema pide número; límites `minimum/maximum`, `MAX_TEXTO=1000`, sin NUL); `core/permisos.py` (`Permisos.autorizar` = validar + decidir, sin ejecutar nada); `agent.py` (`execute_action_and_get_result` rechaza con `INVALID_ACTION` y registra la acción «rechazada»); `tools/registry.py` (`_MENCION` += dijiste/dijo/escribí/leí, «dile que…», «cómo se/puedo…», ayer/anoche/…).
+
+**Pruebas:** `tests/test_ruta_efectos.py` (35): puerta (nombres inventados, argumentos de más/tipo/alcance/NUL/faltantes), normalización de atajos, orígenes COLA/REMOTO/sin identificar (pantalla negada ⇒ nada), voz ajena, modo sin internet, agente real con handlers espía (inválido/denegado/autorizado una sola vez con argumentos normalizados), 9 menciones/negaciones/citas, confirmación caducada, respuesta que cambia la acción confirmada, router/LLM con evidencia falsa, teléfono (apagar no deja pregunta ni ejecuta), cola (solo herramientas de lectura), consultas locales con `socket` interceptado (cero intentos de red). Suite: 1424 pasan.
+
+**Limitaciones:** voz ajena y teléfono probados con dobles, no con una persona ni un celular reales; endpoints del tablero (`/trabajo`, `/agenda`, `/recuerdo`) ya exigen Host/Origin propios (código existente) y no se reprobaron aquí; repetir tras R09–R12.
+
+**Reversión:** `git checkout core/validacion.py core/permisos.py agent.py tools/registry.py`; borrar `tests/test_ruta_efectos.py`.
+
+**Siguiente elegible:** R09.
+
+
+## R09 — Comprensión en la ruta real del agente
+
+**Hallazgos:** `core/comprension.py` (F01–F05) y `core/aclaracion.py` (F14) no se importaban desde `agent.py`: solo los usaban pruebas, `core/planes.py` y `local_primero` (F06, ya conectado a `search_web`). Al medir con el corpus negativo de E05 por `chat_and_respond` real, 2 de 24 casos ejecutaban una herramienta: una orden dentro de una cita («Mi jefa me escribió: «Abre Spotify…»») la leía el atajo. Dos fallos de los módulos: `core/aclaracion._CON_PRONOMBRE` tomaba el artículo de «prende la tele» por un pronombre sin referente, y `polaridad` perdía la excepción «ya no quiero charlar» (`_limpiar` quitaba el «ya»).
+
+**Cambios:** `agent.py`: `_turno_comprension` (manejador nuevo, justo después de `agenda` y antes de `mencion`; puede devolver la frase reescrita, que sigue por el resto de manejadores) y `_intencion()` (contexto de sesión, solo en memoria). Hace, en orden: F01/F02 interpreta y guarda la intención; F04 `corregir`; F03 resuelve «pospón/completa… el segundo/el último» sobre los recordatorios que se acaban de oír (`tools.recordatorios._estado["ultimos"]`; un índice fuera de rango pregunta y no actúa); F02 «¿y mañana?» tras clima → «clima en X mañana»; F05 ejecuta solo las cláusulas afirmadas cuando hay otras negadas; F14 se abstiene (LLM sin tools) ante citas/negaciones y pregunta («¿Por cuánto tiempo?», «¿A qué te refieres?») solo si NO hay atajo ni referente. Si `decidir` falla, el turno sigue normal. `core/comprension.py`: `hay_cita`, excepción de «ya no quiero». `core/aclaracion.py`: pronombre solo al final de la orden, más verbos con pronombre pegado.
+
+**Pruebas:** `tests/test_comprension_agente.py` (13): seguimiento con y sin contexto, referencia válida e inválida, autocorrección, orden afirmada + negada, tres aclaraciones, aclaración con referente, fallo de la comprensión y dos mediciones con los corpus completos (24 negativos: cero llamadas indebidas; todos los casos del corpus con atajo siguen llegando a la misma herramienta). Suite: 1437 pasan.
+
+**Limitaciones:** la aclaración no queda esperando la respuesta (la siguiente frase es un turno nuevo); las referencias solo cubren la lista de recordatorios oída; el seguimiento solo hereda clima (la agenda ya lo hacía); lo que decide el router/LLM no pasa por `decidir` (R10 conecta planes); sin voz real.
+
+**Reversión:** `git checkout agent.py core/comprension.py core/aclaracion.py`; borrar `tests/test_comprension_agente.py`.
+
+**Siguiente elegible:** R10.
+
+
+## R10 — Planes en la ejecución múltiple del agente
+
+**Hallazgo (reproducido en la ruta real antes del cambio):** la frase obligatoria de §8 («Abre Spotify y YouTube, luego dime la hora y averigua qué programas están gastando más memoria») se ejecutaba como DOS acciones: `abrir_spotify` (YouTube se perdía) y `estado_pc` con «dime la hora y averigua…» (la hora se perdía y el diagnóstico no iba a la cola). `core/planes.py` (F08–F11) no lo llamaba nadie desde `agent.py`.
+
+**Cambios:** `agent.py`: `_turno_plan` (manejador nuevo entre `aprendizaje` y `atajo`), `_iniciar_plan`, `_correr_plan`, `_reanudar_plan`, `_paso_de_plan`; `_handle_tool_result` guarda el resultado crudo para verificar el paso. `core/permisos.py`: `PuertaPermisos` (adaptador: el plan no concede permisos, la decisión se toma al actuar en `Permisos.autorizar`, así hay un solo control). Reglas: solo con ≥2 pasos; no arma plan con menciones/citas; «busca perros y gatos» sigue siendo una sola búsqueda; lo no entendido se dice y lo entendido se hace; el plan queda 120 s corregible si se cortó; un plan inválido cae al camino normal.
+
+**Pruebas:** `tests/test_plan_agente.py` (14): la frase obligatoria → `abrir_spotify, open_youtube, get_time, encargar` en orden y sin LLM; fallo intermedio (el dependiente se bloquea y se resume «Hice 1 de 4… Faltó…»); fallo de un independiente no frena a los demás; permiso denegado no ejecuta nada ni continúa; cancelación entre pasos (estados hecho, hecho, cancelado, cancelado); corrección que no repite lo hecho; lo no entendido; 6 casos que no arman plan; cada paso pasa por `Permisos.autorizar`. Al probar salieron dos fallos propios, corregidos: un fallo de paso cancelaba a los independientes (`_fallo` global) y «busca perros y gatos» se partía en dos búsquedas. Suite: 1451 pasan.
+
+**Limitaciones:** los dispositivos son dobles (no se abrió Spotify ni YouTube de verdad); la corrección es por texto en el turno siguiente (no se corrige hablando mientras el plan corre); el resolver de pasos son solo los atajos (un pedazo que solo el router entendería se reporta «no entendí»); el resumen de lo hecho confía en el resultado de la herramienta (`observar` de F10 no está conectado a un efecto real).
+
+**Reversión:** `git checkout agent.py core/permisos.py`; borrar `tests/test_plan_agente.py`.
+
+**Siguiente elegible:** R11.
+
+
+## R11 — D/G/H: agenda, avisos y monitores
+
+**Hallazgos (verificados en el código y la base real):** (1) Migración D09: `recordatorios.db` tiene 17 recordatorios, igual que `recordatorios.json` (que sigue intacto); se compararon 155 campos y el orden, sin diferencias (la base añade `literal`/`original` y 17 filas de `cambios`). Sin discrepancia que documentar. (2) D4: seis de las siete situaciones ya existían; el **modo silencio explícito no tenía forma de activarse** (`disponible` solo miraba vídeo/pantalla completa). (3) G18: un incidente que escala de «aviso» a «crítico» con la misma clave (batería 19 % → 9 %) se descartaba por «ya anunciado»: el aviso grave nunca se decía. (4) G14/G15 (servicios de casa) son consultas manuales; la supervisión activa son solo los siete monitores de `crear`, y es opt-in (`monitores_activos`, apagado por defecto).
+
+**Cambios:** `core/silencio.py` (`ModoSilencio`, `fin_dicho`: «por una hora», «30 minutos», «hasta las 5»; termina solo; tope de 12 h; solo en memoria, reiniciar lo apaga). `tools/silencio.py` (`activar_silencio`, `terminar_silencio`, órdenes de frase completa), registrado en `tools/__init__.py` y como reversible en `core/permisos.py`. `tools/recordatorios.iniciar`: la disponibilidad de voz del vigilante y de la cola de trabajos suma «no estar en silencio»; la pantalla sigue a la hora. `tools/registry._MENCION` y `core/comprension.polaridad`: «no me hables/molestes/interrumpas/avises» es una orden, no una negación. `core/centro_avisos._registrar`: un incidente más grave que el ya anunciado (o pendiente) se vuelve a decir. Corpus de herramientas: TE-077/TE-078 (66 herramientas, 78 casos).
+
+**Pruebas:** `tests/test_silencio.py` (5: duración y hora, fin automático y tope, atajos y falsos positivos, silencio retiene voz y no pantalla, las siete situaciones D4 incluida suspensión con un solo aviso agrupado) y `tests/test_arranque_monitores.py` (11: centro armado por `crear` con lecturas simuladas — RAM sostenida/recuperación/rearme, red corta vs. larga, batería aviso→crítico→cargador→rearme, sin batería, voz no disponible y una sola vez al volver, recuperado antes de decirse, recibo fallido hasta agotarse, agenda próxima una vez y sin repetir lo entregado, escalada pendiente). Suite completa: **1467 pasan**.
+
+**Limitaciones:** sin sesión de escritorio real, suspensión real ni batería real (D23 y H05/H06 con equipo: pendiente del usuario); el silencio vive en memoria; `MonitorAgenda` guarda lo dicho en memoria, así que tras reiniciar puede repetir un «En N minutos» (ventana de 15 min; los vencidos los entrega el vigilante, que sí persiste); disco y CPU solo se cubren con sus pruebas unitarias (lectura real en `crear`); el monitor de descargas necesita `monitores_activos` (decisión del usuario).
+
+**Reversión:** `git checkout core/centro_avisos.py core/comprension.py core/permisos.py tools/__init__.py tools/recordatorios.py tools/registry.py benchmarks/corpus/herramientas_ejecucion.json tests/test_corpus_herramientas.py tests/test_evaluar_herramientas.py`; borrar `core/silencio.py`, `tools/silencio.py`, `tests/test_silencio.py`, `tests/test_arranque_monitores.py`.
+
+**Siguiente elegible:** R12.
+
+
+## R12 — Memoria, preferencias, pantalla, sincronización y fallos en las entradas reales
+
+**Hallazgos (búsqueda de usos reales en `agent.py`, `core/`, `tools/`, `ui/`, `remoto/`):** J01–J03 y C13 ya estaban en la ruta real (tablero con `memoria_tipos` y `transcripciones`, probados con servidor de verdad). Sin uso real: `preferencias` (J06), `proveedores` (J07), `llavero` (J09), `captura`/`pantalla` (J14/J15), `sincronizacion` (J18), `fallos` (J19). Además, J02 no se cumplía en la práctica: `memoria_larga.recordar` guardaba todo con procedencia «desconocida» y confianza baja.
+
+**Cambios:** J19: `fallos.registrar_seguro` (nunca lanza; apagable con `fallos_registro`) llamado desde el turno, el bucle principal, el router, la búsqueda de memoria, los tools, el vigilante de recordatorios y los monitores; `fallos.db` y `preferencias.db` ya no se escriben en la raíz durante las pruebas (fixture en `tests/conftest.py`; antes las rutas por defecto se fijaban al definir la función). J09: `agent.avisar_claves_en_config` en `preparar()`. J14/J15: `tools/pantalla.py` (`leer_pantalla`), clave `captura_permitida` (apagada), `Permisos` lo trata como no reversible (pide pantalla cada vez); `comprension.polaridad` ya no toma «qué dice la pantalla» por una cita. J06: `tools/rutinas.py` (`confirmar_rutina`, `rechazar_rutina`, `mis_rutinas`) y `BotGUI._observar_rutina` tras acciones tuyas (no de la cola ni del celular); la propuesta se dice al terminar el turno. J18: `POST /sincronizar` en `remoto/servidor.py` (JSON, hasta 50 operaciones, mismas comprobaciones de Host/Origin/par) y `BotGUI._crear_desde_celular` (pendiente → agenda, encargo → cola, una sola vez, un fallo no rompe la sincronización); clave `sincronizacion_db`. J02: `memoria_larga.recordar` guarda procedencia por origen. J07: guardia en `tests/test_proveedores.py` (ningún camino llega a un servicio remoto de modelos). Corpus de herramientas: TE-077…TE-082 (70 herramientas, 82 casos); el clasificador F01 reconoce las órdenes de silencio y rutinas.
+
+**Pruebas:** `test_fallos_integrados` (3), `test_llavero_integrado` (2), `test_pantalla_integrada` (5), `test_rutinas_integradas` (6, incluida la ruta del agente con origen COLA/REMOTO), `test_sync_agente` (2), `test_remoto` +2 (HTTPS real: reenvío sin duplicar efecto, conflicto, validaciones, 415/403/404), `test_memoria_tipos` +1, `test_proveedores` +1. Suite: **1489 pasan**.
+
+**Limitaciones:** J07 no se migró: hoy no existe ningún proveedor remoto y J08–J13 solo se habilitan a petición; el contrato y su guardia quedan listos. J18: solo la creación tiene efecto en el portátil (cambiar/borrar quedan en la base de sincronización) y `celular.js` aún no usa el endpoint (falta el cliente en la página). J06: las rutinas confirmadas solo se listan; nada actúa por ellas. J14: probado con OCR y captura simulados; la captura real con `grim` y el permiso por pantalla real no se ejercitaron (no se activó `captura_permitida`). Tablero y portal sin verificar en navegador ni en celular real; instalación PWA sin probar.
+
+**Reversión:** `git checkout agent.py core/fallos.py core/preferencias.py core/memoria_larga.py core/config.py core/permisos.py core/comprension.py core/centro_avisos.py tools/decorator.py tools/recordatorios.py tools/__init__.py remoto/servidor.py tests/conftest.py .gitignore`; borrar `tools/pantalla.py`, `tools/rutinas.py` y las pruebas nuevas.
+
+**Siguiente elegible:** R13.
+
+
+## R13 — Aceptación integrada
+
+**Qué se hizo:** `tests/test_aceptacion_integrada.py` (6): un día completo por las entradas reales (`chat_and_respond`, `atender_remoto`, `Vigilante` real con reloj simulado, agenda SQLite en disco, reinicios que olvidan lo «en vuelo»). Cubre agenda + recuerdo tras reinicios sin duplicar, silencio D4, ausencia/regreso, denegación (celular y pantalla), plan, encargo y error de herramienta con registro J19. Se repitió R08 (`test_ruta_efectos`, 35 pruebas) y D4 (`test_silencio`, `test_recuperacion`, `test_agenda_vista`): todo pasa. Revisión con el grafo (`detect_changes`, riesgo 0.83 por tocar `CentroAvisos`, `Vigilante` y el servidor del portal): los «huecos» que marca (`revisar`, `_registrar`, `entregar`) se ejercitan con `test_arranque_monitores` y `test_centro_avisos` por llamada indirecta que el grafo no ve. Una regresión por cada fallo reproducido en R08–R12 (escalada de batería, `ahora`-fijo de `fallos`/`preferencias`, «qué dice la pantalla» como cita, «no me hables» como negación, procedencia desconocida) ya está en su prueba.
+
+**Requiere aún hardware o el usuario:** voz real y parlantes (R03–R05, R09, R10), conversación real con un encargo (R07), suspensión/batería/sesión de escritorio real y H05/H06 con reproductor real (R11/D23), navegador y celular reales para tablero y portal (R12), activar `monitores_activos` y `captura_permitida` (decisión suya).
+
+**Limitaciones:** el reloj del escenario sigue al real al crear recordatorios por voz (los tools usan `datetime.now()`); `atender_remoto` se probó con permisos dobles.
+
+**Reversión:** borrar `tests/test_aceptacion_integrada.py`.
+
+**Siguiente elegible:** R14.
+
+
+## R14 — Audio: estado y bloqueo
+
+**Verificado hoy:** `config/pipewire/bmo-echo-cancel.conf` y `~/.config/pipewire/pipewire.conf.d/bmo-echo-cancel.conf` son idénticos (`monitor.mode = false`, nombre `bmo_ec_source` intacto); `pactl` ve `bmo_ec_source` y el monitor del sink. `test_bus`, `test_flujos_audio` y `test_recuperacion_audio`: 26 pasan (A10 propietarios y A11 recuperación con `stream_factory`, sin hilos duplicados).
+
+**Bloqueado (necesita al usuario):** (1) probar rutas de salida controladas con monitor requiere cambiar PipeWire; no se toca sin autorización y con el retorno ya documentado (copiar el `.conf` anterior y reiniciar `pipewire` y `pipewire-pulse`). Línea a probar primero: abrir la salida del agente por `default` o por nombre en vez de `pulse`, sin tocar PipeWire. (2) A11 con un dispositivo físico desenchufado. (3) A12: 60 min de reproducción con Spotify, YouTube, juegos y auriculares y evaluación del oyente.
+
+**Reversión:** nada cambió en esta fila.
+
+**Siguiente elegible:** R15 (R16 y R17 dependen de R14).
+
+
+## R15 — Auditoría del corpus de 50 y de 200
+
+**Cambios:** `benchmarks/auditar_corpus.py`: `--perfil 50|200` (por omisión 50, igual que antes); con 200 los tipos esperados y los textos salen de `orion.tsv` y `frases.txt` solo avisa de que cubre las primeras 50; `manifiesto` (cada WAV con registro y huella PCM igual a la de `particiones.json`, sin huellas repetidas); `espontaneo` (tomas, WAV, formato, utilizables ≥3 palabras, descartadas, sin copiar frases); aviso si la reserva repite referencias del plan. Ningún audio se publica: los WAV y `espontaneo/` siguen ignorados por git.
+
+**Resultado real (`--perfil 200`): OK.** 200 WAV legibles de 16 kHz mono int16 (594 s), 0 duplicados de audio, plan 200/200 con audio, 33 espontáneas = 30 utilizables y 3 descartadas (las ya excluidas en C04), reserva de 25 casos de texto intacta. Con `--perfil 50` sigue marcando las 150 tomas nuevas como discrepancia, a propósito.
+
+**Hallazgo corregido:** `particiones.json` solo tenía las 50 primeras tomas. `particionar_corpus --escribir` lo completó: 50 entrenamiento + 150 validación (las nuevas son una sola sesión, así que no se reparten). Coincide con la referencia de validación de 150 tomas de la guía. La evaluación independiente sigue vacía hasta una sesión nueva.
+
+**Hallazgo abierto:** `orion_reserva.tsv` R09 «no apagues el computador» es el caso 200 del plan, ya grabado. Para usar la reserva como evaluación independiente hay que cambiarla o descartar R09; no se modificó.
+
+**Pruebas:** `tests/test_auditar_corpus.py` +5. Suite: 1499 pasan y 1 fallo intermitente de `test_remoto::test_texto_ida_y_vuelta_por_https` solo con la suite completa cargada (aislado, 3 de 3 pasan); a vigilar.
+
+**Pendiente C03/C04:** C03 dependía de A12 (bloqueada en R14) aunque las tomas ya existen; C04 quedó en 30 utilizables.
+
+**Reversión:** `git checkout benchmarks/auditar_corpus.py benchmarks/corpus/particiones.json tests/test_auditar_corpus.py`.
+
+**Siguiente elegible:** R16 depende de R14 (bloqueada) → siguiente sin bloqueo: R19.
+
+
+## R19.a — Viabilidad de Gemma 4 E2B/E4B (solo investigación)
+
+**Alcance:** 2026-12-17. No se descargó nada, no se tocó código ni configuración ni ningún modelo del perfil. R19.b y R19.c siguen pendientes (R19.b necesita tu autorización de descarga; la guía además ata R19 completo a R07).
+
+**Fuentes verificadas (Hugging Face, oficial `google/`, no gated, 2026-12-17):**
+
+| | E2B IT QAT Q4_0 | E4B IT QAT Q4_0 |
+|---|---|---|
+| Repositorio | `google/gemma-4-E2B-it-qat-q4_0-gguf` | `google/gemma-4-E4B-it-qat-q4_0-gguf` |
+| Revisión | `675cff42a74c774d6cb76f76d8eacb49b48c9b93` | `4b4a2c1d584be7264f87aac328a1bc739ce81b6c` |
+| Pesos | `gemma-4-E2B_q4_0-it.gguf` 3,35 GB | `gemma-4-E4B_q4_0-it.gguf` 5,15 GB |
+| Proyector (audio+imagen) | `gemma-4-E2B-it-mmproj.gguf` 987 MB | `gemma-4-E4B-it-mmproj.gguf` 992 MB |
+| Licencia | Apache 2.0 (la ficha enlaza `ai.google.dev/gemma/docs/gemma_4_license`) | igual |
+| Parámetros | 2,3 B efectivos (5,1 B con embeddings por capa) | 4,5 B efectivos (8 B con embeddings) |
+| Capas / contexto / vocab. | 35 / 128 K / 262 K | 42 / 128 K / 262 K |
+| Modalidades | texto, imagen, audio (codificador de audio ~300 M) | igual |
+
+Lo que NO se pudo verificar: SHA-256 (la página no lo muestra; se comparará al descargar, como en E09) y la licencia es la que declara la ficha; conviene leer el texto de `gemma_4_license` antes de usarlo, porque la etiqueta Apache 2.0 y un enlace a una licencia propia de Google conviven en la misma ficha.
+
+**Compatibilidad con el motor local (`llama.cpp` `c1d3746`, leído en el código):** existe `LLM_ARCH_GEMMA4` (`src/models/gemma4.cpp`), con embeddings por capa (`per_layer_tok_embd` se carga `TENSOR_READ_LAZY`, es decir, por mmap: solo se vuelven residentes las páginas que se consultan); plantilla especializada `peg-gemma4` en `common/chat.cpp` (llamadas a herramientas incluidas); `tools/mtmd` tiene preprocesador de audio `gemma4a`. Es **soporte en el código, no una prueba de carga**: sigue sin comprobarse que este GGUF exacto cargue, que la plantilla produzca el formato esperado ni que las llamadas estructuradas funcionen. Es la comprobación de R19.b.
+
+**Razonamiento:** la ficha lo activa con `<|think|>` al inicio del sistema; sin él, no piensa. Muestreo recomendado `temperature 1.0, top_p 0.95, top_k 64`. El historial no debe llevar el pensamiento. Hay que fijarlo apagado (latencia de voz) y comprobar que `llamacpp.py` no lo active por plantilla.
+
+**Estimación de memoria (NO medida; los tamaños en disco no predicen el consumo):**
+
+| Modelo | Disco | Pesos residentes esperados | + KV y búferes | Lectura |
+|---|---|---|---|---|
+| Bonsai 2B ternario (router/tools) | 0,55 GB | ~0,6 GB | pequeño | ya en uso |
+| Tiny Aya Global 3B Q4_K_M (charla actual) | 2,14 GB | ~2,2 GB | ~0,3 GB | ya en uso |
+| Qwen3.5-4B Q4_K_M (trabajador/referencia) | 2,74 GB | ~2,8 GB | ~0,3 GB | ya en uso |
+| **Gemma 4 E2B Q4_0** (sin proyector) | 3,35 GB | 1,5–3,4 GB según cuánto de los embeddings por capa se toque | ~0,1–0,3 GB (ventana de 512 en la mayoría de capas) | cabe; ~+1,2 GB sobre Tiny Aya en el peor caso |
+| **Gemma 4 E4B Q4_0** (sin proyector) | 5,15 GB | 2,8–5,2 GB | ~0,2–0,4 GB | solo reemplazando a la charla y sin trabajador simultáneo |
+
+Con RAM habitual de 6 GB y máximo de 8 GB: E2B solo cabe como **sustituto** de la charla (no como cuarto modelo residente). E4B en el peor caso consume por sí solo la mitad del presupuesto habitual y hace casi imposible convivir con STT + TTS + router + trabajador (E27 ya mostró que la CPU, no la RAM, es el cuello: charla 1,8→10,7 s en uso conjunto); su velocidad de decodificación en la i5-12500H sería menor que la de E2B. Por eso E4B es candidato condicional: solo si E2B muestra una mejora medible.
+Los proyectores (~1 GB) quedan fuera de R19.b: añaden RAM y solo importan para R19.c.
+
+**Modelos grandes de la familia (documentados contra §1, sin descargar):** pesos completos aunque sea MoE. 12B unificado (11,95 B): ~6,7 GB a ~4,5 bit/peso solo de pesos (estimación por parámetros, no artefacto verificado) → supera el habitual de 6 GB con todo lo demás cargado; descartado para el perfil continuo. 26B A4B (25,2 B totales, 3,8 B activos): ~14 GB de pesos → fuera de §1 incluso en el máximo de 12 GB. 31B denso (30,7 B): ~17 GB → fuera. No se probarán salvo decisión nueva del usuario.
+
+**Espacio:** `/home` 23 GB libres (90 % usado). E2B texto: 3,35 GB; E2B + proyector: 4,34 GB; E4B texto: 5,15 GB; E4B + proyector: 6,14 GB. Ambos con proyectores: 10,5 GB.
+
+**Propuesta de descarga (E2, a autorizar; una sola tanda):**
+1. `gemma-4-E2B_q4_0-it.gguf` (3,35 GB) en `models/llm/` — recomendada.
+2. `gemma-4-E4B_q4_0-it.gguf` (5,15 GB) — **opcional y no recomendada ahora**; solo tras ver el resultado de E2B.
+3. Los proyectores no se piden hasta R19.c.
+
+**Criterio de reemplazo:** ningún modelo se reemplaza sin mejora medible (§7). Gemma 4 solo compite por la charla (y, si procede, resumen/trabajador); el router sigue en Bonsai/`router_bmo`. La puntuación publicada no cuenta.
+
+**Reversión:** esta unidad solo añade texto. `git checkout docs/orion/PROGRESO.md docs/orion/TAREAS.md`.
+
+**Siguiente elegible:** R19.b queda **bloqueada por tu autorización de descarga** (y por R07, que ya está medida). Siguiente sin bloqueo: R20 (parte de generar datos, depende de R16 → R14 bloqueada) y R21 (depende de R12, hecha).
+
+**Descarga autorizada (2026-12-17):** el usuario autorizó solo `gemma-4-E2B_q4_0-it.gguf` (3 349 516 256 bytes, SHA-256 publicado `fa401b55…c6634`, revisión `675cff42…`). La red va a ~50–350 KB/s: `curl` se cortó (error 56) tras 229 MB y se relanzó con `hf download … --local-dir models/llm` (reanudable; deja `models/llm/.cache/huggingface/download/*.incomplete` hasta terminar). Hasta que termine y el SHA-256 coincida, R19.b no puede empezar. Si hay que cancelar: `pkill -f "hf download"` y borrar `models/llm/.cache`.
+
+
+## R21 — DeepSeek (J08, J10–J13) con transporte simulado
+
+**Alcance:** 2026-12-17. DeepSeek opcional, apagado por defecto. Solo transporte simulado: **no se hizo ninguna llamada real, no hay clave guardada** (una prueba real exige tu petición expresa).
+
+**Cambios:** `core/deepseek.py` (nuevo), `_turno_deepseek`/`_consultar_deepseek` en `agent.py` (después de `pregunta`, antes de `agenda`), claves `deepseek_*` en `DEFAULT_CONFIG`, `deepseek_uso.json*` en `.gitignore`, guardia de `tests/test_proveedores.py` ajustado (DeepSeek solo puede vivir en `core/deepseek.py`).
+- **J08:** `DeepSeek(Proveedor)` remoto (`local=False`) sobre el contrato de J07. API oficial verificada: `POST https://api.deepseek.com/chat/completions`, `Authorization: Bearer`, modelos `deepseek-flash`/`deepseek-v4-pro`, `thinking: disabled`, `usage.total_tokens`. Cuerpo mínimo: un solo mensaje de usuario, sin sistema, historial, audio ni herramientas. Errores traducidos (HTTP, tiempo agotado, caída, respuesta malformada o vacía, sin clave) sin la clave ni el texto. La clave se lee del llavero en cada envío y no se guarda en el objeto.
+- **J10:** solo «consulta esto con DeepSeek, …» **al principio** del turno (también «consúltale/pregúntale a DeepSeek»). Cita, negativa («no consultes…»), mención en medio y un turno posterior van al camino local. Sin pregunta: pide la pregunta; apagado: «no envié nada».
+- **J11:** vista previa hablada con lo que saldría; correos, claves, URL, rutas personales, IP y números largos se omiten por defecto («envíalo completo» los incluye; «no/cancela» o callar no envía). El cuerpo transmitido debe ser byte a byte el aprobado (SHA-256); si no, `CuerpoDistinto` y no se gasta cupo. La aprobación caduca (`pregunta_ventana_s + 10`).
+- **J12:** `Presupuesto` en `deepseek_uso.json` (solo contadores): 10 consultas y 20 000 tokens por día, 1 500 por consulta; se comprueba antes de pedir permiso y otra vez al enviar, el cupo se reserva antes (un envío fallido también cuenta) y los tokens reales se suman después. Sobrevive a reinicios, se renueva al día siguiente y un archivo corrupto se reinicia.
+- **J13:** con `socket.connect` y el llavero prohibidos, crear el servicio, detectar frases y atender turnos normales no tocan red ni llavero; activado sin clave falla sin red.
+
+**Hallazgos corregidos al probar:** `Registro.invocar` convierte todo fallo en `SinProveedor` y perdía el motivo, así que el registro solo hace de puerta de permiso y se invoca al proveedor directo; una IP se contaba también como «número largo» (ahora cada fragmento cuenta una vez).
+
+**Límites:** nunca se probó contra el servicio real; el texto de la licencia/condiciones de DeepSeek y su política de datos no se revisaron (hacerlo antes del primer uso real); la estimación de tokens es una cota sin tokenizador; la respuesta de DeepSeek se dice en voz alta y entra a la memoria de sesión como cualquier turno.
+
+**Pruebas:** `tests/test_deepseek.py` (48) y `tests/test_deepseek_agente.py` (9, por `chat_and_respond`). Suite: 1557 pasan.
+
+**Reversión:** quitar `core/deepseek.py`, las dos pruebas, `_turno_deepseek`/`_consultar_deepseek` y su línea en `chat_and_respond`, las claves `deepseek_*` de `core/config.py`, y restaurar `tests/test_proveedores.py`.
+
+**Siguiente elegible:** J04/J05 (FTS5 contra embeddings) necesitan un modelo de embeddings local que no está descargado; J16 depende de J15 y de pantallas autorizadas; H14 es opcional. Siguiente sin bloqueo: R20 (generación de datos, depende de R16/R14) o la descarga de E2B para R19.b.
+
+
+## R21 — J04/J05: FTS5 contra embeddings
+
+**Alcance:** 2026-12-17. Banco reproducible y medición con lo que ya hay en `models/llm/`; **no se descargó nada**.
+
+**Cambios:** `benchmarks/corpus_recuperacion.py` (60 recuerdos y 60 consultas ficticias, 30 literales y 30 paráfrasis), `benchmarks/benchmark_recuperacion.py` (FTS5 real de `core/memoria_larga` contra `llama-embedding` con media de estados), `benchmarks/results/recuperacion.{md,json}`, `tests/test_benchmark_recuperacion.py` (4). Sin cambios en el agente.
+
+**Resultado** ([tabla](../../benchmarks/results/recuperacion.md)): FTS5 acierta 30/30 literales y 1/30 paráfrasis en 0,3 ms. Tiny Aya, Qwen3.5-2B y LFM3-1.7B como embeddings aciertan 0–10/30 en paráfrasis y 10–20/30 en literales, a 1–5 s por consulta. Una búsqueda híbrida (FTS5 y, solo si no hay coincidencia, embeddings) mantendría los 30/30 literales y ganaría como mucho ~10/30 paráfrasis a un coste de segundos y de cargar un modelo de 2–3 GB: no compensa.
+
+**Decisión J05:** no se activa ningún índice alternativo (criterio: mejora reproducible). `memoria_larga.buscar` sigue en FTS5. La simulación de «índice ausente → búsqueda local» no aplica mientras no exista el índice alternativo.
+
+**Límites:** el candidato que sí importa (un modelo de embeddings «especializado») no se midió. RAM: la columna del script no es fiable y no se usó. La medición corrió con una descarga de red activa (CPU compartida).
+
+**Candidatos para pedir autorización (no descargados; tamaños según Hugging Face, sin SHA verificado):**
+1. `multilingual-e5-small` GGUF (MIT; ~0,1–0,2 GB; repositorios de terceros, no el oficial de `intfloat`): el más pequeño.
+2. `ggml-org/bge-m3-Q8_0-GGUF` (MIT; `bge-m3-q8_0.gguf`, unos 0,6 GB): más fuerte en español, 4–5× más grande.
+3. `ggml-org/embeddinggemma-300M-GGUF` (`embeddinggemma-300M-Q8_0.gguf`, ~0,66 GB): sin licencia en la ficha de la API; habría que leer los términos de Gemma.
+Con cualquiera se repite `benchmark_recuperacion.py --modelo <gguf>`; si en paráfrasis llega a ≥ 70 % top3 con ≤ 200 ms por consulta y ≤ 0,7 GB, se diseñaría J05 (índice local con retorno automático a FTS5 si falta).
+
+**Reversión:** borrar los cuatro archivos nuevos y `benchmarks/results/recuperacion.*`; no hay cambios de código del agente.
+
+**Siguiente elegible:** J04 queda a la espera de tu autorización de una de las descargas anteriores (mismo cuello que E2B: la red). Sin bloqueo: nada de R21 salvo H14 (opcional, exige decisión tuya). Siguientes filas: R20 depende de R16→R14 (bloqueada) y R22 es la entrega.
+
+## H14 — Panel manual de Spotify (17 dic 2026)
+
+Implementado en `panel_spotify/` (`api.py`, `__main__.py`), aislado de la voz: no importa `core`, `tools`, `llm`, `audio`, `agent` ni `remoto`, y nadie lo importa (lo comprueba `tests/test_panel_spotify.py`). Flujo oficial **Authorization Code con PKCE** (verificado hoy en la documentación: sin secreto de cliente, `S256`, redirección de bucle local `http://127.0.0.1:8765/callback`), permisos mínimos `user-read-playback-state` y `user-modify-playback-state`, listado de dispositivos y `PUT /v1/me/player` con `device_ids` y `play` (solo se admite un dispositivo; solo Premium). El token se guarda en `~/.config/orion-spotify/token.json` con permisos 0600, fuera del repositorio; el servidor escucha solo en 127.0.0.1 y escapa el HTML. Errores 401, 403 y 5xx dan mensaje claro; 401 borra la sesión. **13 pruebas con transporte simulado, suite completa en verde; no se hizo ninguna llamada real ni se leyó ninguna credencial.**
+
+**Lo que te toca (no lo hago yo):** 1) crear tu Client ID en Spotify for Developers (nivel Personal) con la redirección `http://127.0.0.1:8765/callback`; 2) guardarlo en `~/.config/orion-spotify/client_id` o en la variable `SPOTIFY_CLIENT_ID`; 3) bloquear el acceso del agente a `~/.config/orion-spotify/` con una regla de denegación de lectura en los permisos de Claude Code (es un ajuste de seguridad tuyo); 4) lanzar `./venv/bin/python -m panel_spotify` y probar a mano. Estado real: **implementada y verificada, no validada** hasta esa prueba.
+
+**R21 · J04 — multilingual-e5-small (17 dic 2026):** descargado y verificado (`models/embeddings/multilingual-e5-small-q8_0.gguf`, SHA-256 coincide con el de Hugging Face), pero **no carga** con el `llama.cpp` del proyecto: «bert model needs to define token type count» (conversión de un tercero, `cstr`, con metadatos incompletos). Descartado como candidato salvo que se reconvierta; no se probó la variante F32 de 476 MB por el mismo origen. `benchmark_recuperacion.py` ahora aplica los prefijos de consulta y documento y el pooling propio del GGUF a los modelos e5, bge-m3 y EmbeddingGemma. Quedan por medir EmbeddingGemma-300M y bge-m3 (ambos de `ggml-org`).
+
+## Auditoría 2 y R21 · J04/J05/J16 (17 dic 2026)
+
+Estado: **implementado y verificado** con pruebas; **no validado** con uso real (requiere tu voz y tu equipo). Suite completa: 1671 pasan. Ninguna llamada real a DeepSeek, ningún dato móvil gastado, ninguna captura de pantalla real.
+
+### Correcciones de la auditoría
+
+- **P0 consentimiento DeepSeek** (`core/deepseek.interpretar`): gramática estricta de la frase completa. Negaciones, cancelaciones, dudas, preguntas, «espera/pero/mejor», correcciones y cualquier palabra desconocida bloquean o no cuentan como respuesta; solo un afirmativo inequívoco autoriza. Además `responder` exige voz verificada y rechaza el origen remoto, y una confirmación vieja no sirve (la pregunta se cierra al tomarla). Pruebas en `tests/test_deepseek.py` y `tests/test_deepseek_agente.py` (por `chat_and_respond`).
+- **P0 sin internet** (`core/red.py`): `internet=False` manda sobre `deepseek_activo=True`. `Servicio.enviar` falla antes de reservar presupuesto; búsquedas (`fuentes`, `paginas`), Google, `abrir_url`, sitios web, YouTube y `abrir_univalle` dicen «Estás en modo sin internet». La TV y la red doméstica siguen permitidas. `tests/test_sin_internet.py` (6).
+- **P1 descargas durante el apagado** (`core/descargas.py`, `core/trabajos.py`): el id de una descarga es `ruta#inodo`; al reiniciar, el monitor concilia los eventos `esperando` cuyo parcial ya no existe (solo si la carpeta es legible), detecta archivos reemplazados y no declara «cancelada» una carpeta ilegible. `tests/test_descargas_reinicio.py` (7, archivos y cola SQLite reales).
+- **P1 puerto de Spotify**: el panel usa 8766 y se niega a arrancar en 8765 (el tablero). `docs/orion-uso.md` trae la redirección nueva `http://127.0.0.1:8766/callback`; si ya creaste el Client ID con 8765, **añade 8766 en Spotify for Developers**. Prueba con ambos servidores a la vez.
+
+### R19.d — gestor de descargas
+`core/descargador.py` + `tests/test_descargador.py` (17, servidor HTTP local y archivos sintéticos). `aria2c` no está instalado; se resolvió en Python. `scripts/cola_descargas_r21.py` quedó reescrito sobre él (`--permitir-medida`, `--presupuesto-mb`, `--prioridad`, pausa con `touch logs/descargas.pausa`) pero **no se lanzó**: la instancia original (pid 611004) sigue bajando Gemma 4 E2B (~77 %, lenta) y no tiene `flock`. Cuando termine, la cola nueva puede encargarse del proyector y de Nemotron.
+
+### J04/J05 — memoria semántica
+Medición: [recuperacion_j05.md](../../benchmarks/results/recuperacion_j05.md) (98 memorias, 102 consultas, reproducible en 2 corridas).
+
+| | FTS5 | EmbeddingGemma 300M Q8 | BGE-M3 |
+|---|---|---|---|
+| Literal top1 | 27/30 | 26/30 | similar |
+| Paráfrasis top1 | 1/30 | 23/30 (top3 29) | similar |
+| Colombiano top1 | 0/10 | 6/10 (top3 9) | similar |
+| Negaciones | 3/16 | 14/16 | similar |
+| Latencia caliente | 0,3 ms | ~60 ms | más lenta |
+| RAM | — | ~115 MiB | ~200 MiB |
+
+La híbrida RRF **empeora** la paráfrasis (8–12/30) y no se adopta. Los contradictorios no se resuelven por ranking (hace falta la fecha en el prompt). Multilingual E5 Small sigue sin cargar (falta `token_type_count` en el GGUF); no se volvió a descargar.
+**J05 integrada** (`core/memoria_semantica.py`, claves `memoria_semantica*` en `config.py`): vectores en la misma base con borrado por trigger, reindexado por huella del modelo, filtros de visibilidad/privacidad, servidor perezoso que se apaga por inactividad y **retorno automático a FTS5** si falta el modelo, falla o no hay vectores. 10 pruebas (incluida una con el modelo real). Falta validarla con el agente vivo. Reversión: `"memoria_semantica": false`.
+
+### J16 — visión
+[vision.md](../../benchmarks/results/vision.md), imágenes sintéticas: OCR 7/10 en 0,84 s; LFM3-VL-2B 9/10 sin razonamiento (10/10 con él), ~4,6 s por CPU, 552 MiB. **No integrada**: se mantiene el orden accesibilidad → OCR → VLM solo si el OCR no da texto útil o la pregunta es visual. Hace falta tu petición expresa para tocar tu pantalla.
+
+### Pendiente / te toca
+- R19.b (Gemma 4 E2B contra Tiny Aya, Qwen3.5-2B/4B, LFM3-1.7B y la hoja a ciegas) en cuanto aparezca «completo y verificado»; no se cambia el modelo sin mejora demostrada. No se descargó E4B ni nada más.
+- R14 sigue bloqueada (PipeWire y pruebas físicas); R16–R18, R20 y R22 siguen por orden de dependencias.
+- Probar tú: confirmar/negar DeepSeek por voz, modo sin internet, memoria semántica con frases tuyas, panel de Spotify en 8766.

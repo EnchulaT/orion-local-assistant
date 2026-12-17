@@ -1,15 +1,12 @@
- # Orión 2.0 · Guía de implementación paso a paso
+# Orión 2.0 · Estabilización, integración y entrega
 
-**Entrada para el agente** — Trabaja desde la raíz de `be-more-agent-personal`. Empieza por la preparación y ejecuta una tarea cada vez. Si retomas una sesión, consulta primero el último relevo en `docs/orion/PROGRESO.md`. La primera tarea técnica es **A01**.
+**Esta guía define el orden de trabajo.** Consulta el [registro de estado](docs/orion/TAREAS.md) para elegir la primera fila R elegible y el [historial de evidencia](docs/orion/PROGRESO.md) para comprobar lo medido. En la primera sesión empieza por **R01**. En las siguientes retoma la fila en curso. Conserva los avances existentes y los criterios de aceptación de A–J. Los informes históricos, los planes de BMO y los ejemplos de esta guía no son listas de trabajo activas.
 
-Esta guía contiene las 175 tareas. La [referencia aprobada](#referencia-aprobada) al final reproduce el plan completo, incluidas las políticas, las metas y las condiciones de aceptación. Las dependencias y los métodos de prueba de la primera parte son recomendaciones operativas. Si difieren, prevalecen el plan aprobado y las instrucciones vigentes del usuario. Verifica rutas y símbolos en la copia actual. Ninguna fila certifica trabajo realizado.
+## Cómo retomar
 
-## Preparación de la primera sesión
-
-1. Lee `AGENTS.md`, `CLAUDE.md` y las instrucciones aplicables al directorio. Ejecuta los comandos de abajo por separado. Guarda el estado inicial del árbol, incluidos archivos nuevos y eliminaciones locales. No restaures archivos borrados por tu cuenta ni uses limpieza o reversión global.
-2. Revisa `docs/orion-progreso.md`, `docs/orion-uso.md` y los documentos de seguimiento existentes. Contrasta afirmaciones anteriores con código y pruebas actuales. Conserva los documentos previos.
-3. Crea solo los documentos de seguimiento que falten. En `docs/orion/PLAN.md` registra restricciones, arquitectura observada, decisiones reversibles y puertas de fase. En `docs/orion/TAREAS.md` crea una ficha por ID según §2 con objetivo y aceptación de la referencia, dependencias y pasos de esta guía. En `docs/orion/PROGRESO.md` registra línea base y relevos. Si existen, completa entradas faltantes sin reiniciar estados. El ejemplo A03 de §2 ilustra el formato y no añade otra tarea.
-4. Obtén la línea base de pruebas. Si falta el entorno, revisa las instrucciones locales y registra el bloqueo. Evita ejecutar instaladores o descargadores como parte del diagnóstico. Distingue fallos previos, pruebas omitidas y regresiones.
+1. Lee `AGENTS.md`, `CLAUDE.md` y las instrucciones aplicables. Desde la raíz registra revisión y árbol inicial. Separa cambios ajenos y archivos locales. No restaures ni limpies el árbol.
+2. Lee la fila R, sus fichas A–J, el procedimiento por ID y la política de fase pertinente. Comprueba los prerrequisitos en el código y las pruebas. Los hallazgos de la auditoría estática de `c1e676f` son hipótesis que debes reproducir. Si el defecto ya está resuelto, demuestra la cobertura y evita reimplementar.
+3. Obtén una línea base al iniciar la fase y al cambiar de entorno o revisión. Registra fallos previos y restricciones del entorno. No ejecutes instaladores, servicios ni benchmarks como diagnóstico automático. Algunos scripts de medición arrancan incluso con `--help`.
 
 ```bash
 git rev-parse --show-toplevel
@@ -18,15 +15,61 @@ git rev-parse HEAD
 ./venv/bin/python -m pytest tests -q
 ```
 
-## Cómo elegir la tarea
+4. Trabaja una unidad por vez siguiendo el [ciclo por tarea](#ciclo-por-tarea). Si la fila contiene varias entregas, registra subtareas como R02.a y R02.b en su celda de avance. Continúa hasta cerrar el alcance autorizado o agotar las tareas elegibles. Ante un bloqueo indica el requisito exacto y sigue con otra fila independiente. Una dependencia de integración requiere la ruta conectada y probada. Las pruebas físicas se exigen para los cierres que las especifican.
+5. Al terminar cada unidad actualiza el registro y añade al final del historial el resultado, la reversión y el siguiente paso. Revisa el último relevo contra el árbol real antes de obedecerlo. Evita crear planes, copias de estado o relevos paralelos.
 
-Sigue el orden de §13. Cada flecha indica prioridad. Dentro del bloque, toma el primer ID pendiente con requisitos satisfechos. Para limitar contexto, busca la fila por ID en ambas partes y lee la política y la puerta de su fase.
+## Hoja de ruta
 
-1. A01–A12 → B01–B09 → D01–D07 → B10–B14.
-2. C01–C11 → E01–E10 → C12–C17 → D08–D23.
-3. E11–E28 → F01–F14 → G01–G18 → H01–H13 → I01–I15 → J01–J21.
+La columna «Requiere» de R determina el orden de las correcciones. Un guion permite empezar de forma independiente. Las dependencias A–J describen la construcción original. Para módulos existentes verifica el contrato que necesitas sin esperar a que se recertifique toda la fase. Por ejemplo, inicia R01 con los datos sintéticos de J19 y R02 con la recuperación existente de G06. Revalida sus conexiones en R13. Para desarrollo pendiente respeta las dependencias originales y las puertas obligatorias. La auditoría encontró 123 de 176 fichas declaradas hechas, cuatro en progreso y 49 pendientes. Es una fotografía previa a la reclasificación, no una medida de funcionalidad. H14 es una ampliación opcional de las 175 tareas originales.
 
-En «Requiere», `-` indica que no se propone un ID previo. Los rangos incluyen ambos extremos. Respeta además estas condiciones transversales.
+### 1. Seguridad, encargos y agenda
+
+| ID | Requiere | Trabajo y prueba de salida |
+|---|---|---|
+| R01 | — | **P0 · J20/J21.** Lee `core/aislamiento.py`, `core/_aislado_hijo.py`, `core/revision_codigo.py` y sus pruebas. Demuestra con una herramienta sintética inocua si el módulo se importa antes de aplicar las restricciones. Limita desde el inicio mediante el sistema operativo los archivos visibles, escritura, red, procesos, memoria y tiempo. Si falta aislamiento efectivo, rechaza la ejecución. Verifica importación y llamada, error, salida excesiva, limpieza y uso legítimo. J21 debe impedir incorporar cambios sin aislamiento válido, pruebas y aprobación explícita de la versión revisada. |
+| R02 | — | **P0 · G07/G16.** En `core/trabajos.py` inserta el encargo condicionado directamente en espera en una transacción. Prueba dos hilos sincronizados, clave repetida y reinicio. Luego conecta `MonitorDescargas.eventos` a la cola desde el servicio real. Asocia descarga e ID, distingue éxito, cancelación y estancamiento. Si el monitor está apagado o el destino es ambiguo, explica o pregunta antes de prometer. Prueba desde `tools/encargar.py` con dos descargas temporales simultáneas, sin llamar manualmente a `notificar` desde la prueba. Solo el encargo correcto se libera una vez. |
+| R03 | R02 | **G02/G03.** Expón consulta y cancelación desde agente y tablero. Resuelve ID o «último» sin adivinar. Incluye pendientes, en espera y en curso. Distingue detener de descartar el resultado. Verifica permisos, doble cancelación, carrera con finalización, evento tardío y reinicio sin reactivación ni anuncio de éxito. |
+| R04 | — | **G05/G06/G08/G18.** Reutiliza el recibo de voz de D12 en cola y centro de avisos. Persiste resultado y entrega pendiente atómicamente. Pasa a enviando y confirma solo tras reproducción completa. Ante interrupción, caída o fallo conserva el resultado, limita reintentos y distingue entrega incierta. Prueba reinicio en cada transición, recibos tardíos, grupos, vídeo y recuperación de incidentes. No anuncies éxito con resultado vacío o incompleto. |
+| R05 | — | **D03/D12–D16/D21/D23.** En `tools/recordatorios.py` conserva el evento de regreso hasta poder comunicarlo, incluso tras reinicio. Simula ausencia → regreso durante vídeo → pausa sin segunda ausencia. Repite con conversación, silencio, aplicación y fallo TTS. Separa pantalla, voz y finalización. Impide que un recibo antiguo pise una edición, aplazamiento o nueva ocurrencia. Verifica que «ya lo hice» se refiera a un aviso efectivamente comunicado y respete permisos y ambigüedad. |
+| R06 | — | **D07/D17/D18.** En `core/trabajos.py` reconcilia `actual.repetir` con el campo estructurado `repite` de `core/recordatorios.py`. Define su representación en el esquema y prueba el procesador real con modelo simulado. Protege hora, negaciones, números y series diaria, semanal y mensual, incluido fin de mes. Comprueba que dos revisiones concurrentes no dupliquen la siguiente ocurrencia. |
+| R07 | — | **G04/E27.** Mide primero un encargo ya iniciado cuando entra voz. Coordina STT, TTS, conversación y trabajador con pausa cooperativa o liberación segura y reanudación sin duplicar efectos. Incluye otros trabajos que carguen modelos. Comprueba turnos largos, fin de conversación, cancelación y ausencia de inanición. Compara p50, p95, pérdidas y RAM con E27 bajo igual carga. Diferir trabajos nuevos durante 45 s solo cubre parte del caso. |
+| R08 | — | **F05/F07/G y privacidad.** Traza atajos, router, LLM, planes, teléfono, tablero y cola hasta el efecto. Centraliza validación de esquema, alcance, origen y permiso. Prueba citas, negaciones, voz ajena, autorización caducada, argumentos cambiados, modo sin internet y consultas locales con red interceptada. Exige cero efectos sensibles sin permiso y cero salidas accidentales. Repite tras R09–R12. |
+
+### 2. Conectar y verificar el agente
+
+| ID | Requiere | Trabajo y prueba de salida |
+|---|---|---|
+| R09 | R08 | **F01–F07/F14.** Integra clasificación, última intención, referencias, autocorrección, polaridad, preferencia local, validación y aclaración en la ruta real de `agent.py`. Conserva atajos seguros y contexto de agenda. Prueba «¿y mañana?», «el segundo», correcciones, negaciones por cláusula y los negativos de E05 desde la entrada del turno. Mide llamadas indebidas y aciertos positivos. |
+| R10 | R09, R03 | **F08–F11.** Conecta `core/planes.py` a la ejecución múltiple con un único control de permisos y verificación de efectos. Ejecuta la frase obligatoria de §8 desde el agente con dobles en los dispositivos. Exige cuatro peticiones y diagnóstico local en cola. Inyecta fallo intermedio, permiso denegado, cancelación y corrección. Informa lo pendiente sin repetir pasos terminados. |
+| R11 | R02–R06 | **D/G/H.** Valida migración y retorno SQLite, historial, recuperación sin duplicados y las siete situaciones D4 con H05/H06. Recorre G09–G18 desde el arranque, distingue consultas manuales de supervisión activa, verifica umbrales, recuperación y ausencia de avisos repetidos. Mantén los monitores opcionales. Prueba en sesión real escritorio, suspensión, batería y D23 cuando haya equipo. Conserva las pruebas ya documentadas de TV y Spotify. |
+| R12 | R08 | **J01–J03/J06/J07/J09/J14/J15/J17–J19 y C13.** Divide por capacidad. Conecta memoria con vigencia, preferencias confirmadas, proveedores locales y llavero sin secretos, captura puntual autorizada y OCR antes de visión, correcciones del tablero, portal y sincronización con conflictos y reenvíos. Conecta fallos depurados a propuestas revisables. Prueba desde cada entrada real, con dobles solo en los límites. Valida navegador, celular y desconexión por separado. |
+| R13 | R01–R12 | **Aceptación integrada.** Ejecuta el recorrido de voz simulado y remoto con agenda, planes, encargos y reinicios, incluyendo errores y denegaciones. Repite R08, comprueba D4 y revisa con el grafo los flujos cambiados y las pruebas faltantes. Conserva una regresión por fallo reproducido. Reporta por separado qué requiere aún hardware. |
+
+### 3. Audio, voz y entrega
+
+| ID | Requiere | Trabajo y prueba de salida |
+|---|---|---|
+| R14 | — | **A09–A12.** Conserva el perfil funcional. El modo monitor rechazó 39/49 dB pero dejó sin voz a PortAudio por `pulse` y se revirtió. Compara rutas de salida controladas con reproducción real, captura, efectos, recuperación tras desconexión, silencio y estado `caido`. Evita bucles y autoactivación. Documenta retorno antes de tocar PipeWire con autorización. Completa A12 y 60 min de reproducción con Spotify, YouTube, juegos y auriculares sin estática, fallos repetitivos ni pérdidas sostenidas. |
+| R15 | — | **C01–C08.** Parametriza `benchmarks/auditar_corpus.py` para las referencias de 50 y 200, con errores reales detectables y estrato espontáneo separado. Verifica manifiestos locales sin publicar audio. Hay 200 tomas principales y 30 espontáneas utilizables documentadas. Preserva la reserva independiente. Conserva idioma español y búsqueda voraz como control. |
+| R16 | R14, R15 | **C09–C17.** Vocabulario opcional, contexto, bloques y cierre, comparación de motores y segunda pasada selectiva antes de valorar entrenamiento. Referencia de validación de 150 tomas con WER 6,40 %, nombres y negaciones 87,5 %, números 97,5 %. Beam 2/4 dio WER 6,53/7,76 % con mayor latencia. Mide términos personalizados, negaciones y falsas sustituciones fuera de lista. Sigue C15–C17 y §5 con reserva intacta. |
+| R17 | R14 | **B01–B14.** Verifica Alt Gr, activación por nombre, Superwhisper, sesión, distancia, voz baja y hablantes no autorizados. Separa calibración y evaluación independiente. Registra horas de exposición y acierto a tres metros según §4. Repite permisos por voz. |
+| R18 | R17, R07, R10 | **I01–I15.** Implementa en orden el controlador Live, interrupciones, contexto y salida. Evalúa tono colombiano y TTS con el usuario en I10/I13. Realiza I15 durante 60 minutos con encargos y fallos controlados. |
+| R19 | R07 | **E09/E11/E16/E28.** Reutiliza la [evaluación a ciegas](docs/orion/CALIFICACION-CHARLA.md). Ningún modelo ganó claramente. Compara naturalidad, contexto, instrucciones, latencia y RAM dentro del agente. E26 bajó de 7,5 a 4,2 tokens/s. En E27 la charla pasó de 1,8 a 10,7 s y el trabajador de 9,5 a 74,7 s. Separa mediciones aisladas de uso conjunto. Aplica §7 y demuestra reversión. Reabre descartes solo con nueva justificación. |
+| R20 | R10, R16 | **F12/F13.** Genera datos del registro definitivo sin contaminar la reserva. Compara FunctionGemma con el router previo en órdenes independientes y negativos, herramientas, argumentos y efectos. Exige ≥95 % de acierto y conserva retorno al anterior. |
+| R21 | R12 | **J04/J05/J08/J10–J13/J16 y H14 opcional.** Sigue dependencias por ID. Evalúa FTS5 antes de embeddings y OCR antes de visión. Prueba DeepSeek mediante transporte simulado, consentimiento de un turno, vista previa, límites y operación sin claves. Uso real solo por petición expresa. H14 requiere decisión independiente, revisión de condiciones vigentes y aislamiento de la voz y credenciales. Registra aparte lo condicional. |
+| R22 | R13–R20 y requisitos aplicables de R21 | **Entrega.** Repite las regresiones con perfil definitivo, verifica puertas A, B, C, D e I15, versiones, permisos y reversión. Ejecuta las ocho horas integradas de §14. Publica cada objetivo con evidencia y límites. Si falta una prueba obligatoria deja abierta la aceptación correspondiente. |
+
+### R19 · Comparación de Gemma 4
+
+La [ficha de Google](https://gemma.ai/models/gemma-4/model-card/) incluye E2B, E4B, 12B, 26B A4B y 31B. El proyecto tiene el servidor local de llama.cpp en la revisión `c1d3746` y código para Gemma 4. Queda por probar la carga, plantilla y ejecución del artefacto exacto. La antigua retirada de Gemma en Ollama no acredita el rendimiento de estos GGUF.
+
+1. **R19.a · Viabilidad.** Puede adelantarse sin R07. Verifica versión, licencias, espacio y memoria disponible. Antes de descargar, presenta los tamaños y pide autorización según E2. Prioriza [E2B IT QAT Q4_0](https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf/tree/main) de 3,35 GB. Considera [E4B IT QAT Q4_0](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/tree/main) de 5,15 GB solo si cabe con el resto de Orión. Los proyectores añaden 987 y 992 MB respectivamente. Los tamaños en disco no predicen el consumo total. Para 12B, 26B A4B y 31B documenta primero su viabilidad dentro de §1, contando los pesos completos incluso en MoE.
+2. **R19.b · Texto primero.** Con autorización, ensaya un modelo por vez en perfil temporal sin proyector. Registra revisión, huella, plantilla nativa, cuantización, razonamiento, contexto, hilos y backend. Comprueba parada, historial y llamadas estructuradas sin ejecutar acciones. Compara con el perfil vigente, Tiny Aya y Qwen3.5-4B si están disponibles, con idénticos turnos, límites y carga. Mide arranque, tiempo hasta primer token y primera voz, p50/p95, RAM conjunta, errores, negativos E05 y calidad a ciegas. Distingue charla, herramientas y trabajador. Descarta o conserva por función según §7 y §14.
+3. **R19.c · Opcional.** E2B y E4B admiten audio e imagen en la familia original. Comprueba por separado el soporte del motor, adaptador y proyector antes de ensayar C14 o J16 con datos autorizados. Mantén Nemotron, TTS y OCR de referencia. Repite bajo carga tras R07 antes de elegir en E28. No sustituyas modelos automáticamente por su puntuación publicada.
+
+## Condiciones transversales
+
+En «Requiere», los rangos incluyen ambos extremos. Las validaciones físicas pendientes no invalidan evidencia técnica ya obtenida. Pide autorización antes de cambiar PipeWire, activar servicios nuevos o usar dispositivos reales. Programa con el usuario las sesiones de audio, voz, batería, escucha y celular. Mantén los datos de voz y transcripciones en local. No incluyas en commits archivos personales, configuraciones de otras IA, `router_bmo/`, `tests/datos/`, corpus privados, registros, modelos ni credenciales. Si se autorizan commits, selecciona archivos explícitos y separa cada unidad. Para herramientas nuevas añade casos al corpus de ejecución y revisa sus pruebas y contadores. No debilites pruebas para cerrar una fila.
 
 - **Audio y voz**. Supera la puerta A antes de calibrar voz. La revisión documental del corpus y la agenda pueden avanzar mientras esperas. Usa solo muestras autorizadas para el corpus. Las pruebas ordinarias recogen contadores y tiempos sin conversaciones permanentes.
 - **Datos y modelos**. Cierra C antes de entrenar interpretación. Si C16 carece de justificación, documenta la decisión y registra en C17 la evaluación independiente de la referencia conservada. No atribuyas resultados a un candidato inexistente. Para E09–E17 sigue E2, comprueba disponibilidad real y agrupa descargas de más de 300 MB para autorización. No hagas descargas grandes ni commits sin permiso. Aplica los mismos controles a experimentos de otras fases.
@@ -50,12 +93,12 @@ git status --short
 ```
 
 6. Para cambios en `tools/` añade `./venv/bin/python check_tools.py`. Para audio o interfaz valida también con `./start_agent.sh` en la sesión real, tras verificar sus efectos y que no haya otra instancia compitiendo. Revisa el cambio con `detect_changes_tool`, `get_review_context_tool` y `get_affected_flows_tool`. Separa cambios propios de los preexistentes y revisa archivos nuevos por separado.
-7. Actualiza ficha y progreso. Declara completada solo con aceptación verificada, suite ejecutada y sin regresiones pendientes. Si falla una prueba previa, identifica la evidencia comparativa. Si hay regresión propia, corrígela o revierte tu cambio de forma localizada. Anota la siguiente tarea elegible.
+7. Actualiza ficha y progreso. Marca como validada solo con aceptación verificada, suite ejecutada y sin regresiones pendientes. Si falla una prueba previa, identifica la evidencia comparativa. Si hay regresión propia, corrígela o revierte tu cambio de forma localizada. Anota la siguiente tarea elegible.
 
 ### Relevo para copiar en PROGRESO.md
 
 ```markdown
-#### Fecha y hora · ID · pendiente / en curso / bloqueada / completada / no aplica
+#### Fecha y hora · ID · estado según TAREAS.md
 - Objetivo y dependencias verificadas —
 - Archivos y cambio respecto al estado inicial —
 - Comandos, entorno, pruebas aprobadas, fallidas y omitidas —
@@ -71,7 +114,7 @@ Las rutas al inicio de cada fase son puntos de partida. Elige solo las pertinent
 
 ### A · Audio estable
 
-Explora `audio/bus.py`, `audio/fast_recorder.py`, `audio/cola_tts.py``, `luego revisa `tests/test_bus.py`, `tests/test_cola_tts.py`.
+Explora `audio/bus.py`, `audio/fast_recorder.py`, `audio/cola_tts.py`, luego revisa `tests/test_bus.py`, `tests/test_cola_tts.py`.
 
 | ID | Requiere | Procedimiento y comprobación |
 |---|---|---|
@@ -90,7 +133,7 @@ Explora `audio/bus.py`, `audio/fast_recorder.py`, `audio/cola_tts.py``, `luego r
 
 ### B · Activación
 
-Explora `cara/control.py`, `agent.py`, `audio/fast_wakeword.py`, `audio/hablante.py`, `tools/charla.py``, `luego revisa `tests/test_control.py`, `tests/test_agent.py`, `tests/test_charla.py`.
+Explora `cara/control.py`, `agent.py`, `audio/fast_wakeword.py`, `audio/hablante.py`, `tools/charla.py`, luego revisa `tests/test_control.py`, `tests/test_agent.py`, `tests/test_charla.py`.
 
 | ID | Requiere | Procedimiento y comprobación |
 |---|---|---|
@@ -111,7 +154,7 @@ Explora `cara/control.py`, `agent.py`, `audio/fast_wakeword.py`, `audio/hablante
 
 ### C · Reconocimiento
 
-Explora `audio/stt_nemotron.py`, `audio/transcripcion.py`, `benchmarks/grabar_corpus.py`, `benchmarks/benchmark_stt_corpus.py``, `luego revisa `tests/test_grabar_corpus.py`, `tests/test_transcripcion.py`.
+Explora `audio/stt_nemotron.py`, `audio/transcripcion.py`, `benchmarks/grabar_corpus.py`, `benchmarks/benchmark_stt_corpus.py`, luego revisa `tests/test_grabar_corpus.py`, `tests/test_transcripcion.py`.
 
 | ID | Requiere | Procedimiento y comprobación |
 |---|---|---|
@@ -135,7 +178,7 @@ Explora `audio/stt_nemotron.py`, `audio/transcripcion.py`, `benchmarks/grabar_co
 
 ### D · Agenda
 
-Explora `core/recordatorios.py`, `tools/recordatorios.py`, `agent.py`, `ui/tablero.py``, `luego revisa `tests/test_recordatorios.py`, `tests/test_agent.py`.
+Explora `core/recordatorios.py`, `tools/recordatorios.py`, `agent.py`, `ui/tablero.py`, luego revisa `tests/test_recordatorios.py`, `tests/test_agent.py`.
 
 | ID | Requiere | Procedimiento y comprobación |
 |---|---|---|
@@ -165,7 +208,7 @@ Explora `core/recordatorios.py`, `tools/recordatorios.py`, `agent.py`, `ui/table
 
 ### E · Laboratorio
 
-Explora `benchmarks/benchmark_models.py`, `benchmarks/benchmark_tools.py`, `benchmarks/benchmark_charla.py`, `llm/llamacpp.py``, `luego revisa `tests/test_benchmarks_orion.py`, `tests/test_llamacpp.py`.
+Explora `benchmarks/benchmark_models.py`, `benchmarks/benchmark_tools.py`, `benchmarks/benchmark_charla.py`, `llm/llamacpp.py`, luego revisa `tests/test_benchmarks_orion.py`, `tests/test_llamacpp.py`.
 
 | ID | Requiere | Procedimiento y comprobación |
 |---|---|---|
@@ -200,7 +243,7 @@ Explora `benchmarks/benchmark_models.py`, `benchmarks/benchmark_tools.py`, `benc
 
 ### F · Comprensión
 
-Explora `llm/router.py`, `llm/router_fg.py`, `llm/contexto.py`, `tools/registry.py`, `core/permisos.py``, `luego revisa `tests/test_router.py`, `tests/test_correcciones_router.py`, `tests/test_permisos_orion.py`.
+Explora `llm/router.py`, `llm/router_fg.py`, `llm/contexto.py`, `tools/registry.py`, `core/permisos.py`, luego revisa `tests/test_router.py`, `tests/test_correcciones_router.py`, `tests/test_permisos_orion.py`.
 
 | ID | Requiere | Procedimiento y comprobación |
 |---|---|---|
@@ -221,7 +264,7 @@ Explora `llm/router.py`, `llm/router_fg.py`, `llm/contexto.py`, `tools/registry.
 
 ### G · Encargos y supervisión
 
-Explora `core/trabajos.py`, `core/trabajador.py`, `core/recursos.py`, `core/servidor_casa.py`, `tools/encargar.py``, `luego revisa `tests/test_trabajos_orion.py`, `tests/test_encargar.py`, `tests/test_servidor_casa.py`.
+Explora `core/trabajos.py`, `core/trabajador.py`, `core/recursos.py`, `core/servidor_casa.py`, `tools/encargar.py`, luego revisa `tests/test_trabajos_orion.py`, `tests/test_encargar.py`, `tests/test_servidor_casa.py`.
 
 | ID | Requiere | Procedimiento y comprobación |
 |---|---|---|
@@ -246,7 +289,7 @@ Explora `core/trabajos.py`, `core/trabajador.py`, `core/recursos.py`, `core/serv
 
 ### H · Equipo y casa
 
-Explora `tools/apps.py`, `tools/multimedia.py`, `tools/mis_tools/control_tv.py`, `tools/system_tools.py``, `luego revisa `tests/test_system_tools.py`, `tests/test_control_tv.py`, `tests/test_youtube_tv.py`.
+Explora `tools/apps.py`, `tools/multimedia.py`, `tools/mis_tools/control_tv.py`, `tools/system_tools.py`, luego revisa `tests/test_system_tools.py`, `tests/test_control_tv.py`, `tests/test_youtube_tv.py`.
 
 | ID | Requiere | Procedimiento y comprobación |
 |---|---|---|
@@ -266,7 +309,7 @@ Explora `tools/apps.py`, `tools/multimedia.py`, `tools/mis_tools/control_tv.py`,
 
 ### I · Live
 
-Explora `agent.py`, `audio/oyente_cola.py`, `audio/barge_in.py`, `audio/cola_tts.py`, `llm/stream_hablado.py`, `ui/orion/``, `luego revisa `tests/test_oyente_cola.py`, `tests/test_barge_in.py`, `tests/test_stream_hablado.py`.
+Explora `agent.py`, `audio/oyente_cola.py`, `audio/barge_in.py`, `audio/cola_tts.py`, `llm/stream_hablado.py`, `ui/orion/`, luego revisa `tests/test_oyente_cola.py`, `tests/test_barge_in.py`, `tests/test_stream_hablado.py`.
 
 | ID | Requiere | Procedimiento y comprobación |
 |---|---|---|
@@ -288,7 +331,7 @@ Explora `agent.py`, `audio/oyente_cola.py`, `audio/barge_in.py`, `audio/cola_tts
 
 ### J · Capacidades avanzadas
 
-Explora `core/memoria_larga.py`, `core/memoria_auto.py`, `llm/client.py`, `remoto/servidor.py`, `ui/tablero.py``, `luego revisa `tests/test_memoria_larga.py`, `tests/test_memoria_auto.py`, `tests/test_remoto.py`.
+Explora `core/memoria_larga.py`, `core/memoria_auto.py`, `llm/client.py`, `remoto/servidor.py`, `ui/tablero.py`, luego revisa `tests/test_memoria_larga.py`, `tests/test_memoria_auto.py`, `tests/test_remoto.py`.
 
 | ID | Requiere | Procedimiento y comprobación |
 |---|---|---|
@@ -324,9 +367,7 @@ Para la aceptación final congela versiones y configuración. Ejecuta la prueba 
 
 ## Referencia aprobada
 
-Fuente íntegra de `approved-plan.md`. Los números de sección de la guía remiten al texto siguiente.
-
-# Orión 2.0 — Plan maestro de implementación modular
+Se conservan los objetivos y criterios técnicos por fase. El método y el orden se actualizaron tras la auditoría del 17 de diciembre de 2026.
 
 ## 1. Objetivo
 
@@ -350,37 +391,7 @@ El proyecto se desarrollará mediante tareas pequeñas, independientes y verific
 
 ## 2. Método de trabajo para agentes pequeños
 
-El primer agente preparará tres documentos de seguimiento.
-
-| Documento | Responsabilidad |
-|---|---|
-| `docs/orion/PLAN.md` | Arquitectura, decisiones y fases |
-| `docs/orion/TAREAS.md` | Tareas numeradas, dependencias y estado |
-| `docs/orion/PROGRESO.md` | Resultados, mediciones y trabajo pendiente |
-
-Cada tarea tendrá este formato.
-
-```markdown
-### A03 — Medir pérdidas de audio
-
-Estado: pendiente
-Depende de: A02
-Objetivo: detectar interrupciones en el flujo de entrada.
-Archivos previstos: audio/bus.py, tests/test_bus.py
-
-Implementación:
-- Contabilizar desbordamientos.
-- Registrar frecuencia y tamaño de bloques.
-- Exponer contadores en el diagnóstico.
-
-Aceptación:
-- Pruebas con dispositivo simulado.
-- Sin cambios en el audio recibido.
-- Sin almacenamiento de conversaciones.
-
-Resultado:
-- Pendiente de completar.
-```
+La guía contiene las políticas y los procedimientos. En `docs/orion/TAREAS.md` actualiza el estado de R y de cada ficha vinculada sin borrar el resultado anterior. En `docs/orion/PROGRESO.md` añade evidencia usando la plantilla de relevo. En tareas grandes registra primero una prueba que reproduzca el problema y luego la integración que la corrige.
 
 ### Protocolo obligatorio para cada agente
 
@@ -798,26 +809,9 @@ DeepSeek permanecerá desactivado por defecto y nunca recibirá automáticamente
 
 ---
 
-## 13. Orden recomendado de ejecución
+## 13. Orden de ejecución
 
-| Bloque | Tareas | Resultado |
-|---|---|---|
-| 1 | A01–A12 | Audio estable |
-| 2 | B01–B09 | Alt Gr y control de sesión |
-| 3 | D01–D07 | Corrección inmediata de recordatorios |
-| 4 | B10–B14 | Reconocimiento del hablante |
-| 5 | C01–C11 | Nemotron personalizado |
-| 6 | E01–E10 | Laboratorio y primeros modelos nuevos |
-| 7 | C12–C17 | Selección final de reconocimiento |
-| 8 | D08–D23 | Agenda completa |
-| 9 | E11–E28 | Configuración óptima de inferencia |
-| 10 | F01–F14 | Comprensión fiable |
-| 11 | G01–G18 | Autonomía y encargos |
-| 12 | H01–H13 | Computador y casa |
-| 13 | I01–I15 | Experiencia Live |
-| 14 | J01–J21 | Capacidades avanzadas |
-
-Cuando una tarea dependa de una grabación del usuario, una descarga pendiente o un dispositivo físico, el agente continuará con la siguiente tarea independiente disponible.
+Sigue la [hoja de ruta](#hoja-de-ruta) y las dependencias de cada ficha. Prioriza corregir los efectos incorrectos y conectar las capacidades ya desarrolladas. Si quedan verificaciones físicas pendientes, avanza en las unidades independientes y deja constancia de cada bloqueo. La secuencia de ID originales sirve para localizar requisitos.
 
 ## 14. Criterios finales de aceptación
 
