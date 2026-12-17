@@ -44,8 +44,17 @@ def _conectar(ruta):
     con = sqlite3.connect(str(ruta), timeout=5)
     con.execute("CREATE TABLE IF NOT EXISTS hechos (id INTEGER PRIMARY KEY, texto TEXT NOT NULL UNIQUE, "
                 "origen TEXT NOT NULL DEFAULT 'pedido', creado REAL NOT NULL)")
+    # J01: tipo, alcance, sesión y caducidad (las bases anteriores se migran con valores neutros: personal, global).
+    columnas = {f[1] for f in con.execute("PRAGMA table_info(hechos)")}
+    migrada = "tipo" not in columnas
+    for nombre, definicion in (("tipo", "TEXT NOT NULL DEFAULT 'personal'"), ("alcance", "TEXT NOT NULL DEFAULT 'global'"),
+                               ("sesion", "TEXT"), ("caduca", "REAL")):
+        if nombre not in columnas:
+            con.execute(f"ALTER TABLE hechos ADD COLUMN {nombre} {definicion}")
     con.execute("CREATE VIRTUAL TABLE IF NOT EXISTS hechos_fts USING fts5(texto, content='hechos', "
                 "content_rowid='id', tokenize='unicode61 remove_diacritics 2')")
+    if migrada:                                   # base anterior: indexar lo que ya había
+        con.execute("INSERT INTO hechos_fts(hechos_fts) VALUES ('rebuild')")
     con.execute("CREATE TRIGGER IF NOT EXISTS hechos_ai AFTER INSERT ON hechos BEGIN "
                 "INSERT INTO hechos_fts(rowid, texto) VALUES (new.id, new.texto); END")
     con.execute("CREATE TRIGGER IF NOT EXISTS hechos_ad AFTER DELETE ON hechos BEGIN "
@@ -117,8 +126,9 @@ def palabras_clave(texto):
     return [p for p in re.findall(r"\w+", _fold(texto)) if len(p) > 2 and p not in _VACIAS]
 
 
-def buscar(texto, n=3, ruta=ARCHIVO):
-    """Los `n` datos que más tienen que ver con `texto` (ranking bm25 de FTS5), o []."""
+def buscar(texto, n=3, ruta=ARCHIVO, *, sesion=None, ahora=None):
+    """Los `n` datos que más tienen que ver con `texto` (ranking bm25 de FTS5), o []. Solo datos vigentes y
+    visibles: los de alcance «sesión» únicamente para su sesión; los caducados no salen (J01)."""
     claves = palabras_clave(texto)
     if not claves or n <= 0 or not Path(ruta).exists():
         return []
@@ -126,7 +136,10 @@ def buscar(texto, n=3, ruta=ARCHIVO):
     with _LOCK, _con(ruta) as con:
         try:
             filas = con.execute("SELECT h.texto FROM hechos_fts JOIN hechos h ON h.id = hechos_fts.rowid "
-                                "WHERE hechos_fts MATCH ? ORDER BY bm25(hechos_fts) LIMIT ?", (consulta, n))
+                                "WHERE hechos_fts MATCH ? AND (h.caduca IS NULL OR h.caduca > ?) "
+                                "AND (h.alcance = 'global' OR h.sesion = ?) AND h.tipo != 'operativa' "
+                                "ORDER BY bm25(hechos_fts) LIMIT ?",
+                                (consulta, ahora if ahora is not None else time.time(), sesion, n))
             return [f[0] for f in filas]
         except sqlite3.OperationalError:
             return []

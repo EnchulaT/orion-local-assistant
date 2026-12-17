@@ -1245,11 +1245,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J01 — Separar memoria conversacional, personal, episódica y operativa.
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Define propietario, caducidad y alcance de cada tipo. Prueba aislamiento entre sesiones.
 - Aceptación — Define propietario, caducidad y alcance de cada tipo. Prueba aislamiento entre sesiones.
-- Resultado — Pendiente.
+- Resultado — Cuatro tipos (conversacional, personal, episódica, operativa) con propietario, caducidad y alcance, aislados entre sesiones ([detalle](PROGRESO.md#j01--separar-tipos-de-memoria))
 
 ### J02 — Añadir procedencia, fecha y vigencia de recuerdos.
 
