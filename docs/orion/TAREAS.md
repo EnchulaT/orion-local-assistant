@@ -1101,11 +1101,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### H11 — Evaluar panel manual independiente para Spotify
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — H10
 - Procedimiento — Revisa política vigente en fuente oficial y registra fecha y alcance. Mantén el panel manual aislado de voz y herramientas.
 - Aceptación — Cumplimiento de la política vigente
-- Resultado — Pendiente.
+- Resultado — Un panel manual personal es compatible con la política vigente (nivel Personal, Premium); queda aislado de la voz y del modelo, y se implementa en H14 ([detalle](PROGRESO.md#h11--evaluar-panel-manual-independiente-para-spotify))
 
 ### H12 — Verificar reproducción en TV y retorno al computador desde Spotify Connect
 
@@ -1122,6 +1122,14 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 - Procedimiento — Prueba controles locales autorizados, verifica aplicación activa y maneja desconexión sin afirmar éxito.
 - Aceptación — Resultados comprobables
 - Resultado — Pausa, reanudar, adelantar, retroceder, atrás e inicio por teclas locales, y «qué app está abierta»; comprobados en la TV real; nunca se afirma éxito que la TV no confirma ([detalle](PROGRESO.md#h13--mejorar-control-local-de-youtube-y-aplicaciones-del-televisor))
+
+### H14 — Panel manual de Spotify con la Web API (credencial aislada del agente)
+
+- Estado — pendiente
+- Dependencias — H11
+- Procedimiento — El usuario (Premium) crea su propio Client ID en Spotify for Developers (nivel Personal) y guarda el token en un archivo que el agente no puede leer (permisos del sistema o bloqueo explícito en las reglas de Claude Code). El panel lo usa el usuario con clics; el agente solo escribe y prueba el código con respuestas simuladas, sin ver credenciales. El panel no comparte módulos, herramientas ni contexto con la voz ni con el LLM y no pasa contenido de Spotify al modelo (Developer Policy III.14).
+- Aceptación — El panel muestra dispositivos y transfiere la reproducción con credenciales que el agente nunca lee; una prueba comprueba que ningún módulo de voz ni de herramientas lo importa.
+- Resultado — Pendiente. Reglas vigentes y alcance en [H11](PROGRESO.md#h11--evaluar-panel-manual-independiente-para-spotify).
 
 ### I01 — Crear controlador de sesión independiente
 

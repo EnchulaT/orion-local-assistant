@@ -25,6 +25,8 @@ Estado a 2026-12-16. Lo que no está aquí lo puede hacer el agente solo. Las ta
 - **H12** — Transferir a la TV y volver al computador desde Spotify Connect; confirmar que se oye en cada sentido.
 - **H11** — Revisión de política de Spotify (la hace el agente) y tu OK para un panel manual aislado.
 - **H13** — Probar control de YouTube y apps del TV (parte en vivo).
+- ✔ **H08–H13** — Hechas con el televisor real (ver PROGRESO).
+- **H14** — Spotify con la Web API (nueva): tú creas el Client ID personal y guardas el token donde el agente no pueda leerlo; el agente programa el panel con respuestas simuladas.
 
 ## 5. Validaciones en vivo con el agente real
 - **D12/D13** — `./start_agent.sh`: oír un aviso de recordatorio, ver la notificación de escritorio; probar tras suspender el equipo.
