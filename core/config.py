@@ -429,7 +429,10 @@ def aplicar_aec(config):
         config["aec_enabled"] = False
         return
     os.environ["PULSE_SOURCE"] = FUENTE_AEC
-    if existe_sumidero_pulse(SUMIDERO_AEC):
+    sumidero_propio = existe_sumidero_pulse(SUMIDERO_AEC)
+    if sumidero_propio:
         os.environ["PULSE_SINK"] = SUMIDERO_AEC
     config["input_device"] = config["input_device"] or "pulse"
-    config["output_device"] = config["output_device"] or "pulse"
+    # R14/A09 (medido 2026-12-17): con `monitor.mode = true` (sin bmo_ec_sink) el plugin «pulse» de ALSA NO abre la
+    # salida (Input/output error); «default» sí y suena por la salida predeterminada, que es la referencia del monitor.
+    config["output_device"] = config["output_device"] or ("pulse" if sumidero_propio else "default")

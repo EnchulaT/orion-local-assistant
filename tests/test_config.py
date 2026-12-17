@@ -56,7 +56,7 @@ def test_aplicar_aec(monkeypatch):
     monkeypatch.delenv("PULSE_SINK", raising=False)
     config = {**DEFAULT_CONFIG, "aec_enabled": True, "input_device": "mi_mic"}
     aplicar_aec(config)
-    assert config["input_device"] == "mi_mic" and config["output_device"] == "pulse"
+    assert config["input_device"] == "mi_mic" and config["output_device"] == "default"   # modo monitor: «pulse» no abre
     import os
     assert os.environ["PULSE_SOURCE"] == "bmo_ec_source"
     # modo monitor: sin bmo_ec_sink no se fuerza la salida (usa la predeterminada)
@@ -68,7 +68,8 @@ def test_aplicar_aec_con_sumidero_propio_lo_usa(monkeypatch):
     monkeypatch.setattr(modulo, "existe_fuente_pulse", lambda nombre: True)
     monkeypatch.setattr(modulo, "existe_sumidero_pulse", lambda nombre: True)
     monkeypatch.delenv("PULSE_SINK", raising=False)
-    aplicar_aec({**DEFAULT_CONFIG, "aec_enabled": True})
+    config = {**DEFAULT_CONFIG, "aec_enabled": True}
+    aplicar_aec(config)
     import os
-    assert os.environ["PULSE_SINK"] == "bmo_ec_sink"
+    assert os.environ["PULSE_SINK"] == "bmo_ec_sink" and config["output_device"] == "pulse"
     os.environ.pop("PULSE_SINK")

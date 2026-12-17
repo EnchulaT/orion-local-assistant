@@ -1389,3 +1389,18 @@ Implementado con pruebas: `reemplazar` (conserva el recuerdo anterior en el hist
 
 ### R19.b — calificación a ciegas de Gemma 4 E2B (17 dic 2026)
 Hoja calificada por el usuario ([charla_gemma4_ciega.md](../../benchmarks/results/charla_gemma4_ciega.md), clave en `charla_gemma4_clave.json`), 12 respuestas por modelo: **Gemma 4 E2B 3,50 · Tiny Aya 2,92**. Notas del usuario: Tiny Aya inventó datos sobre Grupo Niche (1) y Gemma también inventó un dato histórico de guitarras (2); Gemma repite el rasgo «misterio/café» y a veces se excede con preguntas o curiosidades. Diferencia de 0,58 con n = 12: **favorece a Gemma pero no es concluyente**, y cuesta ~30 % de velocidad y 7× de arranque. Decisión: sin cambio de `charla_modelo` hasta la prueba conjunta (R07) y la de herramientas/trabajador.
+
+## R14 — Rutas de salida medidas con PipeWire (17 dic 2026, con tu autorización)
+**Retorno documentado antes de tocar nada**: copia de `bmo-echo-cancel.conf` y de `wireplumber.conf.d/` en `config/pipewire/respaldo-2026-12-17/`; volver = copiar el `.conf` y `systemctl --user restart pipewire pipewire-pulse wireplumber`.
+
+**Prueba** (`scripts/probar_rutas_salida.py`, escribe SILENCIO: no tocó el volumen —la salida sigue en 0 % silenciada—, y registra a qué sink se conecta cada ruta). Se cambió `monitor.mode` a `true`, se reinició PipeWire, se midió y **se revirtió** (diff idéntico al del repositorio, `bmo_ec_sink` y `bmo_ec_source` de nuevo presentes, 4/6 rutas abren como al inicio).
+
+| ruta | `monitor.mode=false` (vigente) | `monitor.mode=true` |
+|---|---|---|
+| `None` / `default` / `pipewire` | abren, sin subdesbordes, van a la salida real | abren, sin subdesbordes, van a la salida real |
+| `pulse` | abre, va a `bmo_ec_sink` (ruta del AEC) | **FALLA** (`Input/output error` de ALSA) |
+| JACK por nombre | no abre (tasa 22 050 no válida, no es ruta del agente) | igual |
+
+Causa del «sin voz» que obligó a revertir: en modo monitor el agente seguía abriendo `pulse`. Con `bmo_ec_source` la captura sí funciona en ambos modos. **Cambio de código**: `aplicar_aec` usa `default` cuando no existe `bmo_ec_sink` (`core/config.py`, pruebas actualizadas). El perfil instalado sigue siendo `monitor.mode = false`; la comparación de rechazo de eco (39/49 dB del modo monitor) ya estaba medida y puede reevaluarse ahora con salida válida.
+
+**Sigue necesitando a la persona** (no se hizo): A09 acústico con música/vídeo (hay que subir el volumen; hoy está en 0 % silenciado) con `eco_orion`, A11 con un dispositivo físico desenchufado, y A12 (60 min con Spotify, YouTube, juegos y auriculares, evaluación de oído).
