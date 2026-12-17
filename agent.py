@@ -1721,6 +1721,10 @@ class BotGUI:
             return text
         if recuerdos:
             print(f"[MEMORIA] Al caso: {recuerdos}", flush=True)
+        try:
+            recuerdos = memoria_larga.con_fechas(recuerdos)
+        except Exception:
+            pass                                    # sin fechas se usa lo encontrado tal cual
         return memoria_larga.con_recuerdos(text, recuerdos)
 
     def _memoria_en_segundo_plano(self, text):

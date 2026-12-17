@@ -182,6 +182,50 @@ def corregir(hecho_id, texto_nuevo, ruta=ml.ARCHIVO, autor="tablero", ahora=None
     return True
 
 
+def reemplazar(hecho_id, texto_nuevo, ruta=ml.ARCHIVO, autor="voz", ahora=None):
+    """J05.b: «ya no trabajo allí, ahora soy independiente». El recuerdo anterior se CONSERVA (historial, tablero) pero
+    deja de salir en las búsquedas; el nuevo hereda tipo y alcance y apunta a lo que sustituye. → id del nuevo.
+    ValueError si el texto queda vacío o es igual; KeyError si no existe o ya estaba reemplazado."""
+    nuevo = (texto_nuevo or "").strip().rstrip(".").strip()
+    if not nuevo:
+        raise ValueError("el recuerdo no puede quedar vacío")
+    ahora = time.time() if ahora is None else ahora
+    with ml._LOCK, ml._con(ruta) as con:
+        _preparar_historial(con)
+        fila = con.execute("SELECT texto, tipo, alcance, sesion, origen FROM hechos WHERE id = ? AND reemplazado_por IS NULL",
+                           (hecho_id,)).fetchone()
+        if not fila:
+            raise KeyError(hecho_id)
+        if fila[0] == nuevo:
+            raise ValueError("el recuerdo nuevo es igual al anterior")
+        if con.execute("SELECT 1 FROM hechos WHERE texto = ?", (nuevo,)).fetchone():
+            raise ValueError("ya existe un recuerdo con ese texto")
+        ttl = TIPOS.get(fila[1], TIPOS["personal"]).ttl_s
+        nuevo_id = con.execute("INSERT INTO hechos(texto, origen, creado, tipo, alcance, sesion, caduca, procedencia, actualizado) "
+                               "VALUES (?,?,?,?,?,?,?,?,?)",
+                               (nuevo, fila[4], ahora, fila[1], fila[2], fila[3], None if ttl is None else ahora + ttl,
+                                f"reemplaza al recuerdo {hecho_id} ({autor})", ahora)).lastrowid
+        con.execute("UPDATE hechos SET reemplazado_por = ?, actualizado = ? WHERE id = ?", (nuevo_id, ahora, hecho_id))
+        con.execute("INSERT INTO historial_memoria(hecho_id, accion, antes, despues, autor, cuando) VALUES (?, 'reemplazar', ?, ?, ?, ?)",
+                    (hecho_id, fila[0], nuevo, autor, ahora))
+        _subir_version(con)
+    if ml._SEMANTICO is not None and str(ml._SEMANTICO.ruta) == str(ruta):
+        ml._SEMANTICO.notificar()
+    return nuevo_id
+
+
+def posibles_contradicciones(texto, ruta=ml.ARCHIVO, umbral=0.55, sesion=None):
+    """J05.b: recuerdos vigentes muy parecidos a `texto` [(id, texto, similitud)], para PREGUNTAR antes de reemplazar
+    (nunca se sustituye solo). [] si no hay índice semántico o no está listo."""
+    ind = ml._SEMANTICO
+    if ind is None or str(ind.ruta) != str(ruta):
+        return []
+    try:
+        return ind.parecidos(texto, umbral=umbral, sesion=sesion) or []
+    except Exception:
+        return []
+
+
 def borrar(hecho_id, ruta=ml.ARCHIVO, autor="tablero", ahora=None):
     """Elimina un recuerdo dejando constancia de lo que decía."""
     ahora = time.time() if ahora is None else ahora

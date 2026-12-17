@@ -48,7 +48,8 @@ def _conectar(ruta):
     columnas = {f[1] for f in con.execute("PRAGMA table_info(hechos)")}
     migrada = "tipo" not in columnas
     for nombre, definicion in (("tipo", "TEXT NOT NULL DEFAULT 'personal'"), ("alcance", "TEXT NOT NULL DEFAULT 'global'"),
-                               ("sesion", "TEXT"), ("caduca", "REAL"), ("procedencia", "TEXT")):
+                               ("sesion", "TEXT"), ("caduca", "REAL"), ("procedencia", "TEXT"),
+                               ("actualizado", "REAL"), ("reemplazado_por", "INTEGER")):   # J05.b
         if nombre not in columnas:
             con.execute(f"ALTER TABLE hechos ADD COLUMN {nombre} {definicion}")
     from core.memoria_semantica import preparar_tabla      # J05: vectores junto al recuerdo; se borran con él
@@ -113,9 +114,9 @@ def recordar(dato, ruta=ARCHIVO, origen="pedido", procedencia=None):
 def listar(ruta=ARCHIVO, origen=None):
     with _LOCK, _con(ruta) as con:
         if origen:
-            filas = con.execute("SELECT texto FROM hechos WHERE origen = ? ORDER BY id", (origen,))
+            filas = con.execute("SELECT texto FROM hechos WHERE origen = ? AND reemplazado_por IS NULL ORDER BY id", (origen,))
         else:
-            filas = con.execute("SELECT texto FROM hechos ORDER BY id")
+            filas = con.execute("SELECT texto FROM hechos WHERE reemplazado_por IS NULL ORDER BY id")
         return [f[0] for f in filas]
 
 
@@ -168,7 +169,7 @@ def buscar_fts5(texto, n=3, ruta=ARCHIVO, *, sesion=None, ahora=None):
     with _LOCK, _con(ruta) as con:
         try:
             filas = con.execute("SELECT h.texto FROM hechos_fts JOIN hechos h ON h.id = hechos_fts.rowid "
-                                "WHERE hechos_fts MATCH ? AND (h.caduca IS NULL OR h.caduca > ?) "
+                                "WHERE hechos_fts MATCH ? AND (h.caduca IS NULL OR h.caduca > ?) AND h.reemplazado_por IS NULL "
                                 "AND (h.alcance = 'global' OR h.sesion = ?) AND h.tipo != 'operativa' "
                                 "ORDER BY bm25(hechos_fts) LIMIT ?",
                                 (consulta, ahora if ahora is not None else time.time(), sesion, n))
@@ -181,7 +182,27 @@ def con_recuerdos(texto, recuerdos):
     """El mensaje del usuario con los datos que vienen al caso, para el LLM (no se guarda así)."""
     if not recuerdos:
         return texto
-    return f"{texto}\n\n(Cosas que te he contado antes, úsalas solo si vienen al caso: {'; '.join(recuerdos)}.)"
+    nota = " Si dos se contradicen, vale el más reciente." if any("(dicho en " in r for r in recuerdos) else ""
+    return f"{texto}\n\n(Cosas que te he contado antes, úsalas solo si vienen al caso: {'; '.join(recuerdos)}.{nota})"
+
+
+def con_fechas(recuerdos, ruta=ARCHIVO, hoy=None):
+    """J05.b: con dos o más recuerdos, el más reciente primero y cada uno con su fecha, para que el LLM sepa cuál
+    manda si se contradicen. Con uno solo (o sin fechas) no cambia nada."""
+    if len(recuerdos) < 2 or not Path(ruta).exists():
+        return list(recuerdos)
+    with _LOCK, _con(ruta) as con:
+        fechas = dict(con.execute("SELECT texto, COALESCE(actualizado, creado) FROM hechos WHERE texto IN (%s)"
+                                  % ",".join("?" * len(recuerdos)), list(recuerdos)))
+    if len(fechas) < 2:
+        return list(recuerdos)
+    meses = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+
+    def marca(t):
+        d = time.localtime(fechas[t])
+        return f"{t} (dicho en {meses[d.tm_mon - 1]} {d.tm_year})"
+    orden = sorted((t for t in recuerdos if t in fechas), key=lambda t: -fechas[t])
+    return [marca(t) for t in orden] + [t for t in recuerdos if t not in fechas]
 
 
 def para_prompt(ruta=ARCHIVO):

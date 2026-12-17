@@ -192,7 +192,7 @@ class Indice:
 
     def _matriz(self, con, sesion, ahora):
         filas = con.execute("SELECT h.id, h.texto, v.vec, v.dim, v.huella FROM hechos h JOIN vectores v ON v.id = h.id "
-                            "WHERE v.modelo = ? AND v.huella IS NOT NULL AND (h.caduca IS NULL OR h.caduca > ?) "
+                            "WHERE v.modelo = ? AND v.huella IS NOT NULL AND (h.caduca IS NULL OR h.caduca > ?) AND h.reemplazado_por IS NULL "
                             "AND (h.alcance = 'global' OR h.sesion = ?) AND h.tipo != 'operativa'",
                             (self.modelo_id, ahora, sesion)).fetchall()
         if not filas:
@@ -225,6 +225,22 @@ class Indice:
         sims = m @ q[0]
         orden = [i for i in np.argsort(-sims)[:n] if sims[i] >= self.umbral]
         return [textos[i] for i in orden]
+
+    def parecidos(self, texto, n=3, umbral=0.55, *, sesion=None, ahora=None):
+        """J05.b: recuerdos vigentes MUY parecidos a `texto` → [(id, texto, similitud)] (candidatos a contradicción o
+        duplicado; nunca se resuelven solos). `None` si el índice no está listo."""
+        q = self.emb.vectores([texto], consulta=True)
+        if q is None:
+            return None
+        con = self._con()
+        try:
+            ids, m, textos = self._matriz(con, sesion, ahora if ahora is not None else time.time())
+        finally:
+            con.close()
+        if m is None or m.shape[1] != q.shape[1]:
+            return []
+        sims = m @ q[0]
+        return [(ids[i], textos[i], float(sims[i])) for i in np.argsort(-sims)[:n] if sims[i] >= umbral and textos[i] != texto]
 
     def notificar(self):
         """Hay recuerdos nuevos (o el arranque): indexa en segundo plano, sin frenar a nadie. Varias llamadas seguidas

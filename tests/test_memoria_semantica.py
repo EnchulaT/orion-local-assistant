@@ -192,3 +192,33 @@ def test_recuerdo_editado_no_conserva_el_significado_anterior(tmp_path):
     con.execute("UPDATE vectores SET huella = ? WHERE id = ?", (ms.huella("Mi perro se llama Coco"), hid))
     con.commit(); con.close()
     assert idx.buscar("mascota") in ([], None)
+
+
+def test_j05b_lo_reemplazado_no_sale_y_los_parecidos_se_proponen(tmp_path):
+    import numpy as np
+    from core import memoria_larga as ml, memoria_semantica as ms, memoria_tipos as mt
+
+    ruta = tmp_path / "m.db"
+
+    class Emb:
+        def listo(self):
+            return True
+
+        def vectores(self, textos, consulta=False, timeout=5.0):
+            m = np.asarray([[1.0, 0.1] if ("trabajo" in t.lower() or "empleo" in t.lower()) else [0.0, 1.0] for t in textos],
+                           dtype=np.float32)
+            return m / np.linalg.norm(m, axis=1, keepdims=True)
+
+    ml.recordar("Trabajo en una empresa de telecomunicaciones", ruta)
+    ml.recordar("Mi perro se llama Coco", ruta)
+    idx = ms.Indice(ruta, Emb(), "m")
+    ml.usar_semantica(idx)
+    try:
+        idx.sincronizar()
+        cand = mt.posibles_contradicciones("Ya no trabajo allí", ruta)
+        assert [c[1] for c in cand] == ["Trabajo en una empresa de telecomunicaciones"]
+        mt.reemplazar(cand[0][0], "Ahora trabajo como desarrollador independiente", ruta)
+        idx.sincronizar()
+        assert idx.buscar("empleo") == ["Ahora trabajo como desarrollador independiente"]
+    finally:
+        ml.usar_semantica(None)

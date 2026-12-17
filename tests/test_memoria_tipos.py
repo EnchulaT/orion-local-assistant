@@ -109,3 +109,32 @@ def test_j02_lo_que_guarda_el_agente_nace_con_procedencia(tmp_path):
     assert por["me gusta el café sin azúcar"].procedencia == "dicho por el usuario (voz)"
     assert por["vivo en Cali"].procedencia.startswith("inferido") and por["vivo en Cali"].confianza == "alta"
     assert por["dato con procedencia propia"].procedencia == "corregido por tablero"
+
+
+def test_j05b_reemplazar_conserva_el_historial_y_oculta_lo_anterior(tmp_path):
+    from core import memoria_larga as ml, memoria_tipos as mt
+    ruta = tmp_path / "m.db"
+    ml.recordar("Trabajo en una empresa de telecomunicaciones", ruta)
+    viejo = mt.revisables(ruta)[0]["id"]
+    nuevo = mt.reemplazar(viejo, "Ahora soy desarrollador independiente", ruta, ahora=2000.0)
+    assert ml.listar(ruta) == ["Ahora soy desarrollador independiente"]
+    assert ml.buscar_fts5("empresa de telecomunicaciones", 3, ruta) == []
+    assert ml.buscar_fts5("desarrollador", 3, ruta) == ["Ahora soy desarrollador independiente"]
+    h = mt.historial(ruta, viejo)
+    assert h[-1]["accion"] == "reemplazar" and h[-1]["antes"].startswith("Trabajo en")
+    with pytest.raises(KeyError):                       # ya no se puede reemplazar lo reemplazado
+        mt.reemplazar(viejo, "otra cosa", ruta)
+    assert nuevo != viejo
+
+
+def test_j05b_con_fechas_pone_primero_lo_mas_reciente(tmp_path):
+    from core import memoria_larga as ml
+    ruta = tmp_path / "m.db"
+    ml.recordar("Vivo en Cali", ruta); ml.recordar("Vivo en Bogotá", ruta)
+    with ml._con(ruta) as con:
+        con.execute("UPDATE hechos SET creado = 1600000000 WHERE texto = 'Vivo en Cali'")
+        con.execute("UPDATE hechos SET creado = 1790000000 WHERE texto = 'Vivo en Bogotá'")
+    r = ml.con_fechas(["Vivo en Cali", "Vivo en Bogotá"], ruta)
+    assert r[0].startswith("Vivo en Bogotá (dicho en ") and "Vivo en Cali (dicho en " in r[1]
+    assert "vale el más reciente" in ml.con_recuerdos("hola", r)
+    assert ml.con_fechas(["Vivo en Cali"], ruta) == ["Vivo en Cali"]
