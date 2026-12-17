@@ -89,3 +89,76 @@ def test_turno_remoto_no_suena_en_el_parlante():
     cola = fast_tts.nueva_cola(Ctx, {})
     assert cola._sintetizar("¿Qué tal?") is None
     assert Ctx.salida_remota == ["¿Qué tal?"]
+
+
+# ---- J17: aplicación web instalable ----------------------------------------------------------------------------------
+def _servidor(tmp_path, monkeypatch):
+    monkeypatch.setattr(remoto, "CARPETA_CERT", tmp_path)
+    monkeypatch.setattr(tailscale, "equipo", lambda: ("127.0.0.1", 1, ""))
+    monkeypatch.setattr(tailscale, "es_par", lambda ip, usuario, lista: ip == "127.0.0.1")
+    s = remoto.Servidor(0, lambda t: "ok", lambda w: "", lambda t: None)
+    s.iniciar()
+    ctx = ssl.create_default_context(cafile=str(tmp_path / "cert-127.0.0.1.pem"))
+    return s, ctx
+
+
+def test_j17_manifiesto_instalable_y_service_worker_acotado(tmp_path, monkeypatch):
+    s, ctx = _servidor(tmp_path, monkeypatch)
+    try:
+        m = json.loads(urllib.request.urlopen(s.url + "/manifest.webmanifest", context=ctx, timeout=5).read())
+        assert m["display"] == "standalone" and m["start_url"] == "/" and m["scope"] == "/" and m["icons"]
+        r = urllib.request.urlopen(s.url + "/sw.js", context=ctx, timeout=5)
+        sw = r.read().decode()
+        assert r.headers["Content-Type"].startswith("text/javascript") and "__VERSION__" not in sw
+        assert f'"{remoto.version_estaticos()}"' in sw
+        # el service worker solo conoce archivos estáticos y no toca POST ni credenciales
+        assert 'e.request.method !== "GET"' in sw and "/texto" not in sw and "/audio" not in sw
+        for prohibido in ("localStorage", "Authorization", "token", "password", "cookie"):
+            assert prohibido.lower() not in sw.lower(), prohibido
+        assert "Cache-Control" not in sw
+        assert r.headers["Cache-Control"] == "no-store"                    # el navegador siempre mira si hay versión nueva
+    finally:
+        s.detener()
+
+
+def test_j17_el_acceso_privado_se_conserva_tambien_para_el_service_worker(tmp_path, monkeypatch):
+    s, ctx = _servidor(tmp_path, monkeypatch)
+    try:
+        monkeypatch.setattr(tailscale, "es_par", lambda *_: False)
+        for ruta in ("/sw.js", "/manifest.webmanifest", "/"):
+            with pytest.raises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(s.url + ruta, context=ctx, timeout=5)
+            assert e.value.code == 403
+        req = urllib.request.Request(s.url + "/sw.js", headers={"Origin": "https://otra.example"})
+        monkeypatch.setattr(tailscale, "es_par", lambda ip, u, l: True)
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req, context=ctx, timeout=5)
+        assert e.value.code == 403
+    finally:
+        s.detener()
+
+
+def test_j17_la_version_cambia_cuando_cambia_un_archivo_y_la_pagina_lo_registra(tmp_path, monkeypatch):
+    antes = remoto.version_estaticos()
+    copia = tmp_path / "pagina"
+    copia.mkdir()
+    for n in remoto.ESTATICOS:
+        (copia / n).write_bytes(remoto.PAGINA.with_name(n).read_bytes())
+    monkeypatch.setattr(remoto, "PAGINA", copia / "index.html")
+    assert remoto.version_estaticos() == antes
+    (copia / "celular.css").write_text((copia / "celular.css").read_text() + "\n/* cambio */")
+    assert remoto.version_estaticos() != antes
+    js = remoto.RAIZ.joinpath("remoto/celular.js").read_text()
+    assert 'serviceWorker.register("/sw.js")' in js and "controllerchange" in js
+
+
+def test_j17_sin_contenido_personal_ni_credenciales_en_lo_que_se_cachea():
+    import re
+    sw = remoto.RAIZ.joinpath("remoto/sw.js").read_text()
+    cascara = re.search(r"CASCARA = \[(.*?)\]", sw).group(1)
+    rutas = re.findall(r'"([^"]+)"', cascara)
+    assert rutas == ["/", "/celular.css", "/celular.js", "/orion.svg", "/manifest.webmanifest"]
+    for nombre in remoto.ESTATICOS:
+        texto = remoto.PAGINA.with_name(nombre).read_text(errors="ignore").lower()
+        assert not re.search(r"\b(?:password|contrase|api[_-]?key|bearer)\b", texto)
+        assert not re.search(r"(?:\d{1,3}\.){3}\d{1,3}", texto.replace("viewbox", ""))

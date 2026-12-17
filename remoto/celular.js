@@ -118,3 +118,17 @@ micro.onkeydown = e => {
 micro.onkeyup = e => { if ([" ", "Enter"].includes(e.key)) terminar(); };
 window.addEventListener("pagehide", () => terminar(true));
 document.addEventListener("visibilitychange", () => { if (document.hidden) terminar(true); });
+
+// J17: instalable y con actualización. Si hay una versión nueva esperando, se activa y se recarga una sola vez.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").then(reg => {
+    reg.addEventListener("updatefound", () => {
+      const nuevo = reg.installing;
+      nuevo && nuevo.addEventListener("statechange", () => {
+        if (nuevo.state === "installed" && navigator.serviceWorker.controller) nuevo.postMessage("actualizar");
+      });
+    });
+  }).catch(() => {});
+  let recargado = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!recargado) { recargado = true; location.reload(); } });
+}

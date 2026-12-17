@@ -1373,11 +1373,11 @@ Los criterios por fase y los archivos de partida están en la [guía de implemen
 
 ### J17 — Evolucionar el portal privado actual a aplicación web instalable.
 
-- Estado — pendiente
+- Estado — completada
 - Dependencias — ninguna
 - Procedimiento — Conserva el acceso privado. Verifica instalación, actualización y caché sin contenido personal ni credenciales.
 - Aceptación — Conserva el acceso privado. Verifica instalación, actualización y caché sin contenido personal ni credenciales.
-- Resultado — Pendiente.
+- Resultado — El portal del celular tiene manifiesto instalable, service worker acotado y actualización automática, con el mismo acceso privado ([detalle](PROGRESO.md#j17--portal-privado-como-aplicación-web-instalable))
 
 ### J18 — Sincronizar pendientes y encargos entre dispositivos.
 

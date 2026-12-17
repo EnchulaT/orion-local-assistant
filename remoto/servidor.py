@@ -1,5 +1,6 @@
 """Acceso de voz y texto por HTTPS en la IPv4 de Tailscale. Sin respaldo en la LAN."""
 import base64
+import hashlib
 import io
 import json
 import ssl
@@ -15,6 +16,28 @@ RAIZ = Path(__file__).resolve().parents[1]
 PAGINA = Path(__file__).with_name("index.html")
 CARPETA_CERT = RAIZ / "cache_remoto"
 MAX_BYTES = 10 * 1024 * 1024
+
+
+ESTATICOS = ("index.html", "celular.css", "celular.js", "orion.svg")
+
+
+def version_estaticos():
+    """Huella de los archivos de la página: si algo cambia, el service worker cambia y los celulares se actualizan."""
+    h = hashlib.sha256()
+    for nombre in ESTATICOS:
+        h.update((PAGINA.with_name(nombre)).read_bytes())
+    h.update(MANIFIESTO_JSON.encode())
+    return h.hexdigest()[:12]
+
+
+def service_worker():
+    return PAGINA.with_name("sw.js").read_text(encoding="utf-8").replace("__VERSION__", version_estaticos()).encode()
+
+
+MANIFIESTO = {"name": "Orión", "short_name": "Orión", "start_url": "/", "scope": "/", "lang": "es",
+              "display": "standalone", "theme_color": "#111827", "background_color": "#111827",
+              "icons": [{"src": "/orion.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]}
+MANIFIESTO_JSON = json.dumps(MANIFIESTO, ensure_ascii=False, sort_keys=True)
 
 
 def certificado(ip):
@@ -109,11 +132,9 @@ class Servidor:
                 if not self._permitido():
                     return
                 if self.path == "/manifest.webmanifest":
-                    return self._enviar(200, {"name": "Orión", "short_name": "Orión", "start_url": "/",
-                                              "display": "standalone", "theme_color": "#111827",
-                                              "background_color": "#111827", "icons": [
-                                                  {"src": "/orion.svg", "sizes": "any", "type": "image/svg+xml"}]},
-                                        "application/manifest+json")
+                    return self._enviar(200, MANIFIESTO, "application/manifest+json")
+                if self.path == "/sw.js":
+                    return self._enviar(200, service_worker(), "text/javascript; charset=utf-8")
                 if self.path in ("/celular.js", "/celular.css"):
                     mime = "text/javascript" if self.path.endswith(".js") else "text/css"
                     return self._enviar(200, PAGINA.with_name(self.path[1:]).read_bytes(), mime + "; charset=utf-8")
