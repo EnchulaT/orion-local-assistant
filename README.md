@@ -1,75 +1,77 @@
-# Orión: asistente de voz local en español para equipos modestos
+# Orión: a local Spanish voice assistant for modest hardware
 
-[English](README.en.md) · **Español**
+**English** · [Español](README.md)
 
-Orión es un asistente de voz y automatización que corre **entero en tu computador**. Lo despiertas con la voz, le hablas en español y responde con voz, sin enviar tu micrófono a ningún servidor. Está pensado para portátiles comunes, **sin GPU dedicada y con menos de 8 GB de RAM libres**.
+Orión is a voice and automation assistant that runs **entirely on your computer**. You wake it with your voice, speak Spanish, and it answers out loud. Your microphone never leaves your machine. It is built for ordinary laptops: **no dedicated GPU and under 8 GB of free RAM**.
 
-Además de conversar, controla tu equipo y tu casa: abre apps, pone recordatorios que entienden «mañana a las 3» o «cuando vuelva», busca en internet, controla una TV Samsung, recuerda lo que le cuentas y hace encargos en segundo plano («revisa el disco y me avisas»).
+Besides conversation, it controls your computer and home: it opens apps, sets reminders that understand "tomorrow at 3" or "when I'm back", searches the web, controls a Samsung TV, remembers what you tell it, and runs background jobs ("check the disk and let me know").
 
 ```mermaid
 flowchart LR
-    MIC[Micrófono] --> BUS[AudioBus<br/>16 kHz, un solo stream]
-    BUS --> WW[Palabra de despertar<br/>openWakeWord + cabeza propia]
-    BUS --> FT[Fin de turno<br/>Silero VAD + Smart Turn]
-    BUS --> STT[Nemotron STT<br/>transcribe mientras hablas]
-    STT --> AT{¿Atajo?}
-    AT -- sí --> TOOLS[Herramientas<br/>recordatorios, apps, TV, búsqueda…]
-    AT -- no --> ROUTER[Router LLM<br/>llama.cpp]
+    MIC[Microphone] --> BUS[AudioBus<br/>16 kHz, single stream]
+    BUS --> WW[Wake word<br/>openWakeWord + personal head]
+    BUS --> FT[End of turn<br/>Silero VAD + Smart Turn]
+    BUS --> STT[Nemotron STT<br/>transcribes while you speak]
+    STT --> AT{Shortcut?}
+    AT -- yes --> TOOLS[Tools<br/>reminders, apps, TV, search…]
+    AT -- no --> ROUTER[LLM router<br/>llama.cpp]
     ROUTER -- tool --> TOOLS
-    ROUTER -- charla --> CHARLA[LLM de charla<br/>Tiny Aya 3B]
-    ROUTER -- encargo --> TRAB[Cola de encargos<br/>Qwen3.5 4B, solo lectura]
-    MEM[(Memoria larga<br/>SQLite + FTS5)] <--> CHARLA
-    TOOLS --> TTS[Piper TTS<br/>frase por frase]
-    CHARLA --> TTS
-    TRAB --> AVISO[Aviso con ding-dong] --> TTS
+    ROUTER -- chat --> CHAT[Chat LLM<br/>Tiny Aya 3B]
+    ROUTER -- job --> WORKER[Job queue<br/>Qwen3.5 4B, read-only]
+    MEM[(Long-term memory<br/>SQLite + FTS5)] <--> CHAT
+    TOOLS --> TTS[Piper TTS<br/>sentence by sentence]
+    CHAT --> TTS
+    WORKER --> NOTICE[Chime + notice] --> TTS
 ```
 
-## Números medidos
+## Measured numbers
 
-Medidos en un i5-12500H con 16 GB de RAM y gráfica integrada. Los informes están en [`benchmarks/results/`](benchmarks/results/).
+Measured on an i5-12500H with 16 GB of RAM and integrated graphics. Reports live in [`benchmarks/results/`](benchmarks/results/).
 
-| Qué | Resultado | Informe |
+| What | Result | Report |
 |---|---|---|
-| Precisión del oído (WER, 150 grabaciones de validación, español de Colombia) | **6,40 %** | `docs/orion/PROGRESO.md` (C06, búsqueda voraz) |
-| Orden («abre Spotify»): fin de tu voz → primer audio, mediana en caliente | **0,9 s** | [`extremo_a_extremo.md`](benchmarks/results/extremo_a_extremo.md) |
-| Charla: fin de tu voz → primera frase hablada, mediana en caliente | **2,5 s** | ídem |
-| Memoria de todo el sistema (Python + 3 modelos), pico | **2,9 GiB** | ídem |
-| Costo de la memoria larga en el tiempo de respuesta | **+23 ms** | [`memoria.md`](benchmarks/results/memoria.md) |
-| Pruebas automáticas (sin micrófono, GPU ni red) | **1681** | `tests/` |
+| Speech recognition WER (150 validation recordings, Colombian Spanish) | **6.40 %** | `docs/orion/PROGRESO.md` (C06, greedy search) |
+| Command ("open Spotify"): end of speech → first audio, warm median | **0.9 s** | [`extremo_a_extremo.md`](benchmarks/results/extremo_a_extremo.md) |
+| Chat: end of speech → first spoken sentence, warm median | **2.5 s** | same |
+| Whole-system memory (Python + 3 models), peak | **2.9 GiB** | same |
+| Response-time cost of long-term memory | **+23 ms** | [`memoria.md`](benchmarks/results/memoria.md) |
+| Automated tests (no microphone, GPU or network) | **1681** | `tests/` |
 
-## Qué tiene
+## What's inside
 
-| Parte | Con qué |
+| Part | Built with |
 |---|---|
-| Palabra de despertar | [openWakeWord](https://github.com/dscripka/openWakeWord) con una cabeza entrenada para tu voz; acepta varias palabras, cada una con su umbral |
-| Fin de turno | [Silero VAD](https://github.com/snakers4/silero-vad) + [Smart Turn v3](https://github.com/pipecat-ai/smart-turn): distingue una pausa del final de la frase |
-| Oído (STT) | Nemotron streaming en [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), transcribe **mientras** hablas; Parakeet de alternativa |
-| Router y herramientas | Atajos determinísticos primero (los modelos de 1–3B eligen mal las herramientas) y luego un router pequeño en [llama.cpp](https://github.com/ggml-org/llama.cpp) |
-| Charla | Tiny Aya Global 3B en su propio `llama-server`, con la memoria larga pegada al mensaje |
-| Encargos | Un trabajador con Qwen3.5 4B y herramientas de solo lectura (disco, RAM, procesos, red, archivos) que avisa al terminar |
-| Voz (TTS) | [Piper](https://github.com/OHF-Voice/piper1-gpl): sintetiza la frase siguiente mientras dice la actual |
-| Interfaz | Una «culebrita» animada transparente en una esquina de la pantalla (GTK + WebKit + layer-shell), un tablero web y un portal HTTPS para el celular en tu red local |
+| Wake word | [openWakeWord](https://github.com/dscripka/openWakeWord) with a head trained on your voice; several wake words, each with its own threshold |
+| End of turn | [Silero VAD](https://github.com/snakers4/silero-vad) + [Smart Turn v3](https://github.com/pipecat-ai/smart-turn): tells a pause from the end of a sentence |
+| Speech-to-text | Streaming Nemotron on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), transcribing **while** you talk; Parakeet as an alternative |
+| Router and tools | Deterministic shortcuts first (1–3B models pick tools poorly), then a small router on [llama.cpp](https://github.com/ggml-org/llama.cpp) |
+| Chat | Tiny Aya Global 3B on its own `llama-server`, with relevant long-term memories attached |
+| Background jobs | A worker with Qwen3.5 4B and read-only tools (disk, RAM, processes, network, files) that notifies you when done |
+| Voice (TTS) | [Piper](https://github.com/OHF-Voice/piper1-gpl): synthesizes the next sentence while speaking the current one |
+| Interface | A transparent animated "snake" in a screen corner (GTK + WebKit + layer-shell), a web dashboard, and an HTTPS portal for your phone on the local network |
 
-**Herramientas incluidas:** recordatorios en lenguaje natural con avisos solo cuando estás frente al equipo, memoria larga («recuerda que…»), búsqueda web con varias fuentes gratuitas (DuckDuckGo, Google News, Wikipedia), clima, abrir cualquier app instalada, YouTube y Spotify, control de una TV Samsung por la red local, timers, calculadora, varias órdenes en una frase («prende la tele y abre YouTube») y apagar o suspender el equipo con confirmación por voz.
+**Built-in tools:** natural-language reminders that speak only when you are at the computer, long-term memory, web search over several free sources (DuckDuckGo, Google News, Wikipedia), weather, opening any installed app, YouTube and Spotify, Samsung TV control over the LAN, timers, calculator, several commands in one sentence, and shutdown/suspend with spoken confirmation.
 
-**Privacidad y seguridad:** todo el procesamiento es local (solo salen las búsquedas web que pidas). Cada herramienta tiene su nivel de permiso, las acciones peligrosas piden confirmación por voz, el aislamiento con bubblewrap para los comandos está en integración, y los logs, la memoria y las grabaciones nunca salen de tu disco (están en `.gitignore`).
+**Privacy and safety:** all processing is local (only the web searches you ask for go out). Each tool has a permission level, dangerous actions require spoken confirmation, bubblewrap sandboxing for commands is being integrated, and logs, memory and recordings never leave your disk (they are in `.gitignore`).
 
-## Instalación
+## Installation
 
-Requisitos: Linux x86_64 (probado en Arch Linux con Hyprland y PipeWire), 8 GB de RAM, ~8 GB de disco y un micrófono. La gráfica integrada con Vulkan ayuda, pero no es obligatoria.
+Requirements: Linux x86_64 (tested on Arch Linux with Hyprland and PipeWire), 8 GB of RAM, ~8 GB of disk and a microphone. Integrated graphics with Vulkan helps but is not required.
 
 ```bash
 git clone https://github.com/EnchulaT/be-more-agent-personal.git orion
 cd orion
-./instalar.sh          # paquetes, venv y modelos; se puede volver a correr
-./start_agent.sh       # arranca Orión y deja un log por ejecución en logs/
+./instalar.sh          # packages, venv and models; safe to re-run
+./start_agent.sh       # starts Orión and writes a log per run to logs/
 ```
 
-Lo propio de tu máquina (micrófono, IP de la TV, ciudad) va en `config.local.json`, que git ignora. Todas las claves, con su valor por defecto, están en [`core/config.py`](core/config.py).
+Machine-specific settings (microphone, TV IP, city) go in `config.local.json`, which git ignores. Every key and its default is in [`core/config.py`](core/config.py).
 
-## Agregar herramientas
+The code, comments and docs are in Spanish, the assistant's language.
 
-Un archivo en `tools/mis_tools/` se carga solo al arrancar:
+## Adding tools
+
+Any file in `tools/mis_tools/` is loaded at startup:
 
 ```python
 from tools.decorator import tool
@@ -82,31 +84,31 @@ def abrir_universidad():
     return "Listo, abrí la página."
 ```
 
-Las `frases` se convierten en atajos (no pasan por el LLM). El esquema para el LLM sale de la firma de la función. También se pueden declarar acciones simples en `tools.yaml`.
+`frases` become shortcuts that skip the LLM; the LLM schema is built from the function signature. Simple actions can also be declared in `tools.yaml`.
 
-## Desarrollo
+## Development
 
 ```bash
-./venv/bin/python -m pytest tests -q          # pruebas, sin micrófono ni GPU
-python check_tools.py "pon lofi en youtube"   # qué herramienta atrapa una frase
-python benchmarks/benchmark_turn.py           # fin de turno sobre el corpus
-python benchmarks/benchmark_stt_corpus.py     # WER del STT
+./venv/bin/python -m pytest tests -q          # tests, no microphone or GPU
+python check_tools.py "pon lofi en youtube"   # which tool catches a phrase
+python benchmarks/benchmark_turn.py           # end-of-turn on the corpus
+python benchmarks/benchmark_stt_corpus.py     # STT WER
 ```
 
-El estado del trabajo está en [`docs/orion/TAREAS.md`](docs/orion/TAREAS.md) y la evidencia de cada cambio en [`docs/orion/PROGRESO.md`](docs/orion/PROGRESO.md). La arquitectura está descrita en [`CLAUDE.md`](CLAUDE.md).
+Work status is tracked in [`docs/orion/TAREAS.md`](docs/orion/TAREAS.md), with evidence for each change in [`docs/orion/PROGRESO.md`](docs/orion/PROGRESO.md).
 
-## Hoja de ruta
+## Roadmap
 
-- **Estabilización (R01–R13, hecha):** aislamiento de herramientas, permisos, recordatorios con entrega confirmada, encargos, memoria, aceptación integrada.
-- **En curso:** cancelación de eco con música y vídeo (R14), corpus de voz y vocabulario personal (R15–R16), elección de modelos (R19).
-- **Siguiente:** instalador para **Windows** (audio por WASAPI en lugar de PipeWire, sin Hyprland) y empaquetado para que cualquiera con un portátil modesto pueda tener su asistente local en español.
+- **Stabilization (R01–R13, done):** tool isolation, permissions, reminders with confirmed delivery, background jobs, memory, integrated acceptance tests.
+- **In progress:** echo cancellation with music and video (R14), voice corpus and personal vocabulary (R15–R16), model selection (R19).
+- **Next:** a **Windows** port (WASAPI audio instead of PipeWire, no Hyprland) and packaging, so anyone with a modest laptop can run a private Spanish voice assistant.
 
-## Créditos
+## Credits
 
-Orión empezó como fork de [be-more-agent](https://github.com/brenpoly/be-more-agent) de [brenpoly](https://github.com/brenpoly), un agente de voz para Raspberry Pi. Desde entonces se reescribió casi por completo (pipeline de audio, STT, router, herramientas, memoria, encargos, interfaz y pruebas) y ya no usa nada del personaje original.
+Orión started as a fork of [be-more-agent](https://github.com/brenpoly/be-more-agent) by [brenpoly](https://github.com/brenpoly), a voice agent for the Raspberry Pi. It has since been almost completely rewritten (audio pipeline, STT, router, tools, memory, jobs, interface and tests) and no longer uses anything from the original character.
 
-Usa [openWakeWord](https://github.com/dscripka/openWakeWord), [Silero VAD](https://github.com/snakers4/silero-vad), [Smart Turn](https://github.com/pipecat-ai/smart-turn), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [llama.cpp](https://github.com/ggml-org/llama.cpp), [Piper](https://github.com/OHF-Voice/piper1-gpl) y los modelos Nemotron (NVIDIA), Tiny Aya (Cohere Labs), Bonsai y Qwen.
+Built on [openWakeWord](https://github.com/dscripka/openWakeWord), [Silero VAD](https://github.com/snakers4/silero-vad), [Smart Turn](https://github.com/pipecat-ai/smart-turn), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [llama.cpp](https://github.com/ggml-org/llama.cpp), [Piper](https://github.com/OHF-Voice/piper1-gpl) and the Nemotron (NVIDIA), Tiny Aya (Cohere Labs), Bonsai and Qwen models.
 
-## Licencia
+## License
 
-MIT, ver [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
