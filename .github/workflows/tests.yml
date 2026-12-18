@@ -22,7 +22,12 @@ jobs:
             requirements.txt
             requirements-dev.txt
       - name: Paquetes del sistema
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libportaudio2 xvfb
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libportaudio2 pulseaudio xvfb
+      - name: Servidor de sonido virtual (PortAudio falla sin uno)
+        run: |
+          pulseaudio -D --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=nulo
+          pactl set-default-source nulo.monitor
       - name: Dependencias de Python
         run: pip install -r requirements.txt -r requirements-dev.txt
       - name: Pruebas (sin micrófono, GPU ni modelos; las que necesitan un modelo se saltan)
