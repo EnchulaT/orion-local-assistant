@@ -239,6 +239,8 @@ Las contribuciones son lo que hace de la comunidad de código abierto un lugar i
 
 Si tienes una sugerencia para mejorarlo, haz un fork del repositorio y abre un pull request. También puedes abrir un issue con la etiqueta «enhancement».
 
+Lee [`CONTRIBUTING.md`](CONTRIBUTING.md) para la instalación de desarrollo, las convenciones y lo que nunca se debe subir.
+
 1. Haz un fork del proyecto
 2. Crea tu rama (`git checkout -b feature/MiFuncion`)
 3. Corre las pruebas (`./venv/bin/python -m pytest tests -q`)

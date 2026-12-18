@@ -241,6 +241,8 @@ Contributions are what make the open source community such an amazing place to l
 
 If you have a suggestion that would make this better, please fork the repo and create a pull request. You can also simply open an issue with the tag "enhancement".
 
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the development setup, conventions and what never to commit.
+
 1. Fork the Project
 2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
 3. Run the tests (`./venv/bin/python -m pytest tests -q`)
