@@ -12,6 +12,8 @@ jobs:
   pytest:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      TZ: America/Bogota       # las pruebas de agenda razonan en hora local
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,7 +24,9 @@ jobs:
             requirements.txt
             requirements-dev.txt
       - name: Paquetes del sistema
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libportaudio2 pulseaudio xvfb
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libportaudio2 pulseaudio xvfb bubblewrap ffmpeg
+      - name: Permitir namespaces sin privilegios (bubblewrap, para el aislamiento de herramientas)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Servidor de sonido virtual (PortAudio falla sin uno)
         run: |
           pulseaudio -D --exit-idle-time=-1

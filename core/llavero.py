@@ -44,7 +44,8 @@ def _fallo(proceso, que):
     return LlaveroError(f"no se pudo {que} (código {proceso.returncode})")
 
 
-def guardar(servicio, valor, ejecutar=_ejecutar):
+def guardar(servicio, valor, ejecutar=None):
+    ejecutar = ejecutar or _ejecutar      # se resuelve al llamar: las pruebas pueden reemplazarlo
     if not servicio or not valor:
         raise ValueError("servicio y valor son obligatorios")
     p = ejecutar(["secret-tool", "store", "--label", f"Orión · {servicio}", *_atributos(servicio)], valor)
@@ -52,7 +53,8 @@ def guardar(servicio, valor, ejecutar=_ejecutar):
         raise _fallo(p, "guardar la clave")
 
 
-def obtener(servicio, ejecutar=_ejecutar):
+def obtener(servicio, ejecutar=None):
+    ejecutar = ejecutar or _ejecutar      # se resuelve al llamar: las pruebas pueden reemplazarlo
     p = ejecutar(["secret-tool", "lookup", *_atributos(servicio)])
     if p.returncode != 0:
         if not (p.stderr or "").strip():                 # secret-tool sale con 1 y sin mensaje si no existe
@@ -64,7 +66,8 @@ def obtener(servicio, ejecutar=_ejecutar):
     return valor
 
 
-def borrar(servicio, ejecutar=_ejecutar):
+def borrar(servicio, ejecutar=None):
+    ejecutar = ejecutar or _ejecutar      # se resuelve al llamar: las pruebas pueden reemplazarlo
     p = ejecutar(["secret-tool", "clear", *_atributos(servicio)])
     if p.returncode != 0 and (p.stderr or "").strip():
         raise _fallo(p, "borrar la clave")
@@ -103,7 +106,8 @@ def sin_claves_en_config(config):
     return sospechosas
 
 
-def resolver(valor, ejecutar=_ejecutar):
+def resolver(valor, ejecutar=None):
+    ejecutar = ejecutar or _ejecutar      # se resuelve al llamar: las pruebas pueden reemplazarlo
     """«llavero:deepseek» → la clave guardada; cualquier otro valor se devuelve igual."""
     if isinstance(valor, str) and valor.startswith("llavero:"):
         return obtener(valor.split(":", 1)[1], ejecutar)

@@ -24,6 +24,7 @@ def test_no_rechaza_habla_real(texto):
     assert not es_alucinacion(texto)
 
 
+@pytest.mark.skipif(not CORPUS.exists(), reason="corpus.csv es personal (no versionado)")
 def test_ninguna_frase_del_corpus_se_rechaza():
     with open(CORPUS, encoding="utf-8") as f:
         frases = [fila["texto"] for fila in csv.DictReader(f)]
