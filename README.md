@@ -1,259 +1,111 @@
-# BMO: asistente de voz local para Linux 🎮
+# Orión: asistente de voz local en español para equipos modestos
 
 [English](README.en.md) · **Español**
 
-Le dices «BMO», le hablas en español y te responde con voz. Además prende la tele, busca en internet, pone timers y abre apps. Todo corre **en tu computador**: el micrófono no sale de tu casa (salvo las búsquedas web que le pidas).
+Orión es un asistente de voz y automatización que corre **entero en tu computador**. Lo despiertas con la voz, le hablas en español y responde con voz, sin enviar tu micrófono a ningún servidor. Está pensado para portátiles comunes, **sin GPU dedicada y con menos de 8 GB de RAM libres**.
 
+Además de conversar, controla tu equipo y tu casa: abre apps, pone recordatorios que entienden «mañana a las 3» o «cuando vuelva», busca en internet, controla una TV Samsung, recuerda lo que le cuentas y hace encargos en segundo plano («revisa el disco y me avisas»).
+
+```mermaid
+flowchart LR
+    MIC[Micrófono] --> BUS[AudioBus<br/>16 kHz, un solo stream]
+    BUS --> WW[Palabra de despertar<br/>openWakeWord + cabeza propia]
+    BUS --> FT[Fin de turno<br/>Silero VAD + Smart Turn]
+    BUS --> STT[Nemotron STT<br/>transcribe mientras hablas]
+    STT --> AT{¿Atajo?}
+    AT -- sí --> TOOLS[Herramientas<br/>recordatorios, apps, TV, búsqueda…]
+    AT -- no --> ROUTER[Router LLM<br/>llama.cpp]
+    ROUTER -- tool --> TOOLS
+    ROUTER -- charla --> CHARLA[LLM de charla<br/>Tiny Aya 3B]
+    ROUTER -- encargo --> TRAB[Cola de encargos<br/>Qwen3.5 4B, solo lectura]
+    MEM[(Memoria larga<br/>SQLite + FTS5)] <--> CHARLA
+    TOOLS --> TTS[Piper TTS<br/>frase por frase]
+    CHARLA --> TTS
+    TRAB --> AVISO[Aviso con ding-dong] --> TTS
 ```
-«BMO» → wake word → grabación con fin de turno inteligente → transcripción mientras hablas
-      → LLM local con herramientas (Ollama) → voz neuronal (Piper), frase por frase
-```
 
-En un portátil con i5-12500H, 16 GB de RAM y la gráfica integrada (Iris Xe, por Vulkan), desde que terminas de hablar: el texto está listo en ~0,6 s, un comando («pon un timer…») responde en ~1 s y una pregunta que pasa por el LLM empieza a sonar en 3–5 s (mediana, medido en los logs de uso real). No necesita una GPU dedicada.
+## Números medidos
 
-> Es un fork personal de [brenpoly/be-more-agent](https://github.com/brenpoly/be-more-agent) (pensado para Raspberry Pi), adaptado a Linux x86_64 de escritorio. Ver [Créditos](#créditos).
+Medidos en un i5-12500H con 16 GB de RAM y gráfica integrada. Los informes están en [`benchmarks/results/`](benchmarks/results/).
 
----
+| Qué | Resultado | Informe |
+|---|---|---|
+| Precisión del oído (WER, 150 grabaciones de validación, español de Colombia) | **6,40 %** | `docs/orion/PROGRESO.md` (C06, búsqueda voraz) |
+| Orden («abre Spotify»): fin de tu voz → primer audio, mediana en caliente | **0,9 s** | [`extremo_a_extremo.md`](benchmarks/results/extremo_a_extremo.md) |
+| Charla: fin de tu voz → primera frase hablada, mediana en caliente | **2,5 s** | ídem |
+| Memoria de todo el sistema (Python + 3 modelos), pico | **2,9 GiB** | ídem |
+| Costo de la memoria larga en el tiempo de respuesta | **+23 ms** | [`memoria.md`](benchmarks/results/memoria.md) |
+| Pruebas automáticas (sin micrófono, GPU ni red) | **1681** | `tests/` |
 
 ## Qué tiene
 
-| Parte | Con qué | Notas |
-|---|---|---|
-| Wake word | openWakeWord + una «cabeza» entrenada con tu voz | Sin cabeza usa el modelo original (`wakeword.onnx`) |
-| Fin de turno | Silero VAD + Smart Turn v3 | Sabe si hiciste una pausa o si terminaste de hablar |
-| Oído (STT) | Nemotron 3.5 streaming (sherpa-onnx) | Transcribe **mientras** hablas; whisper.cpp queda de respaldo |
-| Cerebro | Ollama, `granite4.1:3b` por defecto | Con *tool calling*; las frases comunes van por atajos sin pasar por el LLM |
-| Voz | Piper (`es_MX-claude-high`) | O una voz entrenada por ti (ver [Voz propia](#opcional-una-voz-propia)) |
-| Cara | Ventana pixel art (GTK + WebKit) | Se puede cambiar por una ventana tkinter clásica |
-| Ojos | Webcam + `moondream` | «BMO, ¿qué tengo en la mano?» |
+| Parte | Con qué |
+|---|---|
+| Palabra de despertar | [openWakeWord](https://github.com/dscripka/openWakeWord) con una cabeza entrenada para tu voz; acepta varias palabras, cada una con su umbral |
+| Fin de turno | [Silero VAD](https://github.com/snakers4/silero-vad) + [Smart Turn v3](https://github.com/pipecat-ai/smart-turn): distingue una pausa del final de la frase |
+| Oído (STT) | Nemotron streaming en [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), transcribe **mientras** hablas; Parakeet de alternativa |
+| Router y herramientas | Atajos determinísticos primero (los modelos de 1–3B eligen mal las herramientas) y luego un router pequeño en [llama.cpp](https://github.com/ggml-org/llama.cpp) |
+| Charla | Tiny Aya Global 3B en su propio `llama-server`, con la memoria larga pegada al mensaje |
+| Encargos | Un trabajador con Qwen3.5 4B y herramientas de solo lectura (disco, RAM, procesos, red, archivos) que avisa al terminar |
+| Voz (TTS) | [Piper](https://github.com/OHF-Voice/piper1-gpl): sintetiza la frase siguiente mientras dice la actual |
+| Interfaz | Una «culebrita» animada transparente en una esquina de la pantalla (GTK + WebKit + layer-shell), un tablero web y un portal HTTPS para el celular en tu red local |
 
-**Herramientas incluidas:** hora, calculadora, batería, timers, búsqueda web (DuckDuckGo) e investigación a fondo, YouTube, cámara, apagar/reiniciar/suspender el equipo (con confirmación por voz) y control de una TV Samsung por la red local. Agregar las tuyas es un archivo de Python o unas líneas de YAML ([cómo](#agregar-herramientas)).
+**Herramientas incluidas:** recordatorios en lenguaje natural con avisos solo cuando estás frente al equipo, memoria larga («recuerda que…»), búsqueda web con varias fuentes gratuitas (DuckDuckGo, Google News, Wikipedia), clima, abrir cualquier app instalada, YouTube y Spotify, control de una TV Samsung por la red local, timers, calculadora, varias órdenes en una frase («prende la tele y abre YouTube») y apagar o suspender el equipo con confirmación por voz.
 
----
+**Privacidad y seguridad:** todo el procesamiento es local (solo salen las búsquedas web que pidas). Cada herramienta tiene su nivel de permiso, las acciones peligrosas piden confirmación por voz, el aislamiento con bubblewrap para los comandos está en integración, y los logs, la memoria y las grabaciones nunca salen de tu disco (están en `.gitignore`).
 
 ## Instalación
 
-### Requisitos
-
-- Linux x86_64. Probado en **Arch Linux** (Omarchy/Hyprland); el instalador también trae la lista de paquetes para Debian/Ubuntu y Fedora, sin probar.
-- 16 GB de RAM recomendados (8 GB alcanzan justo), ~8 GB libres en disco.
-- Micrófono. Mejor si tienes audífonos o parlantes con [cancelación de eco](#cancelación-de-eco).
-- Opcional: GPU con Vulkan (sirve la integrada de Intel/AMD). Sin Vulkan funciona igual, con el LLM un poco más lento.
-
-### Paso a paso
+Requisitos: Linux x86_64 (probado en Arch Linux con Hyprland y PipeWire), 8 GB de RAM, ~8 GB de disco y un micrófono. La gráfica integrada con Vulkan ayuda, pero no es obligatoria.
 
 ```bash
-git clone https://github.com/EnchulaT/be-more-agent-personal.git bmo
-cd bmo
-./instalar.sh
+git clone https://github.com/EnchulaT/orion.git
+cd orion
+./instalar.sh          # paquetes, venv y modelos; se puede volver a correr
+./start_agent.sh       # arranca Orión y deja un log por ejecución en logs/
 ```
 
-`instalar.sh` se puede volver a correr cuando quieras: lo que ya está, lo salta. Hace esto:
-
-1. **Paquetes del sistema** (te muestra el comando y pide confirmación antes de usar `sudo`): Python con tkinter, compilador y cmake, ffmpeg, PortAudio, Vulkan + `glslc`, GTK3 + WebKit2GTK 4.1 + PyGObject.
-2. **Entorno de Python** en `venv/` con `requirements.txt`.
-3. **whisper.cpp**: clona la última versión y la compila con Vulkan si tu equipo lo tiene (`--cpu` para no usarlo).
-4. **Modelos** (`scripts/descargar_modelos.sh`, ~2,9 GB): Silero VAD, Smart Turn, Nemotron, whisper large-v3-turbo y la voz de Piper.
-5. **Ollama**: baja `granite4.1:3b` y, si quieres, `moondream` para la cámara. Si no tienes Ollama, te dice cómo instalarlo: en Arch, `sudo pacman -S ollama-vulkan`; en otras distros, <https://ollama.com/download>.
-6. Un acceso directo «BMO» en el menú de aplicaciones, y al final corre las pruebas (`pytest`).
-
-Si prefieres instalar los paquetes del sistema a mano, usa `./instalar.sh --sin-sistema`.
-
-### Arrancar
-
-```bash
-./start_agent.sh
-```
-
-Arranca Ollama si no está corriendo (con Vulkan; `BMO_OLLAMA_VULKAN=0 ./start_agent.sh` lo arranca en CPU), abre la cara de BMO abajo a la izquierda y guarda un log de cada ejecución en `logs/`. La primera vez tarda un poco más mientras carga los modelos.
-
-Di **«BMO»**, espera el sonido y habla. Por ejemplo:
-
-- «¿qué hora es?» · «pon un timer de cinco minutos» · «cuánto es 25 por 48»
-- «busca quién ganó el partido de anoche» · «pon lofi en youtube»
-- «¿qué estoy sosteniendo?» (con la cámara y `moondream`)
-- «apaga el computador» (pide un «sí» antes de hacerlo)
-
----
-
-## Configuración
-
-Hay dos archivos:
-
-- **`config.json`**: la configuración del proyecto. Está versionado, así que **no pongas nada personal ahí**.
-- **`config.local.json`**: lo de *tu* máquina. Va encima de `config.json` y git lo ignora. Lo crea el instalador, vacío.
-
-Todas las claves, con su valor por defecto y un comentario, están en `DEFAULT_CONFIG` en [`core/config.py`](core/config.py). Las que más vas a tocar:
-
-```json
-{
-  "input_device": "nombre o número del micrófono",
-  "text_model": "granite4.1:3b",
-  "voice_model": "piper/es_MX-claude-high.onnx",
-  "interfaz": "cara",
-  "wake_word_threshold": 0.8,
-  "tv_ip": "192.168.1.50",
-  "tv_mac": "aa:bb:cc:dd:ee:ff"
-}
-```
-
-- **Micrófono**: con `input_device: null` usa el predeterminado del sistema. Para ver los que hay: `./venv/bin/python -m sounddevice`.
-- **Interfaz**: `"cara"` (por defecto) o `"tk"` para la ventana clásica. Si la cara no puede arrancar, BMO usa la ventana tkinter solo.
-- **Otro modelo de lenguaje**: cualquier modelo de Ollama con *tools*. Los de 3–4B responden rápido en CPU; uno más grande razona mejor, pero tarda más.
-- **STT**: `"stt_engine"` puede ser `"nemotron"` (por defecto), `"parakeet"` (`bash scripts/descargar_modelos.sh --parakeet`) o `"whisper"`.
-
-### La cara y los atajos (Hyprland)
-
-La cara es un proceso aparte (`cara/ventana.py`) que usa el **Python del sistema** (trae `gi`; el venv no). Para que flote abajo a la izquierda sin quitarte el foco y tener atajos de teclado, incluye [`cara/hyprland.conf`](cara/hyprland.conf) desde tu `~/.config/hypr/hyprland.conf`, **cambiando la ruta del repo** en ese archivo si lo clonaste en otro lugar:
-
-```
-source = ~/ruta/a/bmo/cara/hyprland.conf
-```
-
-| Atajo | Qué hace |
-|---|---|
-| `SUPER+ALT+B` | Hablar sin decir «BMO» |
-| `SUPER+ALT+I` | Interrumpir a BMO |
-| `SUPER+ALT+H` | Esconder o mostrar la cara |
-
-En otros escritorios la cara funciona igual, como ventana normal. Para los atajos, asigna en tu escritorio una tecla que corra `python3 /ruta/a/bmo/cara/control.py ptt` (o `interrumpir`, o `esconder`). Para ver la cara sola, sin el agente: `python3 cara/ventana.py --demo`.
-
-### Cancelación de eco
-
-Si BMO habla por parlantes, el micrófono lo oye. PipeWire trae un cancelador de eco que se activa así:
-
-```bash
-mkdir -p ~/.config/pipewire/pipewire.conf.d
-cp config/pipewire/bmo-echo-cancel.conf ~/.config/pipewire/pipewire.conf.d/
-systemctl --user restart pipewire pipewire-pulse
-pactl list short sources | grep bmo_ec_source   # debe aparecer
-```
-
-Después pon `"aec_enabled": true` en `config.local.json`. Si la fuente `bmo_ec_source` no existe, BMO avisa en el log y sigue sin cancelación. El cancelador solo quita el audio de BMO (de momento no cancela música ni vídeo, ver A09); la TV externa y la gente que habla en la casa no se cancelan.
-
-### Cosas que aprendimos a la mala
-
-- **BMO solo escucha después del wake word.** Hay opciones para que siga escuchando tras responder (`follow_up_seconds`) o para interrumpirlo con la voz (`barge_in`), pero vienen apagadas: en una casa con TV, el detector de voz oye «voz» varias veces por minuto y BMO termina respondiéndole a la tele.
-- **El umbral del wake word depende de tu voz y tu micrófono.** Si se activa solo, sube `wake_word_threshold`; si no te oye, bájalo o [entrena la cabeza con tu voz](#opcional-el-wake-word-con-tu-voz).
-
----
+Lo propio de tu máquina (micrófono, IP de la TV, ciudad) va en `config.local.json`, que git ignora. Todas las claves, con su valor por defecto, están en [`core/config.py`](core/config.py).
 
 ## Agregar herramientas
 
-**Con Python**: un archivo en `tools/mis_tools/` se carga solo al arrancar.
+Un archivo en `tools/mis_tools/` se carga solo al arrancar:
 
 ```python
-# tools/mis_tools/univalle.py
-import webbrowser
-from tools import tool
+from tools.decorator import tool
 
-@tool(
-    descripcion="Abre la página de la Univalle",
-    frases=["abre univalle", "abre la página de la univalle"],
-)
-def abrir_univalle():
-    webbrowser.open("https://www.univalle.edu.co")
-    return "Listo, abrí la página de la Univalle."
+@tool(descripcion="Abre la página de mi universidad",
+      frases=["abre la u", "abre la página de la universidad"])
+def abrir_universidad():
+    import webbrowser
+    webbrowser.open("https://www.ejemplo.edu.co")
+    return "Listo, abrí la página."
 ```
 
-Lo que la función devuelve es lo que BMO dice. Las `frases` son atajos: si lo que dijiste coincide, se ejecuta directo, sin pasar por el LLM (más rápido, y los modelos pequeños se equivocan eligiendo herramientas). Si no coincide, el LLM puede llamar a la herramienta por su descripción. Una frase con `{huecos}` (por ejemplo `"pon {consulta} en spotify"`) pasa `consulta` como argumento. La plantilla está en [`tools/mis_tools/ejemplos.py`](tools/mis_tools/ejemplos.py).
-
-**Sin Python**: una entrada en `tools.yaml` para abrir una URL o lanzar un comando (sin shell, así que lo dicho por voz nunca se interpreta como comando). Necesita `pip install pyyaml`.
-
-```yaml
-tools:
-  - nombre: abrir_github
-    descripcion: Abre GitHub en el navegador
-    frases: ["abre github"]
-    abrir_url: https://github.com
-    respuesta: Listo, abrí GitHub.
-```
-
-**Probar sin micrófono:**
-
-```bash
-./venv/bin/python check_tools.py "pon bad bunny en youtube" "abre univalle"
-./venv/bin/python check_tools.py --run "abre univalle"   # ejecuta la herramienta de verdad
-```
-
-### TV Samsung
-
-`tools/mis_tools/control_tv.py` entiende «prende/apaga la tele», «abre Netflix en la tele», «sube el volumen de la tele 5» y «pon el volumen de la tele en 20». Se probó en una Samsung Tizen de 2021 (UN60AU8000).
-
-1. Pon `tv_ip` y `tv_mac` en `config.local.json`. Están en el menú de red de la TV; conviene fijarle la IP en el router.
-2. Para prenderla, activa en la TV «Encender con móvil» (Ajustes → General → Red → Configuración de experto).
-3. La primera vez, la TV pregunta si deja entrar a «BMO». El permiso queda en `tv_token.txt`, que git ignora porque es una credencial.
-
----
-
-## Opcional: el wake word con tu voz
-
-El modelo original se activa con «hey BMO» en inglés y falla con otros acentos. Con unos minutos de grabaciones tuyas, BMO entrena una «cabeza» pequeña encima de openWakeWord:
-
-```bash
-./venv/bin/python benchmarks/grabar_wakeword.py positivos --frase "bmo" --n 100   # «bmo», 100 veces
-./venv/bin/python benchmarks/grabar_wakeword.py parecidas                 # palabras parecidas
-./venv/bin/python benchmarks/grabar_wakeword.py ambiente --segundos 180   # tu casa sin decir nada
-./venv/bin/python benchmarks/entrenar_wakeword.py                         # → models/wakeword_cabeza.npz
-```
-
-Si existe `models/wakeword_cabeza.npz`, BMO la usa sola. Los detalles y los resultados están en [`benchmarks/results/wakeword_cabeza_personal.md`](benchmarks/results/wakeword_cabeza_personal.md). Las grabaciones quedan en `benchmarks/wakeword/`, que git ignora.
-
-## Opcional: una voz propia
-
-`voz_bmo/` tiene lo necesario para entrenar una voz de Piper: separar la voz del fondo, elegir las frases de un personaje con una huella de voz, transcribirlas, revisarlas a mano, y entrenar en Kaggle (gratis, ~10 h de GPU) desde la terminal con `voz_bmo/kaggle.sh`. Todo está en [`voz_bmo/README.md`](voz_bmo/README.md).
-
-> ⚠️ Usa audio sobre el que tengas derechos, y no publiques el modelo ni los clips de una voz que no es tuya. El repo no incluye datos de voz.
-
----
+Las `frases` se convierten en atajos (no pasan por el LLM). El esquema para el LLM sale de la firma de la función. También se pueden declarar acciones simples en `tools.yaml`.
 
 ## Desarrollo
 
 ```bash
-./venv/bin/python -m pytest tests -q    # pruebas, sin micrófono, GUI ni Ollama
-python3 cara/ventana.py --demo          # la cara sola
+./venv/bin/python -m pytest tests -q          # pruebas, sin micrófono ni GPU
+python check_tools.py "pon lofi en youtube"   # qué herramienta atrapa una frase
+python benchmarks/benchmark_turn.py           # fin de turno sobre el corpus
+python benchmarks/benchmark_stt_corpus.py     # WER del STT
 ```
 
-Mediciones (resultados en `benchmarks/results/`):
+El estado del trabajo está en [`docs/orion/TAREAS.md`](docs/orion/TAREAS.md) y la evidencia de cada cambio en [`docs/orion/PROGRESO.md`](docs/orion/PROGRESO.md). La arquitectura está descrita en [`CLAUDE.md`](CLAUDE.md).
 
-```bash
-./venv/bin/python benchmarks/benchmark_tools.py        # ¿el LLM elige bien las herramientas?
-./venv/bin/python benchmarks/benchmark_llm_ttft.py --etiqueta cpu   # tiempo hasta el primer token
-./venv/bin/python benchmarks/benchmark_whisper.py      # STT en CPU frente a Vulkan
-./venv/bin/python benchmarks/analizar_logs.py logs/*.log   # latencias reales de tu uso
-```
+## Hoja de ruta
 
-`benchmark_turn.py` y `benchmark_stt_corpus.py` usan un corpus con **tu** voz. Las frases están en `benchmarks/corpus/frases.txt`; para grabarlas: `./venv/bin/python benchmarks/grabar_corpus.py`. Los audios quedan fuera de git.
-
-### Arquitectura
-
-```
-agent.py            orquestador: wake word → grabar → transcribir → manejadores de turno → voz
-core/               config, estados, reglas de turnos, corte del texto para la voz
-audio/              bus del micrófono, wake word, fin de turno, STT, TTS, barge-in
-llm/                cliente de Ollama, prompts, del stream a la voz
-tools/              registro de herramientas, @tool, atajos, mis_tools/
-cara/  gui/         las dos vistas: la cara (WebKitGTK) y la ventana tkinter
-voz_bmo/            entrenar una voz de Piper
-benchmarks/ tests/  mediciones y pruebas
-```
-
-Los módulos de `audio/`, `llm/`, `core/` y `tools/` no importan `agent.py`: reciben lo que necesitan como parámetro. Para el detalle (protocolo de resultados de las herramientas, cómo se elige el atajo más específico, etc.), lee [`CLAUDE.md`](CLAUDE.md).
-
-### Lo que falta
-
-- `check_whatsapp` y `send_whatsapp` no hacen nada todavía, y el servidor para usar el teléfono como micrófono no está implementado.
-- La TV solo se probó en un modelo de Samsung.
-
----
+- **Estabilización (R01–R13, hecha):** aislamiento de herramientas, permisos, recordatorios con entrega confirmada, encargos, memoria, aceptación integrada.
+- **En curso:** cancelación de eco con música y vídeo (R14), corpus de voz y vocabulario personal (R15–R16), elección de modelos (R19).
+- **Siguiente:** instalador para **Windows** (audio por WASAPI en lugar de PipeWire, sin Hyprland) y empaquetado para que cualquiera con un portátil modesto pueda tener su asistente local en español.
 
 ## Créditos
 
-Fork de [**be-more-agent**](https://github.com/brenpoly/be-more-agent) de [**brenpoly**](https://github.com/brenpoly): la idea, el pipeline base, las caras, los sonidos y el concepto de un agente local inspirado en BMO son suyos. Esta versión reorganiza el código y agrega el fin de turno, el STT en vivo, las herramientas, la cara pixel art y el entrenamiento de voz y de wake word.
+Orión empezó como fork de [be-more-agent](https://github.com/brenpoly/be-more-agent) de [brenpoly](https://github.com/brenpoly), un agente de voz para Raspberry Pi. Desde entonces se reescribió casi por completo (pipeline de audio, STT, router, herramientas, memoria, encargos, interfaz y pruebas) y ya no usa nada del personaje original.
 
-Usa [openWakeWord](https://github.com/dscripka/openWakeWord), [Silero VAD](https://github.com/snakers4/silero-vad), [Smart Turn](https://github.com/pipecat-ai/smart-turn), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [whisper.cpp](https://github.com/ggml-org/whisper.cpp), [Ollama](https://ollama.com), [Piper](https://github.com/OHF-Voice/piper1-gpl) y [IBM Granite](https://huggingface.co/ibm-granite).
-
-*Proyecto de fans, sin fines comerciales.* «BMO» y Hora de Aventura son marcas de Cartoon Network / Warner Bros. Discovery. Este proyecto no está afiliado a ellos.
+Usa [openWakeWord](https://github.com/dscripka/openWakeWord), [Silero VAD](https://github.com/snakers4/silero-vad), [Smart Turn](https://github.com/pipecat-ai/smart-turn), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [llama.cpp](https://github.com/ggml-org/llama.cpp), [Piper](https://github.com/OHF-Voice/piper1-gpl) y los modelos Nemotron (NVIDIA), Tiny Aya (Cohere Labs), Bonsai y Qwen.
 
 ## Licencia
 
