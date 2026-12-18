@@ -50,11 +50,17 @@ def _base(tmpfs_mb=64):
          "--setenv", "PATH", "/usr/bin", "--setenv", "LANG", "C.UTF-8",
          "--setenv", "HOME", "/work", "--setenv", "TMPDIR", "/tmp",
          "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib",
-         "--symlink", "usr/lib", "/lib64", "--proc", "/proc", "--dev", "/dev",
+         # Arch: /lib64 -> usr/lib; Debian/Ubuntu: el cargador está en /usr/lib64
+         "--symlink", "usr/lib64" if Path("/usr/lib64").is_dir() else "usr/lib", "/lib64",
+         "--proc", "/proc", "--dev", "/dev",
          "--size", str(tmpfs_mb * 2**20), "--tmpfs", "/tmp", "--size", str(tmpfs_mb * 2**20), "--tmpfs", "/work"]
     for d in CARPETAS_CODIGO:
         if Path(RAIZ, d).is_dir():
             a += ["--ro-bind", f"{RAIZ}/{d}", f"{RAIZ}/{d}"]
+    # Un Python instalado fuera de /usr (pyenv, uv, el de GitHub Actions) tiene que existir dentro
+    for prefijo in sorted({sys.base_prefix, sys.prefix}):
+        if not prefijo.startswith(("/usr/", RAIZ + "/")) and prefijo != "/usr" and Path(prefijo).is_dir():
+            a += ["--ro-bind", prefijo, prefijo]
     return a
 
 
