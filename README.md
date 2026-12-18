@@ -1,6 +1,6 @@
 # Orión: a local Spanish voice assistant for modest hardware
 
-**English** · [Español](README.md)
+**English** · [Español](README.es.md)
 
 Orión is a voice and automation assistant that runs **entirely on your computer**. You wake it with your voice, speak Spanish, and it answers out loud. Your microphone never leaves your machine. It is built for ordinary laptops: **no dedicated GPU and under 8 GB of free RAM**.
 
@@ -59,8 +59,8 @@ Measured on an i5-12500H with 16 GB of RAM and integrated graphics. Reports live
 Requirements: Linux x86_64 (tested on Arch Linux with Hyprland and PipeWire), 8 GB of RAM, ~8 GB of disk and a microphone. Integrated graphics with Vulkan helps but is not required.
 
 ```bash
-git clone https://github.com/EnchulaT/be-more-agent-personal.git orion
-cd orion
+git clone https://github.com/EnchulaT/orion-local-assistant.git
+cd orion-local-assistant
 ./instalar.sh          # packages, venv and models; safe to re-run
 ./start_agent.sh       # starts Orión and writes a log per run to logs/
 ```

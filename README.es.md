@@ -1,6 +1,6 @@
 # Orión: asistente de voz local en español para equipos modestos
 
-[English](README.en.md) · **Español**
+[English](README.md) · **Español**
 
 Orión es un asistente de voz y automatización que corre **entero en tu computador**. Lo despiertas con la voz, le hablas en español y responde con voz, sin enviar tu micrófono a ningún servidor. Está pensado para portátiles comunes, **sin GPU dedicada y con menos de 8 GB de RAM libres**.
 
@@ -59,8 +59,8 @@ Medidos en un i5-12500H con 16 GB de RAM y gráfica integrada. Los informes est�
 Requisitos: Linux x86_64 (probado en Arch Linux con Hyprland y PipeWire), 8 GB de RAM, ~8 GB de disco y un micrófono. La gráfica integrada con Vulkan ayuda, pero no es obligatoria.
 
 ```bash
-git clone https://github.com/EnchulaT/be-more-agent-personal.git orion
-cd orion
+git clone https://github.com/EnchulaT/orion-local-assistant.git
+cd orion-local-assistant
 ./instalar.sh          # paquetes, venv y modelos; se puede volver a correr
 ./start_agent.sh       # arranca Orión y deja un log por ejecución en logs/
 ```
