@@ -12,8 +12,9 @@
 <br />
 <div align="center">
   <a href="https://github.com/EnchulaT/orion-local-assistant">
-    <!-- IMAGE: project logo (square PNG, ~160x160) -->
+    <!-- IMAGE (pending): project logo, square PNG ~160x160. Uncomment when images/logo.png exists:
     <img src="images/logo.png" alt="Orión logo" width="80" height="80">
+    -->
   </a>
 
 <h3 align="center">Orión</h3>
@@ -41,7 +42,9 @@
       <ul>
         <li><a href="#how-it-works">How It Works</a></li>
         <li><a href="#measured-performance">Measured Performance</a></li>
+        <li><a href="#security--privacy-model">Security &amp; Privacy Model</a></li>
         <li><a href="#built-with">Built With</a></li>
+        <li><a href="docs/DESIGN.md">Why Orión Is Built This Way</a></li>
       </ul>
     </li>
     <li>
@@ -65,7 +68,7 @@
 ## About The Project
 
 <!-- IMAGE: main screenshot (the assistant on the desktop: the animated snake in the corner while it answers) -->
-[![Orión screenshot][product-screenshot]](#usage)
+<!-- [![Orión screenshot][product-screenshot]](#usage) -->
 
 Orión is a voice and automation assistant that runs **entirely on your computer**. You wake it with your voice, speak Spanish, and it answers out loud. Your microphone never leaves your machine; the only thing that goes out is a web search you explicitly ask for.
 
@@ -121,6 +124,18 @@ Measured on an Intel i5-12500H laptop with 16 GB of RAM and integrated graphics.
 | Whole-system memory, peak (Python + 3 models) | **2.9 GiB** | [`extremo_a_extremo.md`](benchmarks/results/extremo_a_extremo.md) |
 | Response-time cost of long-term memory | **+23 ms** | [`memoria.md`](benchmarks/results/memoria.md) |
 | Automated tests (no microphone, GPU or network) | **1681** | [`tests/`](tests/) |
+
+> **About "8 GB":** 8 GB is the hard memory budget for the assistant. The measured peak is 2.9 GiB (on a 16 GB machine), so on an 8 GB laptop it still leaves comfortable room for the operating system and a browser.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+### Security & Privacy Model
+
+* **Nothing personal leaves your machine.** Speech recognition, language models and voice run locally. Your settings (`config.local.json`), memory and reminders (`*.db`), logs and voice recordings stay on disk and are excluded from git; only the web searches you ask for go out.
+* **Background jobs are read-only.** The worker model can inspect disk, RAM, processes, network and files and read your reminders and memory, but has no tool that writes, deletes or runs arbitrary commands.
+* **Dangerous actions need your voice.** Shutdown, restart and suspend ask for a spoken "yes" within a short time window, and every tool has a permission level. Sandboxing commands with bubblewrap is being integrated.
+
+The reasoning behind these and other decisions is in [**Why Orión is built this way**](docs/DESIGN.md).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -187,10 +202,10 @@ Say the wake word, wait for the tone and speak. Some examples (Orión speaks Spa
 | «apaga el computador» | Asks for a spoken "yes" before doing it |
 
 <!-- IMAGE: demo GIF (say the wake word, ask something, hear and see the answer) -->
-![Orión demo][demo-gif]
+<!-- ![Orión demo][demo-gif] -->
 
 <!-- IMAGE: optional, the web dashboard or the phone portal -->
-![Orión dashboard][dashboard-screenshot]
+<!-- ![Orión dashboard][dashboard-screenshot] -->
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -229,6 +244,7 @@ python check_tools.py "pon lofi en youtube"
 - [ ] Better recognition of proper names and personal vocabulary
 - [ ] Lighter models that keep the same quality
 - [ ] Windows port (WASAPI audio instead of PipeWire)
+- [ ] Multi-language support (English STT/TTS and prompt localization)
 - [ ] One-click packaging for Linux and Windows
 
 See the [open issues](https://github.com/EnchulaT/orion-local-assistant/issues) for proposed features and known issues.

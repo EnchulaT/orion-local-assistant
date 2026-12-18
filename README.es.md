@@ -12,8 +12,9 @@
 <br />
 <div align="center">
   <a href="https://github.com/EnchulaT/orion-local-assistant">
-    <!-- IMAGEN: logo del proyecto (PNG cuadrado, ~160x160) -->
+    <!-- IMAGEN (pendiente): logo del proyecto, PNG cuadrado ~160x160. Descomentar cuando exista images/logo.png:
     <img src="images/logo.png" alt="Logo de Orión" width="80" height="80">
+    -->
   </a>
 
 <h3 align="center">Orión</h3>
@@ -41,7 +42,9 @@
       <ul>
         <li><a href="#cómo-funciona">Cómo funciona</a></li>
         <li><a href="#rendimiento-medido">Rendimiento medido</a></li>
+        <li><a href="#modelo-de-seguridad-y-privacidad">Modelo de seguridad y privacidad</a></li>
         <li><a href="#hecho-con">Hecho con</a></li>
+        <li><a href="docs/DESIGN.es.md">Por qué Orión está hecho así</a></li>
       </ul>
     </li>
     <li>
@@ -65,7 +68,7 @@
 ## Sobre el proyecto
 
 <!-- IMAGEN: captura principal (el asistente en el escritorio: la culebrita animada en la esquina mientras responde) -->
-[![Captura de Orión][product-screenshot]](#uso)
+<!-- [![Captura de Orión][product-screenshot]](#uso) -->
 
 Orión es un asistente de voz y automatización que corre **entero en tu computador**. Lo despiertas con la voz, le hablas en español y te responde en voz alta. El audio de tu micrófono nunca sale de tu equipo; lo único que sale son las búsquedas web que le pidas.
 
@@ -119,6 +122,18 @@ Medido en un portátil con Intel i5-12500H, 16 GB de RAM y gráfica integrada. C
 | Memoria de todo el sistema, pico (Python + 3 modelos) | **2,9 GiB** | [`extremo_a_extremo.md`](benchmarks/results/extremo_a_extremo.md) |
 | Costo de la memoria larga en el tiempo de respuesta | **+23 ms** | [`memoria.md`](benchmarks/results/memoria.md) |
 | Pruebas automáticas (sin micrófono, GPU ni red) | **1681** | [`tests/`](tests/) |
+
+> **Sobre los «8 GB»:** 8 GB es el presupuesto máximo de memoria del asistente. El pico medido es de 2,9 GiB (en un equipo de 16 GB), así que en un portátil de 8 GB todavía deja margen cómodo para el sistema operativo y un navegador.
+
+<p align="right">(<a href="#readme-top">volver arriba</a>)</p>
+
+### Modelo de seguridad y privacidad
+
+* **Nada personal sale de tu equipo.** El reconocimiento de voz, los modelos de lenguaje y la voz corren en local. Tu configuración (`config.local.json`), la memoria y los recordatorios (`*.db`), los logs y las grabaciones de voz se quedan en el disco y git los ignora; solo salen las búsquedas web que pidas.
+* **Los encargos son de solo lectura.** El modelo trabajador puede revisar disco, RAM, procesos, red y archivos y leer tus recordatorios y la memoria, pero no tiene ninguna herramienta que escriba, borre o ejecute comandos arbitrarios.
+* **Las acciones peligrosas necesitan tu voz.** Apagar, reiniciar y suspender piden un «sí» hablado dentro de un tiempo corto, y cada herramienta tiene su nivel de permiso. El aislamiento de comandos con bubblewrap está en integración.
+
+El porqué de estas y otras decisiones está en [**Por qué Orión está hecho así**](docs/DESIGN.es.md).
 
 <p align="right">(<a href="#readme-top">volver arriba</a>)</p>
 
@@ -185,10 +200,10 @@ Di la palabra de despertar, espera el tono y habla. Algunos ejemplos:
 | «apaga el computador» | Pide un «sí» en voz alta antes de hacerlo |
 
 <!-- IMAGEN: GIF de demostración (decir la palabra de despertar, preguntar algo, oír y ver la respuesta) -->
-![Demostración de Orión][demo-gif]
+<!-- ![Demostración de Orión][demo-gif] -->
 
 <!-- IMAGEN: opcional, el tablero web o el portal del celular -->
-![Tablero de Orión][dashboard-screenshot]
+<!-- ![Tablero de Orión][dashboard-screenshot] -->
 
 <p align="right">(<a href="#readme-top">volver arriba</a>)</p>
 
@@ -227,6 +242,7 @@ python check_tools.py "pon lofi en youtube"
 - [ ] Mejor reconocimiento de nombres propios y vocabulario personal
 - [ ] Modelos más livianos con la misma calidad
 - [ ] Versión para Windows (audio por WASAPI en lugar de PipeWire)
+- [ ] Soporte para más idiomas (STT/TTS en inglés y prompts traducidos)
 - [ ] Instalación en un clic para Linux y Windows
 
 Mira los [issues abiertos](https://github.com/EnchulaT/orion-local-assistant/issues) para ver las funciones propuestas y los problemas conocidos.
