@@ -1,6 +1,7 @@
 <a id="readme-top"></a>
 
 <!-- PROJECT SHIELDS -->
+[![Tests][tests-shield]][tests-url]
 [![Contributors][contributors-shield]][contributors-url]
 [![Forks][forks-shield]][forks-url]
 [![Stargazers][stars-shield]][stars-url]
@@ -285,6 +286,8 @@ Project Link: [https://github.com/EnchulaT/orion-local-assistant](https://github
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 <!-- MARKDOWN LINKS & IMAGES -->
+[tests-shield]: https://img.shields.io/github/actions/workflow/status/EnchulaT/orion-local-assistant/tests.yml?branch=main&style=for-the-badge&label=tests
+[tests-url]: https://github.com/EnchulaT/orion-local-assistant/actions/workflows/tests.yml
 [contributors-shield]: https://img.shields.io/github/contributors/EnchulaT/orion-local-assistant.svg?style=for-the-badge
 [contributors-url]: https://github.com/EnchulaT/orion-local-assistant/graphs/contributors
 [forks-shield]: https://img.shields.io/github/forks/EnchulaT/orion-local-assistant.svg?style=for-the-badge
