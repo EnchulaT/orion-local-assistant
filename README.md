@@ -12,12 +12,8 @@
 <br />
 <div align="center">
   <a href="https://github.com/EnchulaT/orion-local-assistant">
-    <!-- IMAGE (pending): project logo, square PNG ~160x160. Uncomment when images/logo.png exists:
-    <img src="images/logo.png" alt="Orión logo" width="80" height="80">
-    -->
+    <img src="images/banner.png" alt="Orión, 100% local" width="768">
   </a>
-
-<h3 align="center">Orión</h3>
 
   <p align="center">
     A private, fully local Spanish voice assistant for modest laptops: no cloud, no dedicated GPU, under 8 GB of RAM.
@@ -69,6 +65,8 @@
 
 <!-- IMAGE: main screenshot (the assistant on the desktop: the animated snake in the corner while it answers) -->
 <!-- [![Orión screenshot][product-screenshot]](#usage) -->
+
+<p align="center"><img src="images/estados.png" alt="Orión sleeping, listening and happy" width="336"></p>
 
 > 🎨 **Work in progress:** the look and the user experience (on-screen indicator, dashboard, sounds and voice) are still being designed and may change soon.
 
@@ -204,7 +202,8 @@ Say the wake word, wait for the tone and speak. Some examples (Orión speaks Spa
 | «apaga el computador» | Asks for a spoken "yes" before doing it |
 
 <!-- IMAGE: demo GIF (say the wake word, ask something, hear and see the answer) -->
-<!-- ![Orión demo][demo-gif] -->
+<p align="center"><img src="images/demo.gif" alt="Illustrated demo: Orión wakes up, listens and answers" width="640"></p>
+<p align="center"><sub>Illustration of a typical exchange, not a screen recording.</sub></p>
 
 <!-- IMAGE: optional, the web dashboard or the phone portal -->
 <!-- ![Orión dashboard][dashboard-screenshot] -->

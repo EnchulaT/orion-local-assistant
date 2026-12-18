@@ -12,12 +12,8 @@
 <br />
 <div align="center">
   <a href="https://github.com/EnchulaT/orion-local-assistant">
-    <!-- IMAGEN (pendiente): logo del proyecto, PNG cuadrado ~160x160. Descomentar cuando exista images/logo.png:
-    <img src="images/logo.png" alt="Logo de Orión" width="80" height="80">
-    -->
+    <img src="images/banner.png" alt="Orión, 100% local" width="768">
   </a>
-
-<h3 align="center">Orión</h3>
 
   <p align="center">
     Un asistente de voz en español, privado y 100 % local, para portátiles comunes: sin nube, sin GPU dedicada y con menos de 8 GB de RAM.
@@ -69,6 +65,8 @@
 
 <!-- IMAGEN: captura principal (el asistente en el escritorio: la culebrita animada en la esquina mientras responde) -->
 <!-- [![Captura de Orión][product-screenshot]](#uso) -->
+
+<p align="center"><img src="images/estados.png" alt="Orión dormido, escuchando y feliz" width="336"></p>
 
 > 🎨 **En progreso:** la apariencia y la experiencia de usuario (el indicador en pantalla, el tablero, los sonidos y la voz) todavía se están diseñando y podrían cambiar pronto.
 
@@ -202,7 +200,8 @@ Di la palabra de despertar, espera el tono y habla. Algunos ejemplos:
 | «apaga el computador» | Pide un «sí» en voz alta antes de hacerlo |
 
 <!-- IMAGEN: GIF de demostración (decir la palabra de despertar, preguntar algo, oír y ver la respuesta) -->
-<!-- ![Demostración de Orión][demo-gif] -->
+<p align="center"><img src="images/demo.gif" alt="Demostración ilustrada: Orión despierta, escucha y responde" width="640"></p>
+<p align="center"><sub>Ilustración de una conversación típica, no es una grabación de pantalla.</sub></p>
 
 <!-- IMAGEN: opcional, el tablero web o el portal del celular -->
 <!-- ![Tablero de Orión][dashboard-screenshot] -->
