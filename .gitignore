@@ -117,3 +117,19 @@ QODER.md
 # --- Datos personales y entrenamiento del router (voz y frases reales, venv de Kaggle) ---
 router_bmo/
 tests/datos/*.wav
+
+# --- Repositorio público (rebranding a Orión, 2026-12-17) ---
+# Documentos de la etapa BMO y notas de trabajo locales: se quedan en tu disco, no en GitHub
+docs/superpowers/
+docs/investigacion/
+docs/diseno/
+docs/Asistente de voz local*.md
+docs/BMO *.md
+# Respaldos de la configuración de audio de esta máquina (parlantes, rutas de /home)
+config/pipewire/respaldo-*/
+# Red de seguridad: ninguna base de datos ni audio suelto en la raíz
+*.db
+*.db-*
+*.sqlite
+/*.wav
+.pytest_cache/

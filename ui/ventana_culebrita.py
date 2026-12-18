@@ -157,7 +157,7 @@ class VentanaCulebrita:
 
 def main():
     # Con la cara de antes, WebKit gastaba ~45 % de CPU en reposo con la composición acelerada
-    # (docs/superpowers/PENDIENTES.md); sin ella, el canvas se dibuja igual.
+    # (medido); sin ella, el canvas se dibuja igual.
     os.environ.setdefault("WEBKIT_DISABLE_COMPOSITING_MODE", "1")
     GLib.set_prgname(APP_ID)
     GLib.set_application_name("Culebrita")

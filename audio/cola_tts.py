@@ -2,7 +2,7 @@
 
 Antes un solo hilo sintetizaba y después reproducía cada frase, abriendo un stream de audio por
 frase con latencia baja: entre frase y frase quedaba el silencio de la síntesis (~0,5 s) y cualquier
-tirón de CPU cortaba el audio (diagnóstico en docs/superpowers/plans/2026-12-06-bugs-tts-y-cara.md).
+tirón de CPU cortaba el audio.
 
 Ahora:
 - el hilo sintetizador saca texto de `ctx.tts_queue` y deja el audio en una cola corta;

@@ -67,8 +67,7 @@ SEARCH_WEB_SCHEMA = {
 }
 
 # Atajo de búsqueda: preguntas que claramente piden información actual o desconocida. Así no hay
-# que esperar ~3,5 s a que el LLM escriba la llamada (docs/superpowers/specs/2026-12-03-busqueda-
-# rapida-design.md). Se prueban contra el texto original, sin distinguir mayúsculas. «Qué es X» NO
+# que esperar ~3,5 s a que el LLM escriba la llamada. Se prueban contra el texto original, sin distinguir mayúsculas. «Qué es X» NO
 # está: las definiciones las responde bien el LLM sin buscar. Los atajos más largos ganan
 # (registry.match_shortcut), así que «busca X en youtube» sigue siendo de open_youtube.
 SEARCH_SHORTCUT_PATTERNS = [
