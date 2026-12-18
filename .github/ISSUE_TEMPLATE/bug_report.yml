@@ -28,7 +28,7 @@ body:
     id: sistema
     attributes:
       label: System / Sistema
-      placeholder: "Arch Linux, i5-12500H, 16 GB RAM, Iris Xe, PipeWire"
+      placeholder: "Arch Linux, i5-12500H, 24 GB RAM, Iris Xe, PipeWire"
     validations:
       required: true
   - type: input

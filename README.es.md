@@ -70,6 +70,8 @@
 <!-- IMAGEN: captura principal (el asistente en el escritorio: la culebrita animada en la esquina mientras responde) -->
 <!-- [![Captura de Orión][product-screenshot]](#uso) -->
 
+> 🎨 **En progreso:** la apariencia y la experiencia de usuario (el indicador en pantalla, el tablero, los sonidos y la voz) todavía se están diseñando y podrían cambiar pronto.
+
 Orión es un asistente de voz y automatización que corre **entero en tu computador**. Lo despiertas con la voz, le hablas en español y te responde en voz alta. El audio de tu micrófono nunca sale de tu equipo; lo único que sale son las búsquedas web que le pidas.
 
 La mayoría de los asistentes de voz mandan todo a la nube o necesitan una GPU potente. Orión está hecho para los portátiles que la gente realmente tiene:
@@ -112,7 +114,7 @@ flowchart LR
 
 ### Rendimiento medido
 
-Medido en un portátil con Intel i5-12500H, 16 GB de RAM y gráfica integrada. Cada número tiene su informe en [`benchmarks/results/`](benchmarks/results/).
+Medido en un portátil con Intel i5-12500H, 24 GB de RAM y gráfica integrada. Cada número tiene su informe en [`benchmarks/results/`](benchmarks/results/).
 
 | Medida | Resultado | Informe |
 |---|---|---|
@@ -123,7 +125,7 @@ Medido en un portátil con Intel i5-12500H, 16 GB de RAM y gráfica integrada. C
 | Costo de la memoria larga en el tiempo de respuesta | **+23 ms** | [`memoria.md`](benchmarks/results/memoria.md) |
 | Pruebas automáticas (sin micrófono, GPU ni red) | **1681** | [`tests/`](tests/) |
 
-> **Sobre los «8 GB»:** 8 GB es el presupuesto máximo de memoria del asistente. El pico medido es de 2,9 GiB (en un equipo de 16 GB), así que en un portátil de 8 GB todavía deja margen cómodo para el sistema operativo y un navegador.
+> **Sobre los «8 GB»:** 8 GB es el presupuesto máximo de memoria del asistente. El pico medido es de 2,9 GiB (en mi portátil de 24 GB), así que en un portátil de 8 GB todavía deja margen cómodo para el sistema operativo y un navegador.
 
 <p align="right">(<a href="#readme-top">volver arriba</a>)</p>
 
@@ -238,6 +240,7 @@ python check_tools.py "pon lofi en youtube"
 - [x] Recordatorios en lenguaje natural con detección de presencia y entrega confirmada
 - [x] Memoria larga y encargos en segundo plano
 - [x] Niveles de permiso y confirmación por voz para acciones peligrosas
+- [ ] Nueva identidad visual y experiencia de usuario (pixel art)
 - [ ] Cancelación de eco con música y vídeo de fondo
 - [ ] Mejor reconocimiento de nombres propios y vocabulario personal
 - [ ] Modelos más livianos con la misma calidad

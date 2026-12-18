@@ -70,6 +70,8 @@
 <!-- IMAGE: main screenshot (the assistant on the desktop: the animated snake in the corner while it answers) -->
 <!-- [![Orión screenshot][product-screenshot]](#usage) -->
 
+> 🎨 **Work in progress:** the look and the user experience (on-screen indicator, dashboard, sounds and voice) are still being designed and may change soon.
+
 Orión is a voice and automation assistant that runs **entirely on your computer**. You wake it with your voice, speak Spanish, and it answers out loud. Your microphone never leaves your machine; the only thing that goes out is a web search you explicitly ask for.
 
 Most voice assistants either send everything to the cloud or need a powerful GPU. Orión is built for the laptops most people actually own:
@@ -114,7 +116,7 @@ flowchart LR
 
 ### Measured Performance
 
-Measured on an Intel i5-12500H laptop with 16 GB of RAM and integrated graphics. Every number has a report in [`benchmarks/results/`](benchmarks/results/).
+Measured on an Intel i5-12500H laptop with 24 GB of RAM and integrated graphics. Every number has a report in [`benchmarks/results/`](benchmarks/results/).
 
 | Metric | Result | Report |
 |---|---|---|
@@ -125,7 +127,7 @@ Measured on an Intel i5-12500H laptop with 16 GB of RAM and integrated graphics.
 | Response-time cost of long-term memory | **+23 ms** | [`memoria.md`](benchmarks/results/memoria.md) |
 | Automated tests (no microphone, GPU or network) | **1681** | [`tests/`](tests/) |
 
-> **About "8 GB":** 8 GB is the hard memory budget for the assistant. The measured peak is 2.9 GiB (on a 16 GB machine), so on an 8 GB laptop it still leaves comfortable room for the operating system and a browser.
+> **About "8 GB":** 8 GB is the hard memory budget for the assistant. The measured peak is 2.9 GiB (on my 24 GB laptop), so on an 8 GB laptop it still leaves comfortable room for the operating system and a browser.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -240,6 +242,7 @@ python check_tools.py "pon lofi en youtube"
 - [x] Natural-language reminders with presence detection and confirmed delivery
 - [x] Long-term memory and background jobs
 - [x] Permission levels and spoken confirmation for dangerous actions
+- [ ] New visual identity and user experience (pixel art)
 - [ ] Echo cancellation with background music and video
 - [ ] Better recognition of proper names and personal vocabulary
 - [ ] Lighter models that keep the same quality
