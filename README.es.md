@@ -30,7 +30,7 @@ Medidos en un i5-12500H con 16 GB de RAM y gráfica integrada. Los informes est�
 
 | Qué | Resultado | Informe |
 |---|---|---|
-| Precisión del oído (WER, 150 grabaciones de validación, español de Colombia) | **6,40 %** | `docs/orion/PROGRESO.md` (C06, búsqueda voraz) |
+| Precisión del oído (WER, 150 grabaciones de validación, español de Colombia) | **6,40 %** | [`stt_busqueda.json`](benchmarks/results/stt_busqueda.json) (búsqueda voraz) |
 | Orden («abre Spotify»): fin de tu voz → primer audio, mediana en caliente | **0,9 s** | [`extremo_a_extremo.md`](benchmarks/results/extremo_a_extremo.md) |
 | Charla: fin de tu voz → primera frase hablada, mediana en caliente | **2,5 s** | ídem |
 | Memoria de todo el sistema (Python + 3 modelos), pico | **2,9 GiB** | ídem |
@@ -93,12 +93,10 @@ python benchmarks/benchmark_turn.py           # fin de turno sobre el corpus
 python benchmarks/benchmark_stt_corpus.py     # WER del STT
 ```
 
-El estado del trabajo está en [`docs/orion/TAREAS.md`](docs/orion/TAREAS.md) y la evidencia de cada cambio en [`docs/orion/PROGRESO.md`](docs/orion/PROGRESO.md). La arquitectura está descrita en [`CLAUDE.md`](CLAUDE.md).
-
 ## Hoja de ruta
 
-- **Estabilización (R01–R13, hecha):** aislamiento de herramientas, permisos, recordatorios con entrega confirmada, encargos, memoria, aceptación integrada.
-- **En curso:** cancelación de eco con música y vídeo (R14), corpus de voz y vocabulario personal (R15–R16), elección de modelos (R19).
+- **Hecho:** estabilización del núcleo: aislamiento de herramientas, permisos, recordatorios con entrega confirmada, encargos, memoria, aceptación integrada.
+- **En curso:** cancelación de eco con música y vídeo de fondo, mejor reconocimiento de nombres propios y vocabulario personal, y elección de los modelos más livianos que mantengan la calidad.
 - **Siguiente:** instalador para **Windows** (audio por WASAPI en lugar de PipeWire, sin Hyprland) y empaquetado para que cualquiera con un portátil modesto pueda tener su asistente local en español.
 
 ## Créditos

@@ -30,7 +30,7 @@ Measured on an i5-12500H with 16 GB of RAM and integrated graphics. Reports live
 
 | What | Result | Report |
 |---|---|---|
-| Speech recognition WER (150 validation recordings, Colombian Spanish) | **6.40 %** | `docs/orion/PROGRESO.md` (C06, greedy search) |
+| Speech recognition WER (150 validation recordings, Colombian Spanish) | **6.40 %** | [`stt_busqueda.json`](benchmarks/results/stt_busqueda.json) (greedy search) |
 | Command ("open Spotify"): end of speech → first audio, warm median | **0.9 s** | [`extremo_a_extremo.md`](benchmarks/results/extremo_a_extremo.md) |
 | Chat: end of speech → first spoken sentence, warm median | **2.5 s** | same |
 | Whole-system memory (Python + 3 models), peak | **2.9 GiB** | same |
@@ -95,12 +95,10 @@ python benchmarks/benchmark_turn.py           # end-of-turn on the corpus
 python benchmarks/benchmark_stt_corpus.py     # STT WER
 ```
 
-Work status is tracked in [`docs/orion/TAREAS.md`](docs/orion/TAREAS.md), with evidence for each change in [`docs/orion/PROGRESO.md`](docs/orion/PROGRESO.md).
-
 ## Roadmap
 
-- **Stabilization (R01–R13, done):** tool isolation, permissions, reminders with confirmed delivery, background jobs, memory, integrated acceptance tests.
-- **In progress:** echo cancellation with music and video (R14), voice corpus and personal vocabulary (R15–R16), model selection (R19).
+- **Done:** core stabilization: tool isolation, permissions, reminders with confirmed delivery, background jobs, memory, integrated acceptance tests.
+- **In progress:** echo cancellation with background music and video, better recognition of proper names and personal vocabulary, and choosing the lightest models that keep quality.
 - **Next:** a **Windows** port (WASAPI audio instead of PipeWire, no Hyprland) and packaging, so anyone with a modest laptop can run a private Spanish voice assistant.
 
 ## Credits

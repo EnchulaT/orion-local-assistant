@@ -133,3 +133,8 @@ config/pipewire/respaldo-*/
 *.sqlite
 /*.wav
 .pytest_cache/
+# Plan de trabajo interno, evidencia por tarea e instrucciones del agente: locales
+ORION-*.md
+docs/orion/
+docs/orion-progreso.md
+CLAUDE.md
