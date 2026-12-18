@@ -1,10 +1,85 @@
-# Orión: a local Spanish voice assistant for modest hardware
+<a id="readme-top"></a>
 
-**English** · [Español](README.es.md)
+<!-- PROJECT SHIELDS -->
+[![Contributors][contributors-shield]][contributors-url]
+[![Forks][forks-shield]][forks-url]
+[![Stargazers][stars-shield]][stars-url]
+[![Issues][issues-shield]][issues-url]
+[![MIT License][license-shield]][license-url]
 
-Orión is a voice and automation assistant that runs **entirely on your computer**. You wake it with your voice, speak Spanish, and it answers out loud. Your microphone never leaves your machine. It is built for ordinary laptops: **no dedicated GPU and under 8 GB of free RAM**.
+<!-- PROJECT LOGO -->
+<br />
+<div align="center">
+  <a href="https://github.com/EnchulaT/orion-local-assistant">
+    <!-- IMAGE: project logo (square PNG, ~160x160) -->
+    <img src="images/logo.png" alt="Orión logo" width="80" height="80">
+  </a>
 
-Besides conversation, it controls your computer and home: it opens apps, sets reminders that understand "tomorrow at 3" or "when I'm back", searches the web, controls a Samsung TV, remembers what you tell it, and runs background jobs ("check the disk and let me know").
+<h3 align="center">Orión</h3>
+
+  <p align="center">
+    A private, fully local Spanish voice assistant for modest laptops: no cloud, no dedicated GPU, under 8 GB of RAM.
+    <br />
+    <a href="#usage"><strong>See it in action »</strong></a>
+    <br />
+    <br />
+    <a href="README.es.md">Leer en español</a>
+    &middot;
+    <a href="https://github.com/EnchulaT/orion-local-assistant/issues/new?labels=bug">Report Bug</a>
+    &middot;
+    <a href="https://github.com/EnchulaT/orion-local-assistant/issues/new?labels=enhancement">Request Feature</a>
+  </p>
+</div>
+
+<!-- TABLE OF CONTENTS -->
+<details>
+  <summary>Table of Contents</summary>
+  <ol>
+    <li>
+      <a href="#about-the-project">About The Project</a>
+      <ul>
+        <li><a href="#how-it-works">How It Works</a></li>
+        <li><a href="#measured-performance">Measured Performance</a></li>
+        <li><a href="#built-with">Built With</a></li>
+      </ul>
+    </li>
+    <li>
+      <a href="#getting-started">Getting Started</a>
+      <ul>
+        <li><a href="#prerequisites">Prerequisites</a></li>
+        <li><a href="#installation">Installation</a></li>
+      </ul>
+    </li>
+    <li><a href="#usage">Usage</a></li>
+    <li><a href="#adding-your-own-tools">Adding Your Own Tools</a></li>
+    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#contributing">Contributing</a></li>
+    <li><a href="#license">License</a></li>
+    <li><a href="#contact">Contact</a></li>
+    <li><a href="#acknowledgments">Acknowledgments</a></li>
+  </ol>
+</details>
+
+<!-- ABOUT THE PROJECT -->
+## About The Project
+
+<!-- IMAGE: main screenshot (the assistant on the desktop: the animated snake in the corner while it answers) -->
+[![Orión screenshot][product-screenshot]](#usage)
+
+Orión is a voice and automation assistant that runs **entirely on your computer**. You wake it with your voice, speak Spanish, and it answers out loud. Your microphone never leaves your machine; the only thing that goes out is a web search you explicitly ask for.
+
+Most voice assistants either send everything to the cloud or need a powerful GPU. Orión is built for the laptops most people actually own:
+
+* **Private:** speech recognition, language models and voice synthesis all run locally.
+* **Light:** the whole system peaks at 2.9 GiB of RAM and runs on integrated graphics.
+* **Fast:** commands answer in about 0.9 s and conversation starts speaking in about 2.5 s.
+* **Useful:** besides chatting, it sets natural-language reminders, remembers what you tell it, opens apps, searches the web, controls a Samsung TV and runs background jobs ("check the disk and let me know").
+
+The code, comments and docs are in Spanish, the assistant's language.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+### How It Works
 
 ```mermaid
 flowchart LR
@@ -24,54 +99,103 @@ flowchart LR
     WORKER --> NOTICE[Chime + notice] --> TTS
 ```
 
-## Measured numbers
+* **Wake word:** openWakeWord with a small head trained on your own voice; several wake words, each with its own threshold.
+* **End of turn:** Silero VAD plus Smart Turn v3 tell a thinking pause from the end of a sentence.
+* **Speech-to-text:** streaming Nemotron transcribes *while* you talk, so the text is ready when you stop.
+* **Routing:** deterministic shortcuts catch common commands first (1–3B models pick tools poorly); the rest goes to a small router model.
+* **Chat and jobs:** a 3B chat model with long-term memory, and a 4B worker with read-only tools for background jobs.
+* **Voice:** Piper synthesizes the next sentence while the current one is playing.
 
-Measured on an i5-12500H with 16 GB of RAM and integrated graphics. Reports live in [`benchmarks/results/`](benchmarks/results/).
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-| What | Result | Report |
+### Measured Performance
+
+Measured on an Intel i5-12500H laptop with 16 GB of RAM and integrated graphics. Every number has a report in [`benchmarks/results/`](benchmarks/results/).
+
+| Metric | Result | Report |
 |---|---|---|
-| Speech recognition WER (150 validation recordings, Colombian Spanish) | **6.40 %** | [`stt_busqueda.json`](benchmarks/results/stt_busqueda.json) (greedy search) |
-| Command ("open Spotify"): end of speech → first audio, warm median | **0.9 s** | [`extremo_a_extremo.md`](benchmarks/results/extremo_a_extremo.md) |
-| Chat: end of speech → first spoken sentence, warm median | **2.5 s** | same |
-| Whole-system memory (Python + 3 models), peak | **2.9 GiB** | same |
+| Speech recognition WER (150 validation recordings, Colombian Spanish) | **6.40 %** | [`stt_busqueda.json`](benchmarks/results/stt_busqueda.json) |
+| Command: end of speech → first audio (warm median) | **0.9 s** | [`extremo_a_extremo.md`](benchmarks/results/extremo_a_extremo.md) |
+| Chat: end of speech → first spoken sentence (warm median) | **2.5 s** | [`extremo_a_extremo.md`](benchmarks/results/extremo_a_extremo.md) |
+| Whole-system memory, peak (Python + 3 models) | **2.9 GiB** | [`extremo_a_extremo.md`](benchmarks/results/extremo_a_extremo.md) |
 | Response-time cost of long-term memory | **+23 ms** | [`memoria.md`](benchmarks/results/memoria.md) |
-| Automated tests (no microphone, GPU or network) | **1681** | `tests/` |
+| Automated tests (no microphone, GPU or network) | **1681** | [`tests/`](tests/) |
 
-## What's inside
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-| Part | Built with |
+### Built With
+
+* [![Python][Python-badge]][Python-url]
+* [llama.cpp](https://github.com/ggml-org/llama.cpp): router, chat and worker models
+* [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx): streaming Nemotron speech recognition
+* [openWakeWord](https://github.com/dscripka/openWakeWord): wake word detection
+* [Silero VAD](https://github.com/snakers4/silero-vad) and [Smart Turn](https://github.com/pipecat-ai/smart-turn): end-of-turn detection
+* [Piper](https://github.com/OHF-Voice/piper1-gpl): neural text-to-speech
+* [![SQLite][SQLite-badge]][SQLite-url] with FTS5: reminders and long-term memory
+* GTK 3 + WebKit2 + gtk-layer-shell: the on-screen interface
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- GETTING STARTED -->
+## Getting Started
+
+### Prerequisites
+
+* Linux x86_64. Tested on Arch Linux with Hyprland and PipeWire; the installer also lists packages for Debian/Ubuntu and Fedora (untested).
+* 8 GB of RAM and about 8 GB of free disk space.
+* A microphone. Integrated graphics with Vulkan helps but is not required.
+
+### Installation
+
+1. Clone the repo
+   ```sh
+   git clone https://github.com/EnchulaT/orion-local-assistant.git
+   cd orion-local-assistant
+   ```
+2. Run the installer. It installs system packages (asking before using `sudo`), creates the Python venv and downloads the models. It is safe to re-run.
+   ```sh
+   ./instalar.sh
+   ```
+3. Put your machine-specific settings (microphone, TV IP, city) in `config.local.json`, which git ignores. Every key and its default is documented in [`core/config.py`](core/config.py).
+   ```json
+   {
+     "input_device": null,
+     "tv_ip": "192.168.1.50",
+     "ciudad": "Bogotá"
+   }
+   ```
+4. Start Orión. A log of each run is written to `logs/`.
+   ```sh
+   ./start_agent.sh
+   ```
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- USAGE EXAMPLES -->
+## Usage
+
+Say the wake word, wait for the tone and speak. Some examples (Orión speaks Spanish):
+
+| You say | What happens |
 |---|---|
-| Wake word | [openWakeWord](https://github.com/dscripka/openWakeWord) with a head trained on your voice; several wake words, each with its own threshold |
-| End of turn | [Silero VAD](https://github.com/snakers4/silero-vad) + [Smart Turn v3](https://github.com/pipecat-ai/smart-turn): tells a pause from the end of a sentence |
-| Speech-to-text | Streaming Nemotron on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), transcribing **while** you talk; Parakeet as an alternative |
-| Router and tools | Deterministic shortcuts first (1–3B models pick tools poorly), then a small router on [llama.cpp](https://github.com/ggml-org/llama.cpp) |
-| Chat | Tiny Aya Global 3B on its own `llama-server`, with relevant long-term memories attached |
-| Background jobs | A worker with Qwen3.5 4B and read-only tools (disk, RAM, processes, network, files) that notifies you when done |
-| Voice (TTS) | [Piper](https://github.com/OHF-Voice/piper1-gpl): synthesizes the next sentence while speaking the current one |
-| Interface | A transparent animated "snake" in a screen corner (GTK + WebKit + layer-shell), a web dashboard, and an HTTPS portal for your phone on the local network |
+| «recuérdame mañana a las 3 llamar al banco» | Saves a reminder and speaks it tomorrow at 3, once you are at the computer |
+| «recuerda que mi hermana no come papa» | Stores it in long-term memory and uses it in later conversations |
+| «prende la tele y abre YouTube» | Runs both commands in order on the TV |
+| «busca quién ganó el partido de anoche» | Searches several free sources and summarizes the answer |
+| «revisa el disco y me avisas» | Starts a background job and chimes when it is done |
+| «apaga el computador» | Asks for a spoken "yes" before doing it |
 
-**Built-in tools:** natural-language reminders that speak only when you are at the computer, long-term memory, web search over several free sources (DuckDuckGo, Google News, Wikipedia), weather, opening any installed app, YouTube and Spotify, Samsung TV control over the LAN, timers, calculator, several commands in one sentence, and shutdown/suspend with spoken confirmation.
+<!-- IMAGE: demo GIF (say the wake word, ask something, hear and see the answer) -->
+![Orión demo][demo-gif]
 
-**Privacy and safety:** all processing is local (only the web searches you ask for go out). Each tool has a permission level, dangerous actions require spoken confirmation, bubblewrap sandboxing for commands is being integrated, and logs, memory and recordings never leave your disk (they are in `.gitignore`).
+<!-- IMAGE: optional, the web dashboard or the phone portal -->
+![Orión dashboard][dashboard-screenshot]
 
-## Installation
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-Requirements: Linux x86_64 (tested on Arch Linux with Hyprland and PipeWire), 8 GB of RAM, ~8 GB of disk and a microphone. Integrated graphics with Vulkan helps but is not required.
+## Adding Your Own Tools
 
-```bash
-git clone https://github.com/EnchulaT/orion-local-assistant.git
-cd orion-local-assistant
-./instalar.sh          # packages, venv and models; safe to re-run
-./start_agent.sh       # starts Orión and writes a log per run to logs/
-```
-
-Machine-specific settings (microphone, TV IP, city) go in `config.local.json`, which git ignores. Every key and its default is in [`core/config.py`](core/config.py).
-
-The code, comments and docs are in Spanish, the assistant's language.
-
-## Adding tools
-
-Any file in `tools/mis_tools/` is loaded at startup:
+Any Python file in `tools/mis_tools/` is loaded at startup:
 
 ```python
 from tools.decorator import tool
@@ -84,29 +208,95 @@ def abrir_universidad():
     return "Listo, abrí la página."
 ```
 
-`frases` become shortcuts that skip the LLM; the LLM schema is built from the function signature. Simple actions can also be declared in `tools.yaml`.
+The `frases` become shortcuts that skip the LLM, and the LLM schema is built from the function signature. Simple actions can also be declared in `tools.yaml`. To check which tool catches a phrase without a microphone:
 
-## Development
-
-```bash
-./venv/bin/python -m pytest tests -q          # tests, no microphone or GPU
-python check_tools.py "pon lofi en youtube"   # which tool catches a phrase
-python benchmarks/benchmark_turn.py           # end-of-turn on the corpus
-python benchmarks/benchmark_stt_corpus.py     # STT WER
+```sh
+python check_tools.py "pon lofi en youtube"
 ```
 
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- ROADMAP -->
 ## Roadmap
 
-- **Done:** core stabilization: tool isolation, permissions, reminders with confirmed delivery, background jobs, memory, integrated acceptance tests.
-- **In progress:** echo cancellation with background music and video, better recognition of proper names and personal vocabulary, and choosing the lightest models that keep quality.
-- **Next:** a **Windows** port (WASAPI audio instead of PipeWire, no Hyprland) and packaging, so anyone with a modest laptop can run a private Spanish voice assistant.
+- [x] Real-time audio pipeline: wake word, smart end of turn, streaming speech recognition
+- [x] Tool routing with deterministic shortcuts and a small router model
+- [x] Natural-language reminders with presence detection and confirmed delivery
+- [x] Long-term memory and background jobs
+- [x] Permission levels and spoken confirmation for dangerous actions
+- [ ] Echo cancellation with background music and video
+- [ ] Better recognition of proper names and personal vocabulary
+- [ ] Lighter models that keep the same quality
+- [ ] Windows port (WASAPI audio instead of PipeWire)
+- [ ] One-click packaging for Linux and Windows
 
-## Credits
+See the [open issues](https://github.com/EnchulaT/orion-local-assistant/issues) for proposed features and known issues.
 
-Orión started as a fork of [be-more-agent](https://github.com/brenpoly/be-more-agent) by [brenpoly](https://github.com/brenpoly), a voice agent for the Raspberry Pi. It has since been almost completely rewritten (audio pipeline, STT, router, tools, memory, jobs, interface and tests) and no longer uses anything from the original character.
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-Built on [openWakeWord](https://github.com/dscripka/openWakeWord), [Silero VAD](https://github.com/snakers4/silero-vad), [Smart Turn](https://github.com/pipecat-ai/smart-turn), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [llama.cpp](https://github.com/ggml-org/llama.cpp), [Piper](https://github.com/OHF-Voice/piper1-gpl) and the Nemotron (NVIDIA), Tiny Aya (Cohere Labs), Bonsai and Qwen models.
+<!-- CONTRIBUTING -->
+## Contributing
 
+Contributions are what make the open source community such an amazing place to learn, inspire, and create. Any contributions you make are **greatly appreciated**.
+
+If you have a suggestion that would make this better, please fork the repo and create a pull request. You can also simply open an issue with the tag "enhancement".
+
+1. Fork the Project
+2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
+3. Run the tests (`./venv/bin/python -m pytest tests -q`)
+4. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
+5. Push to the Branch (`git push origin feature/AmazingFeature`)
+6. Open a Pull Request
+
+### Top contributors:
+
+<a href="https://github.com/EnchulaT/orion-local-assistant/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=EnchulaT/orion-local-assistant" alt="contrib.rocks image" />
+</a>
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- LICENSE -->
 ## License
 
-MIT, see [LICENSE](LICENSE).
+Distributed under the MIT License. See [`LICENSE`](LICENSE) for more information.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- CONTACT -->
+## Contact
+
+EnchulaT: [@EnchulaT](https://github.com/EnchulaT)
+
+Project Link: [https://github.com/EnchulaT/orion-local-assistant](https://github.com/EnchulaT/orion-local-assistant)
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- ACKNOWLEDGMENTS -->
+## Acknowledgments
+
+* [be-more-agent](https://github.com/brenpoly/be-more-agent) by [brenpoly](https://github.com/brenpoly): Orión started as a fork of this Raspberry Pi voice agent and has since been almost completely rewritten
+* [openWakeWord](https://github.com/dscripka/openWakeWord), [Silero VAD](https://github.com/snakers4/silero-vad), [Smart Turn](https://github.com/pipecat-ai/smart-turn), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [llama.cpp](https://github.com/ggml-org/llama.cpp) and [Piper](https://github.com/OHF-Voice/piper1-gpl)
+* The Nemotron (NVIDIA), Tiny Aya (Cohere Labs), Bonsai and Qwen models
+* [Best-README-Template](https://github.com/othneildrew/Best-README-Template)
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- MARKDOWN LINKS & IMAGES -->
+[contributors-shield]: https://img.shields.io/github/contributors/EnchulaT/orion-local-assistant.svg?style=for-the-badge
+[contributors-url]: https://github.com/EnchulaT/orion-local-assistant/graphs/contributors
+[forks-shield]: https://img.shields.io/github/forks/EnchulaT/orion-local-assistant.svg?style=for-the-badge
+[forks-url]: https://github.com/EnchulaT/orion-local-assistant/network/members
+[stars-shield]: https://img.shields.io/github/stars/EnchulaT/orion-local-assistant.svg?style=for-the-badge
+[stars-url]: https://github.com/EnchulaT/orion-local-assistant/stargazers
+[issues-shield]: https://img.shields.io/github/issues/EnchulaT/orion-local-assistant.svg?style=for-the-badge
+[issues-url]: https://github.com/EnchulaT/orion-local-assistant/issues
+[license-shield]: https://img.shields.io/github/license/EnchulaT/orion-local-assistant.svg?style=for-the-badge
+[license-url]: https://github.com/EnchulaT/orion-local-assistant/blob/main/LICENSE
+[product-screenshot]: images/screenshot.png
+[demo-gif]: images/demo.gif
+[dashboard-screenshot]: images/dashboard.png
+[Python-badge]: https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white
+[Python-url]: https://www.python.org/
+[SQLite-badge]: https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white
+[SQLite-url]: https://www.sqlite.org/
