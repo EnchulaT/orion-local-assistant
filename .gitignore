@@ -104,7 +104,7 @@ sincronizacion.db*
 .kiro/
 .qoder/
 .vscode/
-.github/
+.github/instructions/
 .mcp.json
 opencode.jsonc
 AGENTS.md

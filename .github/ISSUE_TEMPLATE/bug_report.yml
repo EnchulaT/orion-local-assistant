@@ -1,0 +1,44 @@
+name: Bug report / Reportar un error
+description: Something doesn't work as expected / Algo no funciona como debería
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! English or Spanish is fine. / ¡Gracias por reportar! Puedes escribir en inglés o en español.
+        **Remove anything personal from logs before pasting them** (they contain what you said).
+  - type: textarea
+    id: que-paso
+    attributes:
+      label: What happened? / ¿Qué pasó?
+      description: What you said or did, what Orión did, and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Steps to reproduce / Pasos para reproducirlo
+      placeholder: |
+        1. Run ./start_agent.sh
+        2. Say "..."
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: sistema
+    attributes:
+      label: System / Sistema
+      placeholder: "Arch Linux, i5-12500H, 16 GB RAM, Iris Xe, PipeWire"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit / Versión o commit
+      placeholder: "v0.1.0 or the output of: git rev-parse --short HEAD"
+  - type: textarea
+    id: log
+    attributes:
+      label: Relevant log / Log relevante
+      description: The relevant lines from the newest file in logs/ (anonymized).
+      render: text

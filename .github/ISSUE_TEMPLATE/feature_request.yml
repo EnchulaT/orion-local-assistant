@@ -1,0 +1,26 @@
+name: Feature request / Pedir una función
+description: Suggest an idea for Orión / Propón una idea para Orión
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: What problem would it solve? / ¿Qué problema resuelve?
+      placeholder: "I'd like to say ... and have Orión ..."
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Proposed solution / Solución propuesta
+  - type: textarea
+    id: recursos
+    attributes:
+      label: Resource impact / Impacto en recursos
+      description: Orión must run on 8 GB of RAM without a dedicated GPU. Would this add a model, a resident process or latency?
+  - type: checkboxes
+    id: ayuda
+    attributes:
+      label: Contribution / Contribución
+      options:
+        - label: I'd like to work on this / Me gustaría trabajar en esto
